@@ -1,6 +1,6 @@
 # Componenta Validation
 
-Validation library for PHP 8.4+ with Componenta Config 3 or 4 and MIME Type Detector 1.x or 2.x (2.x requires Config 4). It provides immutable validators, composable rules, attribute metadata, mapped validators, localized messages, nested and wildcard field paths, and framework-neutral factories.
+Validation library for PHP 8.4+ with Componenta Config 3 or 4 and MIME Type Detector 1.x, 2.x or 3.x (2.x requires Config 4). It provides immutable validators, composable rules, attribute metadata, mapped validators, localized messages, nested and wildcard field paths, and framework-neutral factories.
 
 ## Installation
 
@@ -275,3 +275,5 @@ Register a custom string rule through `RuleFactory::register()` and aliases thro
 | `ConfigKey::DEFAULT_LOCALE` | Default formatter locale. |
 
 The core `ConfigProvider` registers `ValidatorFactoryInterface`, `ValidationProviderInterface`, `RuleFactoryInterface`, `MessageFormatterInterface`, and default locale configuration.
+
+The MIME validation rule supports Detector 1.x, 2.x and 3.x. Detector 2.x and 3.x require Config 4.x; the rule retains exact MIME allowlist matching and normalizes the detector result to a string.

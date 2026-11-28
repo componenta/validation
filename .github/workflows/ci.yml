@@ -19,6 +19,7 @@ jobs:
           - { config: '3', detector: '1' }
           - { config: '4', detector: '1' }
           - { config: '4', detector: '2' }
+          - { config: '4', detector: '3' }
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -31,7 +32,18 @@ jobs:
 
       - run: composer validate --strict
 
+      - name: Select unpublished Detector 3 and reader revisions
+        if: matrix.pair.detector == '3'
+        run: |
+          composer config repositories.detector vcs https://github.com/componenta/mimetype-detector
+          composer config repositories.file-reader vcs https://github.com/componenta/file-reader
+          composer config repositories.stream-reader vcs https://github.com/componenta/stream-reader
+          composer require --no-interaction --no-update 'componenta/mimetype-detector:dev-main#8b3ef8e9548e39c797d7ae43153aeff0af7ec5f8 as 3.0.0' 'componenta/file-reader:dev-main#0d1f6f2144717777f4af181ed81e758fc0acf3ff as 1.0.0' 'componenta/stream-reader:dev-main#a1ec0bc9cba4afdee9ad0592f5e663b399846736 as 1.0.0'
+      - name: Install Detector 3 candidate
+        if: matrix.pair.detector == '3'
+        run: composer update --no-interaction --no-progress --prefer-dist
       - name: Install published dependencies
+        if: matrix.pair.detector != '3'
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
           --with="componenta/mimetype-detector:^${{ matrix.pair.detector }}.0"

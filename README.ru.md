@@ -1,6 +1,6 @@
 # Componenta Validation
 
-Библиотека валидации для PHP 8.4+ с Componenta Config 3 или 4 и MIME Type Detector 1.x или 2.x (для 2.x требуется Config 4). Она предоставляет неизменяемые валидаторы, композицию правил, метаданные в атрибутах, ручные карты валидаторов, локализованные сообщения, вложенные и wildcard-пути, а также независимые от фреймворка фабрики.
+Библиотека валидации для PHP 8.4+ с Componenta Config 3 или 4 и MIME Type Detector 1.x, 2.x или 3.x (для 2.x требуется Config 4). Она предоставляет неизменяемые валидаторы, композицию правил, метаданные в атрибутах, ручные карты валидаторов, локализованные сообщения, вложенные и wildcard-пути, а также независимые от фреймворка фабрики.
 
 ## Установка
 
@@ -275,3 +275,5 @@ final class Uppercase implements RuleInterface
 | `ConfigKey::DEFAULT_LOCALE` | Локаль formatter по умолчанию. |
 
 Основной `ConfigProvider` регистрирует `ValidatorFactoryInterface`, `ValidationProviderInterface`, `RuleFactoryInterface`, `MessageFormatterInterface` и стандартную конфигурацию локалей.
+
+Правило проверки MIME-типа поддерживает Detector 1.x, 2.x и 3.x. Для Detector 2.x и 3.x требуется Config 4.x; правило сохраняет точное сопоставление с перечнем разрешённых MIME-типов и преобразует результат детектора в строку.
