@@ -19,6 +19,7 @@
         "componenta/config": "^3.0 || ^4.0",
         "componenta/email": "^2.0",
         "componenta/mimetype-detector": "^1.0 || ^2.0 || ^3.0",
+        "componenta/number": "^1.0",
         "componenta/password": "^2.0",
         "componenta/phone": "^2.0",
         "cycle/database": "^2.15",

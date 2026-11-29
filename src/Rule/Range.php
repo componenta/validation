@@ -2,6 +2,8 @@
 
 namespace Componenta\Validation\Rule;
 use Attribute;
+use Componenta\Number\NumericComparator;
+use Componenta\Number\NumericRange;
 
 use DateTimeInterface;
 use DateTimeImmutable;
@@ -36,6 +38,7 @@ final class Range implements RuleInterface
     private readonly bool $isDateRange;
     private readonly ?DateTimeImmutable $minDate;
     private readonly ?DateTimeImmutable $maxDate;
+    private readonly ?NumericRange $numericRange;
 
     public string $name {
         get => 'range';
@@ -61,12 +64,17 @@ final class Range implements RuleInterface
             if (($min !== null && $this->minDate === null) || ($max !== null && $this->maxDate === null)) {
                 throw new \InvalidArgumentException('Date range bounds must be valid dates or Unix timestamps.');
             }
+            if ($this->minDate !== null && $this->maxDate !== null && $this->minDate > $this->maxDate) {
+                throw new \InvalidArgumentException('Date range bounds are reversed.');
+            }
+            $this->numericRange = null;
         } else {
             if (($min !== null && !self::isOrderedNumber($min)) || ($max !== null && !self::isOrderedNumber($max))) {
                 throw new \InvalidArgumentException('Numeric range bounds must be valid numbers.');
             }
             $this->minDate = null;
             $this->maxDate = null;
+            $this->numericRange = $min !== null && $max !== null ? new NumericRange($min, $max) : null;
         }
     }
 
@@ -86,9 +94,12 @@ final class Range implements RuleInterface
             return true;
         }
 
+        if ($this->numericRange !== null) {
+            return $this->numericRange->contains($value);
+        }
         return self::isOrderedNumber($value)
-            && ($this->min === null || $value >= $this->min)
-            && ($this->max === null || $value <= $this->max);
+            && ($this->min === null || NumericComparator::compare($value, $this->min) >= 0)
+            && ($this->max === null || NumericComparator::compare($value, $this->max) <= 0);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
@@ -116,8 +127,8 @@ final class Range implements RuleInterface
             return $collector;
         }
 
-        $tooSmall = $this->min !== null && $value < $this->min;
-        $tooLarge = $this->max !== null && $value > $this->max;
+        $tooSmall = $this->min !== null && NumericComparator::compare($value, $this->min) < 0;
+        $tooLarge = $this->max !== null && NumericComparator::compare($value, $this->max) > 0;
 
         if ($tooSmall || $tooLarge) {
             if ($this->min !== null && $this->max !== null) {
@@ -182,7 +193,7 @@ final class Range implements RuleInterface
     /** @phpstan-assert-if-true int|float|numeric-string $value */
     private static function isOrderedNumber(mixed $value): bool
     {
-        return is_numeric($value) && (!is_float($value) || !is_nan($value));
+        return NumericComparator::isNumeric($value);
     }
 
     private function isDateValue(mixed $value): bool

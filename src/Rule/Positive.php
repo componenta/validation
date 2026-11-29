@@ -2,6 +2,7 @@
 
 namespace Componenta\Validation\Rule;
 use Attribute;
+use Componenta\Number\NumericComparator;
 
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
@@ -33,11 +34,8 @@ final class Positive implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        if (!is_numeric($value)) {
-            return false;
-        }
-        $numericValue = (float) $value;
-        return $this->allowZero ? $numericValue >= 0 : $numericValue > 0;
+        $order = NumericComparator::tryCompare($value, 0);
+        return $order !== null && ($this->allowZero ? $order >= 0 : $order > 0);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
@@ -45,16 +43,15 @@ final class Positive implements RuleInterface
         $collector = new ErrorMessageCollector();
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
 
-        if (!is_numeric($value)) {
+        $order = NumericComparator::tryCompare($value, 0);
+        if ($order === null) {
             $collector->add($path, new ErrorMessage($context, self::NOT_NUMERIC_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]));
             return $collector;
         }
 
-        $numericValue = is_string($value) ? (float) $value : $value;
-
-        $isValid = $this->allowZero ? $numericValue >= 0 : $numericValue > 0;
+        $isValid = $this->allowZero ? $order >= 0 : $order > 0;
 
         if (!$isValid) {
             $collector->add($path, new ErrorMessage($context, self::NOT_POSITIVE_MESSAGE_ID, [

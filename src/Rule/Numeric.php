@@ -2,6 +2,7 @@
 
 namespace Componenta\Validation\Rule;
 use Attribute;
+use Componenta\Number\NumericComparator;
 
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
@@ -28,7 +29,7 @@ final class Numeric implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        return is_numeric($value);
+        return NumericComparator::isNumeric($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface

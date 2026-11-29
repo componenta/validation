@@ -2,6 +2,7 @@
 
 namespace Componenta\Validation\Rule;
 use Attribute;
+use Componenta\Number\NumericComparator;
 
 use DateTimeInterface;
 use DateTimeImmutable;
@@ -55,11 +56,8 @@ final class GreaterThan implements RuleInterface
         }
 
         // Numeric comparison
-        if (!is_numeric($value) || !is_numeric($other)) {
-            return false;
-        }
-
-        return $this->orEqual ? $value >= $other : $value > $other;
+        $order = NumericComparator::tryCompare($value, $other);
+        return $order !== null && ($this->orEqual ? $order >= 0 : $order > 0);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
@@ -86,14 +84,15 @@ final class GreaterThan implements RuleInterface
         }
 
         // Numeric comparison
-        if (!is_numeric($value) || !is_numeric($otherValue)) {
+        $order = NumericComparator::tryCompare($value, $otherValue);
+        if ($order === null) {
             $collector->add($path, new ErrorMessage($context, self::NOT_COMPARABLE_MESSAGE_ID, [
                 'other' => $this->otherField,
             ]));
             return $collector;
         }
 
-        if ($this($value, $otherValue)) {
+        if ($this->orEqual ? $order >= 0 : $order > 0) {
             return true;
         }
 

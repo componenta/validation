@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
+use Componenta\Number\NumberParser;
+use Componenta\Number\NumericComparator;
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Cycle\Database\DatabaseInterface;
 use InvalidArgumentException;
@@ -396,14 +398,14 @@ final class RuleFactory implements RuleFactoryInterface
         );
 
         $this->factories['range'] = fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) && $params[0] !== '' ? $this->toNumber((string) $params[0]) : null,
-            max: isset($params[1]) && $params[1] !== '' ? $this->toNumber((string) $params[1]) : null,
+            min: isset($params[0]) && $params[0] !== '' ? $this->numericBound((string) $params[0]) : null,
+            max: isset($params[1]) && $params[1] !== '' ? $this->numericBound((string) $params[1]) : null,
         );
         $this->factories['min'] = fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) && $params[0] !== '' ? $this->toNumber((string) $params[0]) : null,
+            min: isset($params[0]) && $params[0] !== '' ? $this->numericBound((string) $params[0]) : null,
         );
         $this->factories['max'] = fn (array $params): RuleInterface => new Range(
-            max: isset($params[0]) && $params[0] !== '' ? $this->toNumber((string) $params[0]) : null,
+            max: isset($params[0]) && $params[0] !== '' ? $this->numericBound((string) $params[0]) : null,
         );
         $this->factories['positive'] = static fn (array $params): RuleInterface => new Positive(
             isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1'], true),
@@ -539,6 +541,18 @@ final class RuleFactory implements RuleFactoryInterface
                 (string) ($params[1] ?? 'id'),
             );
         }
+    }
+
+    /** Retain exact decimal bounds when native representation would change their value. */
+    private function numericBound(string $value): int|float|string
+    {
+        if (!NumericComparator::isNumeric($value)) {
+            throw new InvalidArgumentException('Invalid numeric bound.');
+        }
+        $parsed = NumberParser::tryParse($value);
+        return $parsed !== null && NumericComparator::compare($parsed, $value) === 0
+            ? $parsed
+            : $value;
     }
 
     private function toNumber(string $value): int|float

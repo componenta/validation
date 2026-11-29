@@ -2,6 +2,7 @@
 
 namespace Componenta\Validation\Rule;
 use Attribute;
+use Componenta\Number\NumberParser;
 
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
@@ -13,8 +14,7 @@ use Componenta\Validation\Error\ErrorMessageCollectorInterface;
  *
  * Accepts:
  * - PHP int type
- * - Numeric strings representing integers ("123", "-45")
- * - Floats that are whole numbers (5.0)
+ * - Finite integral values representable as a native PHP int, including decimal/exponent strings.
  */
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
@@ -35,19 +35,9 @@ final class IsInt implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        if ($this->strict) {
-            return is_int($value);
-        }
-        if (is_int($value)) {
-            return true;
-        }
-        if (is_string($value) && preg_match('/^-?\d+$/', $value)) {
-            return true;
-        }
-        if (is_float($value) && floor($value) === $value && !is_infinite($value)) {
-            return true;
-        }
-        return false;
+        return $this->strict
+            ? is_int($value)
+            : NumberParser::tryParseInt($value) !== null;
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
