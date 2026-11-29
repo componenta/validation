@@ -100,7 +100,7 @@ final class RuleContext
 
     public function resolve(string|FieldPath $path, ?FieldPath $relativeTo = null): FieldValue
     {
-        return FieldResolver::resolve($this->data, $path, $relativeTo);
+        return FieldResolver::resolveSnapshot($this->data, $path, $relativeTo);
     }
 
     public function __debugInfo(): array

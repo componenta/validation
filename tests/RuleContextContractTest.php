@@ -87,4 +87,22 @@ final class RuleContextContractTest extends TestCase
         $this->expectException(\Error::class);
         $rule->observed->data['name'] = 'invalid';
     }
+
+    public function testResolvedSubarraysRemainIndependentOfCallerReferences(): void
+    {
+        $value = 'original';
+        $data = ['items' => [['value' => &$value]]];
+        $context = new RuleContext($data);
+        $direct = \Componenta\Validation\Internal\FieldResolver::resolve($data, 'items');
+        $first = $context->resolve('items');
+        $value = 'changed';
+        $second = $context->resolve('items');
+        self::assertTrue($first->present);
+        self::assertSame([['value' => 'original']], $direct->value);
+        self::assertSame([['value' => 'original']], $first->value);
+        self::assertSame($first->value, $second->value);
+        $local = $first->value;
+        $local[0]['value'] = 'local';
+        self::assertSame([['value' => 'original']], $context->resolve('items')->value);
+    }
 }

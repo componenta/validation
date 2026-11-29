@@ -13,6 +13,7 @@ use Componenta\Validation\Rule\Distinct;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\IsInt;
 use Componenta\Validation\Rule\Required;
+use Componenta\Validation\Rule\RequiredWith;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
@@ -78,7 +79,18 @@ foreach ([100, 1000, 10000] as $size) {
     $historyValidator = new Validator(array_fill_keys(array_keys($data), $observer));
     measure('history last field', $size, static fn () => requireSuccess($historyValidator->validate($data)));
 
+    // Every rule resolves the same collection. A defensive deep copy per
+    // lookup would turn this linear workload into a quadratic one.
     $values = range(0, $size - 1);
+    $relatedData = $data + ['shared' => $values];
+    $related = new Validator(array_fill_keys(array_keys($data), new RequiredWith('shared')));
+    $missing = $relatedData;
+    unset($missing['field_0']);
+    if ($related->validate($missing) === true) {
+        throw new RuntimeException('Related-field benchmark did not enforce the rule.');
+    }
+    measure('related shared array', $size, static fn () => requireSuccess($related->validate($relatedData)));
+
     $distinct = new Distinct();
     measure('distinct integers', $size, static fn () => requireSuccess($distinct($values)));
 

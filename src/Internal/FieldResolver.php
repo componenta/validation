@@ -17,6 +17,21 @@ final class FieldResolver
      */
     public static function resolve(#[\SensitiveParameter] array $data, string|FieldPath $reference, ?FieldPath $relativeTo = null): FieldValue
     {
+        return self::lookup($data, $reference, $relativeTo, false);
+    }
+
+    /** Resolve data already owned by a RuleContext, without copying a selected subarray. */
+    public static function resolveSnapshot(#[\SensitiveParameter] array $data, string|FieldPath $reference, ?FieldPath $relativeTo = null): FieldValue
+    {
+        return self::lookup($data, $reference, $relativeTo, true);
+    }
+
+    private static function lookup(
+        #[\SensitiveParameter] array $data,
+        string|FieldPath $reference,
+        ?FieldPath $relativeTo,
+        bool $owned,
+    ): FieldValue {
         if ($reference instanceof FieldPath) {
             $path = $reference;
         } else {
@@ -44,6 +59,6 @@ final class FieldResolver
             $value = $value[$segment];
         }
 
-        return FieldValue::present($path, $value);
+        return $owned ? FieldValue::fromSnapshot($path, $value) : FieldValue::present($path, $value);
     }
 }
