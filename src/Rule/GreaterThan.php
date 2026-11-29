@@ -1,133 +1,75 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Rule;
+
 use Attribute;
+use Componenta\Clock\Clock;
 use Componenta\Number\NumericComparator;
-
-use DateTimeInterface;
-use DateTimeImmutable;
-use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\DateValues;
+use Componenta\Validation\Internal\PathSyntax;
+use Componenta\Validation\RuleContext;
+use DateTimeImmutable;
 
-/**
- * GreaterThan rule: value must be greater than another field's value.
- *
- * Supports numbers and dates.
- *
- * Example:
- *   new GreaterThan('min_price') // max_price must be > min_price
- *   new GreaterThan('start_date') // end_date must be > start_date
- */
-
+/** Compares finite decimal numbers or two dates, never a mixture of both. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class GreaterThan implements RuleInterface
 {
     public const string NOT_COMPARABLE_MESSAGE_ID = 'validation.greater_than.not_comparable';
     public const string NOT_GREATER_MESSAGE_ID = 'validation.greater_than.not_greater';
+    public const string NOT_GREATER_OR_EQUAL_MESSAGE_ID = 'validation.greater_than.not_greater_or_equal';
 
     public string $name {
         get => 'greater_than';
     }
 
-    /**
-     * @param string $otherField Field to compare with
-     * @param bool $orEqual Also accept equal values (>=)
-     */
     public function __construct(
         private readonly string $otherField,
         private readonly bool $orEqual = false,
-    ) {}
-
-    /**
-     * Quick check if value is greater than other.
-     * Supports numbers and dates.
-     */
-    public function __invoke(mixed $value, mixed $other = null): bool
-    {
-        // Try date comparison first
-        $valueDate = $this->toDateTime($value);
-        $otherDate = $this->toDateTime($other);
-
-        if ($valueDate !== null && $otherDate !== null) {
-            return $this->orEqual ? $valueDate >= $otherDate : $valueDate > $otherDate;
+    ) {
+        if ($otherField === '') {
+            throw new \InvalidArgumentException('A comparison field reference is required.');
         }
+        PathSyntax::parse($otherField, true);
+    }
 
-        // Numeric comparison
-        $order = NumericComparator::tryCompare($value, $other);
+    public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other = null): bool
+    {
+        $order = $this->compare($value, $other, (new Clock())->now());
         return $order !== null && ($this->orEqual ? $order >= 0 : $order > 0);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        $otherValue = $context->resolve($this->otherField, $field->path)->value;
-
-        // Try date comparison first
-        $valueDate = $this->toDateTime($value);
-        $otherDate = $this->toDateTime($otherValue);
-
-        if ($valueDate !== null && $otherDate !== null) {
-            if ($this->orEqual ? $valueDate >= $otherDate : $valueDate > $otherDate) {
-                return true;
-            }
-
-            $violations[] = new Violation($path, self::NOT_GREATER_MESSAGE_ID, [
-                'other' => $this->otherField,
-                'or_equal' => $this->orEqual ? 'or equal to' : '',
-            ]);
-            return new RuleFailure(...$violations);
-        }
-
-        // Numeric comparison
-        $order = NumericComparator::tryCompare($value, $otherValue);
+        $order = $this->compare($field->value, $context->resolve($this->otherField, $field->path)->value, $context->now);
         if ($order === null) {
-            $violations[] = new Violation($path, self::NOT_COMPARABLE_MESSAGE_ID, [
-                'other' => $this->otherField,
-            ]);
-            return new RuleFailure(...$violations);
+            return new RuleFailure(new Violation($field->path, self::NOT_COMPARABLE_MESSAGE_ID, ['other' => $this->otherField]));
         }
-
-        if ($this->orEqual ? $order >= 0 : $order > 0) {
-            return true;
-        }
-
-        $violations[] = new Violation($path, self::NOT_GREATER_MESSAGE_ID, [
-            'other' => $this->otherField,
-            'or_equal' => $this->orEqual ? 'or equal to' : '',
-        ]);
-
-        return new RuleFailure(...$violations);
+        return ($this->orEqual ? $order >= 0 : $order > 0)
+            ? true
+            : new RuleFailure(new Violation($field->path, $this->orEqual ? self::NOT_GREATER_OR_EQUAL_MESSAGE_ID : self::NOT_GREATER_MESSAGE_ID, ['other' => $this->otherField]));
     }
 
-    private function toDateTime(mixed $value): ?DateTimeImmutable
+    private function compare(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other, DateTimeImmutable $now): ?int
     {
-        if ($value instanceof DateTimeImmutable) {
-            return $value;
+        $numeric = NumericComparator::tryCompare($value, $other);
+        if ($numeric !== null) {
+            return $numeric;
         }
-
-        if ($value instanceof DateTimeInterface) {
-            return DateTimeImmutable::createFromInterface($value);
-        }
-
-        if (is_string($value) && !is_numeric($value)) {
-            $timestamp = strtotime($value);
-            if ($timestamp !== false) {
-                return (new DateTimeImmutable())->setTimestamp($timestamp);
-            }
-        }
-
-        return null;
+        $left = DateValues::parse($value, $now, timestamps: false);
+        $right = DateValues::parse($other, $now, timestamps: false);
+        return $left !== null && $right !== null ? $left <=> $right : null;
     }
 
     public static function getMessages(): array
     {
         return [
             self::NOT_COMPARABLE_MESSAGE_ID => 'Cannot compare values with :other.',
-            self::NOT_GREATER_MESSAGE_ID => 'The value must be greater than :or_equal :other.',
+            self::NOT_GREATER_MESSAGE_ID => 'The value must be greater than :other.',
+            self::NOT_GREATER_OR_EQUAL_MESSAGE_ID => 'The value must be greater than or equal to :other.',
         ];
     }
 }

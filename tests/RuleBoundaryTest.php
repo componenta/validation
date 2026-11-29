@@ -10,6 +10,7 @@ use Componenta\Validation\Rule\Alpha;
 use Componenta\Validation\Rule\AlphaDash;
 use Componenta\Validation\Rule\AlphaNumeric;
 use Componenta\Validation\Rule\DateFormat;
+use Componenta\Validation\Rule\DateRange;
 use Componenta\Validation\Rule\FileSize;
 use Componenta\Validation\Rule\GreaterThan;
 use Componenta\Validation\Rule\LessThan;
@@ -71,7 +72,7 @@ final class RuleBoundaryTest extends TestCase
 
     public function testDateRangeAcceptsUnixTimestamps(): void
     {
-        $rule = new Range(min: '2025-01-01T00:00:00Z', max: 1735776000);
+        $rule = new DateRange(min: '2025-01-01T00:00:00Z', max: 1735776000);
 
         self::assertTrue(RuleHarness::validate($rule, 1735689601, new Context()));
         self::assertFalse($rule(1735776001));
@@ -84,7 +85,7 @@ final class RuleBoundaryTest extends TestCase
         if ($declarative) {
             (new RuleFactory())->createRule('max:' . $bound);
         } else {
-            new Range(min: '2025-01-01', max: $bound);
+            new DateRange(min: '2025-01-01', max: $bound);
         }
     }
 

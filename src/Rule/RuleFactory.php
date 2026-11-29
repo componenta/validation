@@ -562,7 +562,15 @@ final class RuleFactory implements RuleFactoryInterface
         );
         $this->factories['confirmed'] = static fn (array $params): RuleInterface => new Confirmed((string) ($params[0] ?? 'confirmation'));
 
-        $this->factories['date'] = static fn (): RuleInterface => new Date();
+        $this->factories['date'] = static fn (array $params): RuleInterface => new Date($params[0] ?? true);
+        $this->factories['date_time'] = static fn (): RuleInterface => new DateTime();
+        $this->factories['date_range'] = static fn (array $params): RuleInterface => new DateRange(
+            $params[0] ?? null,
+            $params[1] ?? null,
+            $params[2] ?? 'UTC',
+        );
+        $this->factories['time'] = static fn (): RuleInterface => new Time();
+        $this->factories['timezone'] = static fn (): RuleInterface => new Timezone();
         $this->factories['date_format'] = static fn (array $params): RuleInterface => new DateFormat(
             (string) ($params[0] ?? throw new InvalidArgumentException('date_format requires format.')),
         );

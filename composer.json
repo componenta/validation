@@ -16,7 +16,7 @@
         "ext-mbstring": "*",
         "componenta/arrayable": "^1.0",
         "componenta/byte": "^2.0",
-        "componenta/clock": "^1.2",
+        "componenta/clock": "^2.0",
         "componenta/config": "^3.0 || ^4.0",
         "componenta/email": "^2.0",
         "componenta/identity": "^1.1",

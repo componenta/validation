@@ -1,6 +1,17 @@
 <?php
 
 return [
+    'validation.greater_than.not_greater' => 'Значение должно быть больше :other.',
+    'validation.greater_than.not_greater_or_equal' => 'Значение должно быть больше или равно :other.',
+    'validation.less_than.not_less' => 'Значение должно быть меньше :other.',
+    'validation.less_than.not_less_or_equal' => 'Значение должно быть меньше или равно :other.',
+    'validation.before.not_before' => 'Дата должна быть раньше :date.',
+    'validation.before.not_before_or_equal' => 'Дата должна быть не позднее :date.',
+    'validation.after.not_after' => 'Дата должна быть позже :date.',
+    'validation.after.not_after_or_equal' => 'Дата должна быть не ранее :date.',
+    'validation.date_time.invalid' => 'Значение должно быть корректной абсолютной датой и временем.',
+    'validation.time.invalid' => 'Значение должно быть корректным временем суток.',
+    'validation.timezone.invalid' => 'Значение должно быть корректным идентификатором часового пояса.',
     "validation.present" => "Поле должно присутствовать.",
     "validation.missing" => "Поле должно отсутствовать.",
     "validation.is_null" => "Значение поля должно быть null.",
@@ -59,9 +70,7 @@ return [
     'validation.equals.not_equal' => 'Значение должно совпадать с :other.',
     'validation.not_equals.equal' => 'Значение должно отличаться от :other.',
     'validation.greater_than.not_comparable' => 'Невозможно сравнить значения с :other.',
-    'validation.greater_than.not_greater' => 'Значение должно быть больше :or_equal :other.',
     'validation.less_than.not_comparable' => 'Невозможно сравнить значения с :other.',
-    'validation.less_than.not_less' => 'Значение должно быть меньше :or_equal :other.',
     'validation.confirmed.not_match' => 'Значение не совпадает с :confirmation.',
 
     // Date
@@ -69,9 +78,7 @@ return [
     'validation.date_format.not_string' => 'Значение должно быть строкой, получен :type.',
     'validation.date_format.invalid_format' => 'Дата должна соответствовать формату :format.',
     'validation.before.invalid_date' => 'Значение должно быть корректной датой.',
-    'validation.before.not_before' => 'Дата должна быть до:or_equal :date.',
     'validation.after.invalid_date' => 'Значение должно быть корректной датой.',
-    'validation.after.not_after' => 'Дата должна быть после:or_equal :date.',
 
     // Array
     'validation.count.not_countable' => 'Значение должно быть массивом или countable, получен :type.',

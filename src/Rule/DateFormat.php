@@ -3,7 +3,8 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use DateTimeImmutable;
+use Componenta\Clock\Clock;
+use Componenta\Clock\DateTimeParser;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
@@ -31,22 +32,13 @@ final class DateFormat implements RuleInterface
 
     public function __construct(
         private readonly string $format,
-    ) {}
+    ) {
+        DateTimeParser::assertFormat($format);
+    }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!is_string($value) || str_contains($value, "\0")) {
-            return false;
-        }
-
-        $date = DateTimeImmutable::createFromFormat($this->format, $value);
-        $errors = DateTimeImmutable::getLastErrors();
-
-        if ($date === false || ($errors && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
-            return false;
-        }
-
-        return $date->format($this->format) === $value;
+        return is_string($value) && DateTimeParser::tryParseFormat($this->format, $value, (new Clock())->now()->getTimezone()) !== null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
@@ -62,7 +54,7 @@ final class DateFormat implements RuleInterface
             return new RuleFailure(...$violations);
         }
 
-        if (!$this($value)) {
+        if (DateTimeParser::tryParseFormat($this->format, $value, $context->now->getTimezone()) === null) {
             $violations[] = new Violation($path, self::INVALID_FORMAT_MESSAGE_ID, [
                 'format' => $this->format,
             ]);

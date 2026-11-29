@@ -1,181 +1,85 @@
 <?php
 
-namespace Componenta\Validation\Rule;
-use Attribute;
+declare(strict_types=1);
 
+namespace Componenta\Validation\Rule;
+
+use Attribute;
+use Componenta\Clock\Clock;
+use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\DateReference;
+use Componenta\Validation\Internal\DateValues;
+use Componenta\Validation\RuleContext;
+use DateInterval;
 use DateTimeImmutable;
 use DateTimeInterface;
-use DateInterval;
-use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\RuleContext;
-use Componenta\Validation\Error\Violation;
+use InvalidArgumentException;
 
-/**
- * Before rule: date must be before a given date.
- *
- * The reference can be:
- * - A fixed date (string or DateTimeInterface)
- * - A field name prefixed with "field:" to compare with another field
- * - "today", "tomorrow", "yesterday" shortcuts
- *
- * Example:
- *   new Before('2024-12-31')
- *   new Before('field:end_date')
- *   new Before('today')
- */
-
+/** Compares instants using the current validation run's reference time. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class Before implements RuleInterface
 {
     public const string INVALID_DATE_MESSAGE_ID = 'validation.before.invalid_date';
     public const string NOT_BEFORE_MESSAGE_ID = 'validation.before.not_before';
+    public const string NOT_BEFORE_OR_EQUAL_MESSAGE_ID = 'validation.before.not_before_or_equal';
+
+    private readonly DateReference $reference;
 
     public string $name {
         get => 'before';
     }
 
-    /**
-     * @param string|DateTimeInterface $date Reference date or "field:fieldname"
-     * @param bool $orEqual Also accept equal dates.
-     * @param int $graceMinutes Allow the value to exceed the reference by this many minutes.
-     */
     public function __construct(
-        private readonly string|DateTimeInterface $date,
+        string|DateTimeInterface $date,
         private readonly bool $orEqual = false,
         private readonly int $graceMinutes = 0,
-    ) {}
+    ) {
+        if ($graceMinutes < 0 || $graceMinutes > intdiv(PHP_INT_MAX, 60)) {
+            throw new InvalidArgumentException('Invalid nonnegative grace window.');
+        }
+        $this->reference = new DateReference($date);
+    }
 
-    /**
-     * Quick check if value is before reference date.
-     *
-     * @param mixed $value Date to check
-     * @param mixed $reference Reference date (optional, uses constructor date if not provided)
-     */
-    public function __invoke(mixed $value, mixed $reference = null): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $reference = null): bool
     {
-        $valueDate = $this->toDateTime($value);
-        if ($valueDate === null) {
-            return false;
-        }
-
-        $refDate = $reference !== null
-            ? $this->toDateTime($reference)
-            : $this->toDateTime($this->date);
-
-        if ($refDate === null) {
-            return false;
-        }
-
-        $refDate = $this->applyGraceWindow($refDate);
-
-        return $this->orEqual ? $valueDate <= $refDate : $valueDate < $refDate;
+        $now = (new Clock())->now();
+        $valueDate = DateValues::parse($value, $now);
+        $referenceDate = $reference === null ? $this->reference->configured($now) : DateValues::parse($reference, $now);
+        return $valueDate !== null && $referenceDate !== null && $this->matches($valueDate, $referenceDate);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        $valueDate = $this->toDateTime($value);
-        if ($valueDate === null) {
-            $violations[] = new Violation($path, self::INVALID_DATE_MESSAGE_ID);
-            return new RuleFailure(...$violations);
+        $now = $context->now;
+        $date = DateValues::parse($field->value, $now);
+        $reference = $this->reference->resolve($field, $context, $now);
+        if ($date === null || $reference === null) {
+            return new RuleFailure(new Violation($field->path, self::INVALID_DATE_MESSAGE_ID));
         }
-
-        $referenceDate = $this->getReferenceDate($field, $context);
-        if ($referenceDate === null) {
-            $violations[] = new Violation($path, self::INVALID_DATE_MESSAGE_ID);
-            return new RuleFailure(...$violations);
-        }
-
-        $referenceDate = $this->applyGraceWindow($referenceDate);
-
-        $isValid = $this->orEqual
-            ? $valueDate <= $referenceDate
-            : $valueDate < $referenceDate;
-
-        if ($isValid) {
-            return true;
-        }
-
-        $violations[] = new Violation($path, self::NOT_BEFORE_MESSAGE_ID, [
-            'date' => $this->formatReference($referenceDate),
-            'or_equal' => $this->orEqual ? ' or equal to' : '',
-        ]);
-
-        return new RuleFailure(...$violations);
+        return $this->matches($date, $reference)
+            ? true
+            : new RuleFailure(new Violation(
+                $field->path,
+                $this->orEqual ? self::NOT_BEFORE_OR_EQUAL_MESSAGE_ID : self::NOT_BEFORE_MESSAGE_ID,
+                ['date' => $this->reference->label],
+            ));
     }
 
-    private function getReferenceDate(FieldValue $field, RuleContext $context): ?DateTimeImmutable
-    {
-        if ($this->date instanceof DateTimeInterface) {
-            return $this->date instanceof DateTimeImmutable
-                ? $this->date
-                : DateTimeImmutable::createFromInterface($this->date);
-        }
-
-        // Check for field reference
-        if (str_starts_with($this->date, 'field:')) {
-            $fieldName = substr($this->date, 6);
-            $fieldValue = $context->resolve($fieldName, $field->path)->value;
-            return $this->toDateTime($fieldValue);
-        }
-
-        return $this->toDateTime($this->date);
-    }
-
-    private function toDateTime(mixed $value): ?DateTimeImmutable
-    {
-        if ($value instanceof DateTimeImmutable) {
-            return $value;
-        }
-
-        if ($value instanceof DateTimeInterface) {
-            return DateTimeImmutable::createFromInterface($value);
-        }
-
-        if (is_string($value) && !is_numeric($value)) {
-            $timestamp = strtotime($value);
-            if ($timestamp !== false) {
-                return (new DateTimeImmutable())->setTimestamp($timestamp);
-            }
-        }
-
-        return null;
-    }
-
-    private function applyGraceWindow(DateTimeImmutable $referenceDate): DateTimeImmutable
-    {
-        if ($this->graceMinutes <= 0) {
-            return $referenceDate;
-        }
-
-        return $referenceDate->add(new DateInterval(sprintf('PT%dM', $this->graceMinutes)));
-    }
-
-    private function formatReference(DateTimeImmutable $referenceDate): string
+    private function matches(DateTimeImmutable $value, DateTimeImmutable $reference): bool
     {
         if ($this->graceMinutes > 0) {
-            return $referenceDate->format('Y-m-d H:i:s');
+            $reference = $reference->add(new DateInterval('PT' . $this->graceMinutes . 'M'));
         }
-
-        if ($this->date instanceof DateTimeInterface) {
-            return $this->date->format('Y-m-d H:i:s');
-        }
-
-        if (str_starts_with($this->date, 'field:')) {
-            return substr($this->date, 6);
-        }
-
-        return $this->date;
+        return $this->orEqual ? $value <= $reference : $value < $reference;
     }
 
     public static function getMessages(): array
     {
         return [
             self::INVALID_DATE_MESSAGE_ID => 'The value must be a valid date.',
-            self::NOT_BEFORE_MESSAGE_ID => 'The date must be before:or_equal :date.',
+            self::NOT_BEFORE_MESSAGE_ID => 'The date must be before :date.',
+            self::NOT_BEFORE_OR_EQUAL_MESSAGE_ID => 'The date must be before or equal to :date.',
         ];
     }
 }
