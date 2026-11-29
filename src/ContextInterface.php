@@ -136,7 +136,7 @@ interface ContextInterface
     public function hasAttribute(string $name): bool;
 
     /**
-     * Get attribute value or default if not present.
+     * Get the attribute value (including explicit null), or default only if absent.
      *
      * @param string $name Attribute name
      * @param mixed $default Default value if attribute not found

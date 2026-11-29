@@ -105,9 +105,9 @@ final class Context implements ContextInterface
         return match ($name) {
             self::PROCESSED_RULES_ATTRIBUTE => $this->hasRuleHistory ? $this->historySnapshot->rules : $default,
             self::PROCESSED_FIELDS_ATTRIBUTE => $this->hasFieldHistory ? $this->historySnapshot->fields : $default,
-            self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->historySnapshot->lastRule ?? $default,
-            self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->historySnapshot->lastField ?? $default,
-            default => $this->storedAttributes[$name] ?? $default,
+            self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->hasRuleHistory ? $this->historySnapshot->lastRule : $default,
+            self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->hasFieldHistory ? $this->historySnapshot->lastField : $default,
+            default => array_key_exists($name, $this->storedAttributes) ? $this->storedAttributes[$name] : $default,
         };
     }
 
@@ -137,7 +137,7 @@ final class Context implements ContextInterface
      *
      * @return list<string>|null Null means that neither key was supplied.
      */
-    private static function updatedHistory(array $attributes, string $sequenceKey, string $lastKey, History $history, bool $rules): ?array
+    private static function updatedHistory(#[\SensitiveParameter] array $attributes, string $sequenceKey, string $lastKey, History $history, bool $rules): ?array
     {
         $hasSequence = array_key_exists($sequenceKey, $attributes);
         $hasLast = array_key_exists($lastKey, $attributes);
