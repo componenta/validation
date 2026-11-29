@@ -230,16 +230,21 @@ Legacy colon syntax is parsed separately. Do not mix dialects in a definition. I
 The package includes required/optional, scalar type, string, numeric, comparison, date, array, conditional, password, upload, database, and composite rules. Common names include:
 
 ```text
-required, present, missing, is_null, not_null, filled, accepted
-nullable, sometimes
-string, int, array, numeric, boolean
-email, url, regex, uuid, alpha, alpha_num, alpha_dash, length, phone
-range, min, max, positive, negative
+required, present, missing, is_null, not_null, filled, accepted, declined
+nullable, sometimes, prohibited, literal, in, not_in, enum
+string, int, float, array, numeric, boolean, json, ascii
+email, phone, url, regex, not_regex, alpha, alpha_num, alpha_dash, length
+starts_with, ends_with, contains, lowercase, uppercase, hostname, mac_address, hex_color
+uuid, ulid, semver, ip, cidr, isbn, bic, luhn
+country, currency, language, locale, iban
+range, min, max, positive, negative, decimal, digits, multiple_of
 confirmed, equals, not_equals, gt, gte, lt, lte
-date, date_format, before, before_or_equal, after, after_or_equal
-count, distinct, required_if, required_with, required_without
-prohibited_if, exclude_if, when, password
-uploaded_file, file_size, mime_type, file
+date, date_time, date_range, date_format, time, timezone
+before, before_or_equal, after, after_or_equal
+count, distinct, required_keys, allowed_keys
+required_if, required_unless, required_with, required_without, required_with_all, required_without_all
+prohibited_if, prohibited_unless, exactly_one, at_least_one, mutually_exclusive, exclude_if, when
+password, uploaded_file, file_size, mime_type, file, file_extension, image, image_dimensions, aspect_ratio
 exists, unique, allof, oneof, arrayof, sequential
 ```
 
@@ -248,6 +253,35 @@ exists, unique, allof, oneof, arrayof, sequential
 The `mime_type` and `file` rules support MIME Type Detector 2.x and 3.x nullable MIME value objects and the 1.x string result contract. MIME restrictions are exact allowlists of type/subtype strings; wildcard patterns are not enabled implicitly. Client-supplied file names and MIME declarations are not used to determine the type. MIME detection is heuristic and does not independently establish upload safety.
 
 The stock `file` rule validates upload status before size or MIME access. `MimeType` rejects failed uploads without calling `getStream()`. A configured size limit requires the uploaded file to report a size.
+
+
+### Specialized contracts
+
+- `semver` validates SemVer 2.0.0 syntax (no version ordering); `ulid` validates the 128-bit Crockford Base32 encoding including overflow boundaries.
+- `luhn` accepts ASCII digit strings of at least two digits with a valid checksum. `isbn` accepts compact ISBN-10/13, rejecting incorrect check digits and the ISMN prefix 979-0. Neither establishes existence or assignment. `bic` checks ISO 9362 lexical structure only, not registry membership.
+- `country`, `currency`, `language`, and `locale` require `composer require symfony/intl:^8.0`. They validate against installed ICU code datasets: uppercase country alpha-2, uppercase currency alpha-3 (including historical codes where present), lowercase ISO 639-1/639-2 language codes, and canonical locale IDs (underscore or hyphen separators, without mixing them). These are not arbitrary BCP 47 or legal-tender checks.
+- `iban` requires `composer require jschaedl/iban-validation:^2.7`. It accepts uppercase electronic-format IBAN strings only, validates country-specific structure, length and checksum using the installed SWIFT registry, and does not verify an account's existence. Spaces, lowercase and punctuation must be normalized explicitly by the caller if desired.
+- Optional dependency absence is a configuration error when constructing a corresponding rule, not an input validation failure.
+
+```php
+$rules->createRule('digits(4,12)|luhn');
+$rules->createRule('required|country');
+$rules->createRule('semver');
+$rules->createRule('file_size("2 MiB")|image|image_dimensions(320,4096,180,4096)|aspect_ratio(16,9)');
+```
+
+`file_extension("png","jpg")` inspects the final extension of the client-provided filename (case insensitive), not file contents. Do not trust that name for storage or security decisions. `image`, `image_dimensions(minWidth,maxWidth,minHeight,maxHeight)` and `aspect_ratio(width,height)` inspect at most the first 1 MiB of a readable, seekable upload stream. They restore the original position and propagate stream errors. Image types: JPEG, PNG, GIF, WebP, AVIF and BMP. Encoded dimensions are used before EXIF orientation; dimension bounds are inclusive, positive integers or null (at least one bound), and the ratio is exact. A recognizable header does not establish full decodability or safety. Apply appropriate file size, MIME, decoding and storage policies separately.
+
+### Verification
+
+```bash
+composer test
+composer coverage
+composer mutation
+composer bench
+```
+
+CI tests PHP 8.4/8.5 across supported Config/MIME Detector combinations. Coverage, mutation and benchmark measurements run on PHP 8.5 with Config 4 / Detector 3. Integration with application-level consumers is separate from this library's CI.
 
 ## Custom rules
 
@@ -258,10 +292,10 @@ use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 
-final class Uppercase implements RuleInterface
+final class AsciiUppercase implements RuleInterface
 {
     public string $name {
-        get => 'uppercase';
+        get => 'ascii_uppercase';
     }
 
     public function validate(
@@ -273,7 +307,7 @@ final class Uppercase implements RuleInterface
         }
 
         return new RuleFailure(
-            new Violation($field->path, 'validation.uppercase.invalid'),
+            new Violation($field->path, 'validation.ascii_uppercase.invalid'),
         );
     }
 }

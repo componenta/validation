@@ -230,16 +230,21 @@ $rules->createNamed('nullable', [new Email()]);
 Пакет содержит правила обязательности, типов, строк, чисел, сравнений, дат, массивов, условий, паролей, загрузки файлов, базы данных и композиции. Основные имена:
 
 ```text
-required, present, missing, is_null, not_null, filled, accepted
-nullable, sometimes
-string, int, array, numeric, boolean
-email, url, regex, uuid, alpha, alpha_num, alpha_dash, length, phone
-range, min, max, positive, negative
+required, present, missing, is_null, not_null, filled, accepted, declined
+nullable, sometimes, prohibited, literal, in, not_in, enum
+string, int, float, array, numeric, boolean, json, ascii
+email, phone, url, regex, not_regex, alpha, alpha_num, alpha_dash, length
+starts_with, ends_with, contains, lowercase, uppercase, hostname, mac_address, hex_color
+uuid, ulid, semver, ip, cidr, isbn, bic, luhn
+country, currency, language, locale, iban
+range, min, max, positive, negative, decimal, digits, multiple_of
 confirmed, equals, not_equals, gt, gte, lt, lte
-date, date_format, before, before_or_equal, after, after_or_equal
-count, distinct, required_if, required_with, required_without
-prohibited_if, exclude_if, when, password
-uploaded_file, file_size, mime_type, file
+date, date_time, date_range, date_format, time, timezone
+before, before_or_equal, after, after_or_equal
+count, distinct, required_keys, allowed_keys
+required_if, required_unless, required_with, required_without, required_with_all, required_without_all
+prohibited_if, prohibited_unless, exactly_one, at_least_one, mutually_exclusive, exclude_if, when
+password, uploaded_file, file_size, mime_type, file, file_extension, image, image_dimensions, aspect_ratio
 exists, unique, allof, oneof, arrayof, sequential
 ```
 
@@ -248,6 +253,35 @@ exists, unique, allof, oneof, arrayof, sequential
 Правила `mime_type` и `file` поддерживают объекты значения MIME-типа версий 2.x и 3.x (или null) и строковый результат версии 1.x. Разрешённые MIME-типы проверяются точным сравнением строк типа и подтипа; шаблоны со звёздочками не включаются неявно. Имена файлов и MIME-типы, указанные клиентом, не используются для определения содержимого. Определение MIME-типа эвристическое и само по себе не подтверждает безопасность файла.
 
 Стандартное правило `file` проверяет статус загрузки до размера и MIME. `MimeType` отклоняет ошибочную загрузку без вызова `getStream()`. При заданном ограничении на размер загруженный файл должен сообщать свой размер.
+
+
+### Специализированные контракты
+
+- `semver` проверяет синтаксис SemVer 2.0.0 без сравнения версий; `ulid` проверяет 128-битное представление Crockford Base32, включая границу переполнения.
+- `luhn` принимает строки из двух или более цифр ASCII с корректной контрольной суммой. `isbn` принимает ISBN-10/13 без разделителей, проверяет контрольную цифру и исключает префикс ISMN 979-0. Эти проверки не подтверждают существование или выдачу идентификатора. `bic` проверяет только синтаксис ISO 9362, не наличие записи в справочнике.
+- `country`, `currency`, `language`, `locale` требуют `composer require symfony/intl:^8.0`. Используются установленные наборы кодов ICU: двухбуквенные коды стран в верхнем регистре, трёхбуквенные коды валют в верхнем регистре (включая исторические, если они есть в справочнике), двух- и трёхбуквенные коды языков ISO 639-1/639-2 в нижнем регистре, канонические идентификаторы локалей (подчёркивания или дефисы, без смешивания). Это не проверка произвольного тега BCP 47 или статуса законного платёжного средства.
+- `iban` требует `composer require jschaedl/iban-validation:^2.7`. Правило принимает IBAN в электронном формате в верхнем регистре, проверяет структуру страны, длину и контрольную сумму по установленному справочнику SWIFT. Существование счёта не проверяется. При необходимости нормализуйте пробелы, регистр и знаки явно до валидации.
+- Отсутствие необязательной зависимости вызывает ошибку конфигурации при создании соответствующего правила, а не ошибку входных данных.
+
+```php
+$rules->createRule('digits(4,12)|luhn');
+$rules->createRule('required|country');
+$rules->createRule('semver');
+$rules->createRule('file_size("2 MiB")|image|image_dimensions(320,4096,180,4096)|aspect_ratio(16,9)');
+```
+
+`file_extension("png","jpg")` проверяет последнее расширение имени файла, переданного клиентом, без учёта регистра. Имя не подтверждает содержимое файла и не должно использоваться как доверенный путь сохранения. `image`, `image_dimensions(minWidth,maxWidth,minHeight,maxHeight)` и `aspect_ratio(width,height)` читают не более первого 1 МиБ доступного для чтения и позиционирования потока загрузки. Позиция восстанавливается, ошибки чтения распространяются. Поддерживаемые форматы: JPEG, PNG, GIF, WebP, AVIF и BMP. Проверяются закодированные размеры до применения ориентации EXIF. Границы размеров включительные, положительные целые или null (нужна хотя бы одна граница); соотношение сторон точное. Распознаваемый заголовок не гарантирует возможность полного декодирования или безопасность. Ограничения размера, MIME, безопасное декодирование и сохранение должны обеспечиваться отдельно.
+
+### Проверки
+
+```bash
+composer test
+composer coverage
+composer mutation
+composer bench
+```
+
+CI проверяет PHP 8.4/8.5 в поддерживаемых комбинациях Config и MIME Detector. Покрытие, мутации и производительность измеряются на PHP 8.5 с Config 4 / Detector 3. Интеграция с пакетами приложения проверяется отдельно.
 
 ## Пользовательские правила
 
@@ -258,10 +292,10 @@ use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 
-final class Uppercase implements RuleInterface
+final class AsciiUppercase implements RuleInterface
 {
     public string $name {
-        get => 'uppercase';
+        get => 'ascii_uppercase';
     }
 
     public function validate(
@@ -273,7 +307,7 @@ final class Uppercase implements RuleInterface
         }
 
         return new RuleFailure(
-            new Violation($field->path, 'validation.uppercase.invalid'),
+            new Violation($field->path, 'validation.ascii_uppercase.invalid'),
         );
     }
 }

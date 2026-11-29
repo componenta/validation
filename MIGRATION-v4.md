@@ -47,3 +47,15 @@ Prefer explicit call syntax: `required|nullable(email)`, `length(5,255)`, `in("0
 For a file rule, an explicit null maximum means no size limit; an explicit zero in call syntax means a zero-byte maximum. The legacy colon form retains its historical zero sentinel.
 
 `componenta/number` provides exact numeric comparisons and strict native integer parsing. The non-strict integer rule now requires a value representable as PHP int, and numeric rules reject NaN and infinity. Check any application-specific lexical restrictions separately.
+
+## Additional contract changes
+
+- Length checks valid UTF-8 code points regardless of process encoding; malformed UTF-8 is rejected. Distinct checks the presence of a configured nested key and uses type-sensitive equality in strict mode.
+- Use DateRange for dates, Range for finite numeric values. Relative date constraints share one run reference time.
+- UUID enforces the configured RFC variant and version; special nil/max values are opt-in. URL schemes are HTTP/HTTPS by default. SI and IEC file size units are distinct and size parsing is exact.
+- Native rules and factory-backed attribute declarations execute in source declaration order. A property with one attribute implementing both supported rule roles is evaluated once.
+- Validation options require actual booleans. Bundled dictionary names are allowlisted; custom locales require an explicitly supplied dictionary.
+- Record existence and uniqueness can be delegated to RecordLookupInterface, with the Cycle adapter implementing scalar parameter binding. Uniqueness validation alone does not replace a database unique constraint.
+- Error collectors snapshot nested collections on insertion/merge. The validation result retains detached messages, not the input context.
+- International codes and IBAN require opt-in packages as described in the README. Header-based image rules are bounded metadata checks, not full image decoding.
+- Application-level DI, Validation App and Skeleton integration with the breaking contracts requires separate verification before deploying this major version.
