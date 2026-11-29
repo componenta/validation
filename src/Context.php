@@ -11,28 +11,31 @@ use Componenta\Validation\Internal\ValidationData;
  */
 final class Context implements ContextInterface
 {
-    /** @var array<string, mixed> */
-    private array $storedAttributes;
-    private ?History $historySnapshot = null;
+    /** @var array<string, mixed> Non-history attributes only. */
+    private array $storedAttributes = [];
+    private History $historySnapshot;
+    private bool $hasRuleHistory = false;
+    private bool $hasFieldHistory = false;
     private readonly bool $initialized;
 
     /** @var array<string, mixed> */
     public array $attributes {
-        get => $this->historySnapshot === null
-            ? $this->storedAttributes
-            : $this->storedAttributes + [
-                self::PROCESSED_RULES_ATTRIBUTE => $this->historySnapshot->rules,
-                self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->historySnapshot->lastRule,
-                self::PROCESSED_FIELDS_ATTRIBUTE => $this->historySnapshot->fields,
-                self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->historySnapshot->lastField,
-            ];
+        get {
+            $attributes = $this->storedAttributes;
+            if ($this->hasRuleHistory) {
+                $attributes[self::PROCESSED_RULES_ATTRIBUTE] = $this->historySnapshot->rules;
+                $attributes[self::LAST_PROCESSED_RULE_ATTRIBUTE] = $this->historySnapshot->lastRule;
+            }
+            if ($this->hasFieldHistory) {
+                $attributes[self::PROCESSED_FIELDS_ATTRIBUTE] = $this->historySnapshot->fields;
+                $attributes[self::LAST_PROCESSED_FIELD_ATTRIBUTE] = $this->historySnapshot->lastField;
+            }
+            return $attributes;
+        }
     }
 
     public History $history {
-        get => $this->historySnapshot ?? new History(
-            rules: self::historyValues($this->storedAttributes[self::PROCESSED_RULES_ATTRIBUTE] ?? []),
-            fields: self::historyValues($this->storedAttributes[self::PROCESSED_FIELDS_ATTRIBUTE] ?? []),
-        );
+        get => $this->historySnapshot;
     }
 
     /** @param array<string, mixed> $attributes */
@@ -41,29 +44,25 @@ final class Context implements ContextInterface
         if (isset($this->initialized)) {
             throw new \LogicException('Context is already initialized.');
         }
-        $this->storedAttributes = self::copyAttributes($attributes);
+        $this->historySnapshot = new History();
+        $this->applyAttributes(self::copyAttributes($attributes));
         $this->initialized = true;
     }
 
-    /** @internal Runtime snapshot; legacy history attributes are projected only on demand. */
+    /** Replace the seed history; legacy attributes are derived on demand. */
     public function withHistory(History $history): self
     {
         $new = clone $this;
-        foreach (self::historyKeys() as $key) {
-            unset($new->storedAttributes[$key]);
-        }
         $new->historySnapshot = $history;
+        $new->hasRuleHistory = true;
+        $new->hasFieldHistory = true;
         return $new;
     }
 
     public function withAttributes(#[\SensitiveParameter] array $attributes): ContextInterface
     {
         $new = clone $this;
-        if ($this->historySnapshot !== null && array_intersect(array_keys($attributes), self::historyKeys()) !== []) {
-            $new->storedAttributes = $this->attributes;
-            $new->historySnapshot = null;
-        }
-        $new->storedAttributes = array_merge($new->storedAttributes, self::copyAttributes($attributes));
+        $new->applyAttributes(self::copyAttributes($attributes));
         return $new;
     }
 
@@ -75,53 +74,107 @@ final class Context implements ContextInterface
     public function withoutAttribute(string $name): ContextInterface
     {
         $new = clone $this;
-        if ($this->historySnapshot !== null && in_array($name, self::historyKeys(), true)) {
-            $new->storedAttributes = $this->attributes;
-            $new->historySnapshot = null;
+        switch ($name) {
+            case self::PROCESSED_RULES_ATTRIBUTE:
+            case self::LAST_PROCESSED_RULE_ATTRIBUTE:
+                $new->historySnapshot = $new->historySnapshot->withRules([]);
+                $new->hasRuleHistory = false;
+                break;
+            case self::PROCESSED_FIELDS_ATTRIBUTE:
+            case self::LAST_PROCESSED_FIELD_ATTRIBUTE:
+                $new->historySnapshot = $new->historySnapshot->withFields([]);
+                $new->hasFieldHistory = false;
+                break;
+            default:
+                unset($new->storedAttributes[$name]);
         }
-        unset($new->storedAttributes[$name]);
         return $new;
     }
 
     public function hasAttribute(string $name): bool
     {
-        return ($this->historySnapshot !== null && in_array($name, self::historyKeys(), true))
-            || array_key_exists($name, $this->storedAttributes);
+        return match ($name) {
+            self::PROCESSED_RULES_ATTRIBUTE, self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->hasRuleHistory,
+            self::PROCESSED_FIELDS_ATTRIBUTE, self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->hasFieldHistory,
+            default => array_key_exists($name, $this->storedAttributes),
+        };
     }
 
     public function getAttribute(string $name, mixed $default = null): mixed
     {
-        if ($this->historySnapshot !== null) {
-            return match ($name) {
-                self::PROCESSED_RULES_ATTRIBUTE => $this->historySnapshot->rules,
-                self::PROCESSED_FIELDS_ATTRIBUTE => $this->historySnapshot->fields,
-                self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->historySnapshot->lastRule ?? $default,
-                self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->historySnapshot->lastField ?? $default,
-                default => $this->storedAttributes[$name] ?? $default,
-            };
-        }
-        return $this->storedAttributes[$name] ?? $default;
+        return match ($name) {
+            self::PROCESSED_RULES_ATTRIBUTE => $this->hasRuleHistory ? $this->historySnapshot->rules : $default,
+            self::PROCESSED_FIELDS_ATTRIBUTE => $this->hasFieldHistory ? $this->historySnapshot->fields : $default,
+            self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->historySnapshot->lastRule ?? $default,
+            self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->historySnapshot->lastField ?? $default,
+            default => $this->storedAttributes[$name] ?? $default,
+        };
     }
 
-    /** @return list<string> */
-    private static function historyKeys(): array
+    /** @param array<string, mixed> $attributes */
+    private function applyAttributes(#[\SensitiveParameter] array $attributes): void
     {
-        return [
-            self::PROCESSED_RULES_ATTRIBUTE,
-            self::LAST_PROCESSED_RULE_ATTRIBUTE,
-            self::PROCESSED_FIELDS_ATTRIBUTE,
-            self::LAST_PROCESSED_FIELD_ATTRIBUTE,
-        ];
+        $rules = self::updatedHistory($attributes, self::PROCESSED_RULES_ATTRIBUTE, self::LAST_PROCESSED_RULE_ATTRIBUTE, $this->historySnapshot, true);
+        $fields = self::updatedHistory($attributes, self::PROCESSED_FIELDS_ATTRIBUTE, self::LAST_PROCESSED_FIELD_ATTRIBUTE, $this->historySnapshot, false);
+        if ($rules !== null) {
+            $this->historySnapshot = $this->historySnapshot->withRules($rules);
+            $this->hasRuleHistory = true;
+        }
+        if ($fields !== null) {
+            $this->historySnapshot = $this->historySnapshot->withFields($fields);
+            $this->hasFieldHistory = true;
+        }
+        unset(
+            $attributes[self::PROCESSED_RULES_ATTRIBUTE], $attributes[self::LAST_PROCESSED_RULE_ATTRIBUTE],
+            $attributes[self::PROCESSED_FIELDS_ATTRIBUTE], $attributes[self::LAST_PROCESSED_FIELD_ATTRIBUTE],
+        );
+        $this->storedAttributes = array_replace($this->storedAttributes, $attributes);
     }
 
-    /** @return list<string> */
-    private static function historyValues(iterable $values): array
+    /**
+     * A supplied sequence is authoritative. A legacy last-only update appends
+     * a new name if needed. Supplying both must agree.
+     *
+     * @return list<string>|null Null means that neither key was supplied.
+     */
+    private static function updatedHistory(array $attributes, string $sequenceKey, string $lastKey, History $history, bool $rules): ?array
     {
-        $result = [];
-        foreach ($values as $value) {
-            $result[] = $value;
+        $hasSequence = array_key_exists($sequenceKey, $attributes);
+        $hasLast = array_key_exists($lastKey, $attributes);
+        if (!$hasSequence && !$hasLast) {
+            return null;
         }
-        return $result;
+
+        if ($hasSequence) {
+            $values = $attributes[$sequenceKey];
+            if (!is_iterable($values)) {
+                throw new \InvalidArgumentException('History attributes require an iterable of strings.');
+            }
+            $sequence = [];
+            foreach ($values as $value) {
+                if (!is_string($value)) {
+                    throw new \InvalidArgumentException('History attributes require an iterable of strings.');
+                }
+                $sequence[] = $value;
+            }
+        } else {
+            $sequence = $rules ? $history->rules : $history->fields;
+        }
+
+        if ($hasLast) {
+            $last = $attributes[$lastKey];
+            if ($last !== null && !is_string($last)) {
+                throw new \InvalidArgumentException('Last history entry must be a string or null.');
+            }
+            $currentLast = $sequence === [] ? null : $sequence[array_key_last($sequence)];
+            if ($last !== $currentLast) {
+                if ($hasSequence || $last === null) {
+                    throw new \InvalidArgumentException('Last history entry does not match the sequence.');
+                }
+                $sequence[] = $last;
+            }
+        }
+        return $sequence;
     }
 
     /**

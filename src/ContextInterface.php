@@ -5,7 +5,7 @@ namespace Componenta\Validation;
 /**
  * Immutable validation context.
  *
- * Stores validation options, state, processed fields/rules, and all rules.
+ * Stores validation options and optional seed history. Execution state belongs to RuleContext.
  * Each modification returns a new instance.
  */
 interface ContextInterface
@@ -54,7 +54,7 @@ interface ContextInterface
     public const string PROCESSED_RULES_ATTRIBUTE = 'PROCESSED_RULES';
 
     /**
-     * Last processed rule name.
+     * Last processed rule name, derived from the processed rules sequence.
      * Type: string
      */
     public const string LAST_PROCESSED_RULE_ATTRIBUTE = 'LAST_PROCESSED_RULE';
@@ -66,7 +66,7 @@ interface ContextInterface
     public const string PROCESSED_FIELDS_ATTRIBUTE = 'PROCESSED_FIELDS';
 
     /**
-     * Last processed field name.
+     * Last processed field name, derived from the processed fields sequence.
      * Type: string
      */
     public const string LAST_PROCESSED_FIELD_ATTRIBUTE = 'LAST_PROCESSED_FIELD';

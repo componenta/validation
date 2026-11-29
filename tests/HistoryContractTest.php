@@ -119,4 +119,40 @@ final class HistoryContractTest extends TestCase
         self::assertSame(42, $context->getAttribute('custom'));
         self::assertFalse($context->withoutAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE)->hasAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE));
     }
+
+    public function testLegacyHistoryAttributesAreAlwaysDerivedFromTheSameSequence(): void
+    {
+        $context = new Context([
+            ContextInterface::PROCESSED_RULES_ATTRIBUTE => ['initial', 'email'],
+            ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE => 'first',
+        ]);
+        self::assertSame('email', $context->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
+        self::assertSame(['first'], $context->history->fields);
+        self::assertSame('first', $context->history->lastField);
+
+        $changed = $context->withProcessedRules(['replacement']);
+        self::assertSame('replacement', $changed->history->lastRule);
+        self::assertSame('replacement', $changed->attributes[ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE]);
+        self::assertSame('email', $context->history->lastRule);
+        $next = $changed->withLastProcessedRule('required');
+        self::assertSame(['replacement', 'required'], $next->history->rules);
+        self::assertSame('required', $next->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
+
+        $removed = $next->withoutAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE);
+        self::assertFalse($removed->hasAttribute(ContextInterface::PROCESSED_RULES_ATTRIBUTE));
+        self::assertFalse($removed->hasAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
+        self::assertSame([], $removed->history->rules);
+        self::assertSame(['first'], $removed->history->fields);
+        self::assertSame('fallback', $removed->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE, 'fallback'));
+    }
+
+    public function testExplicitContradictoryHistoryIsRejected(): void
+    {
+        $context = new Context();
+        $this->expectException(InvalidArgumentException::class);
+        $context->withAttributes([
+            ContextInterface::PROCESSED_FIELDS_ATTRIBUTE => ['first'],
+            ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE => 'different',
+        ]);
+    }
 }
