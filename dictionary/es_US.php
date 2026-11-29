@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.is_float.invalid' => 'El valor debe ser un número de punto flotante finito.',
+    'validation.digits.invalid' => 'El valor debe contener solo dígitos ASCII y cumplir la longitud configurada.',
+    'validation.decimal.invalid' => 'El valor debe tener la cantidad configurada de decimales.',
+    'validation.multiple_of.invalid' => 'El valor debe ser un múltiplo del divisor configurado.',
+    'validation.json.invalid' => 'El valor debe ser JSON válido.',
+    'validation.enum.invalid' => 'El valor debe corresponder a un caso de la enumeración configurada.',
     'validation.greater_than.not_greater' => 'El valor debe ser mayor que :other.',
     'validation.greater_than.not_greater_or_equal' => 'El valor debe ser mayor o igual que :other.',
     'validation.less_than.not_less' => 'El valor debe ser menor que :other.',

@@ -483,6 +483,13 @@ final class RuleFactory implements RuleFactoryInterface
             $params[0] ?? false,
         );
         $this->factories['numeric'] = static fn (): RuleInterface => new Numeric();
+        $this->factories['float'] = static fn (array $params): RuleInterface => new IsFloat($params[0] ?? false);
+        $this->factories['digits'] = static fn (array $params): RuleInterface => new Digits($params[0], $params[1] ?? null);
+        $this->factories['decimal'] = static fn (array $params): RuleInterface => new Decimal($params[0], $params[1] ?? null);
+        $this->factories['multiple_of'] = static fn (array $params): RuleInterface => new MultipleOf($params[0]);
+        $this->factories['json'] = static fn (array $params): RuleInterface => new Json($params[0] ?? 512);
+        $this->factories['enum'] = static fn (array $params): RuleInterface => new Enum($params[0]);
+        $this->alias('is_float', 'float');
         $this->factories['boolean'] = static fn (array $params): RuleInterface => new IsBoolean(
             $params[0] ?? false,
         );

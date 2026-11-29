@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.is_float.invalid' => 'Значение должно быть конечным вещественным числом.',
+    'validation.digits.invalid' => 'Значение должно содержать только цифры ASCII и иметь заданную длину.',
+    'validation.decimal.invalid' => 'Значение должно иметь заданное число десятичных знаков.',
+    'validation.multiple_of.invalid' => 'Значение должно быть кратно заданному делителю.',
+    'validation.json.invalid' => 'Значение должно быть корректным JSON.',
+    'validation.enum.invalid' => 'Значение должно соответствовать варианту заданного перечисления.',
     'validation.greater_than.not_greater' => 'Значение должно быть больше :other.',
     'validation.greater_than.not_greater_or_equal' => 'Значение должно быть больше или равно :other.',
     'validation.less_than.not_less' => 'Значение должно быть меньше :other.',

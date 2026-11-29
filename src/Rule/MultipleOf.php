@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Validation\Rule;
+
+use Attribute;
+use Componenta\Number\Divisor;
+use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+
+/** Exact decimal divisibility using Componenta Number, without an implicit float tolerance. */
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
+final class MultipleOf implements RuleInterface
+{
+    public const string INVALID_MESSAGE_ID = 'validation.multiple_of.invalid';
+
+    public string $name {
+        get => 'multiple_of';
+    }
+
+    private readonly Divisor $divisor;
+
+    public function __construct(int|float|string $divisor)
+    {
+        $this->divisor = new Divisor($divisor);
+    }
+
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
+    {
+        return $this->divisor->matches($value);
+    }
+
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    {
+        return $this($field->value) ? true : new RuleFailure(new Violation($field->path, self::INVALID_MESSAGE_ID));
+    }
+
+    public static function getMessages(): array
+    {
+        return [self::INVALID_MESSAGE_ID => 'The value must be a multiple of the configured divisor.'];
+    }
+}

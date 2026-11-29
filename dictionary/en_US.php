@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.is_float.invalid' => 'The value must be a finite floating-point number.',
+    'validation.digits.invalid' => 'The value must contain only ASCII digits and meet the configured length.',
+    'validation.decimal.invalid' => 'The value must have the configured number of decimal places.',
+    'validation.multiple_of.invalid' => 'The value must be a multiple of the configured divisor.',
+    'validation.json.invalid' => 'The value must be valid JSON.',
+    'validation.enum.invalid' => 'The value must be a case of the configured enum.',
     'validation.greater_than.not_greater' => 'The value must be greater than :other.',
     'validation.greater_than.not_greater_or_equal' => 'The value must be greater than or equal to :other.',
     'validation.less_than.not_less' => 'The value must be less than :other.',

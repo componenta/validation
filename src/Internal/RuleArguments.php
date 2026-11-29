@@ -38,6 +38,12 @@ final class RuleArguments
         'int' => [0, ['bool']],
         'array' => [0, ['bool']],
         'numeric' => [0, []],
+        'float' => [0, ['bool']],
+        'digits' => [1, ['int', '?int']],
+        'decimal' => [1, ['int', '?int']],
+        'multiple_of' => [1, ['number']],
+        'json' => [0, ['int']],
+        'enum' => [1, ['text']],
         'boolean' => [0, ['bool']],
         'email' => [0, []],
         'url' => [0, [], 'text'],
@@ -171,7 +177,7 @@ final class RuleArguments
     private static function boolean(string $name, string $value): bool
     {
         $true = match ($name) {
-            'int', 'boolean' => ['true', '1', 'strict'],
+            'int', 'float', 'boolean' => ['true', '1', 'strict'],
             'array' => ['true', '1', 'list'],
             'alpha', 'alpha_num', 'alpha_dash' => ['true', '1', 'ascii'],
             default => ['true', '1'],

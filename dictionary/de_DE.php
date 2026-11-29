@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.is_float.invalid' => 'Der Wert muss eine endliche Gleitkommazahl sein.',
+    'validation.digits.invalid' => 'Der Wert darf nur ASCII-Ziffern enthalten und muss die vorgegebene Länge haben.',
+    'validation.decimal.invalid' => 'Der Wert muss die vorgegebene Anzahl von Nachkommastellen haben.',
+    'validation.multiple_of.invalid' => 'Der Wert muss ein Vielfaches des konfigurierten Teilers sein.',
+    'validation.json.invalid' => 'Der Wert muss gültiges JSON sein.',
+    'validation.enum.invalid' => 'Der Wert muss einem Fall der konfigurierten Aufzählung entsprechen.',
     'validation.greater_than.not_greater' => 'Der Wert muss größer als :other sein.',
     'validation.greater_than.not_greater_or_equal' => 'Der Wert muss größer als oder gleich :other sein.',
     'validation.less_than.not_less' => 'Der Wert muss kleiner als :other sein.',
