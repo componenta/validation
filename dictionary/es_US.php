@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.distinct.missing_key' => 'Cada elemento debe contener la clave seleccionada.',
+    'validation.distinct.invalid_value' => 'La comparación sin distinguir mayúsculas requiere UTF-8 válido.',
     'validation.required_with_all' => 'Este campo es obligatorio si todos los campos :fields están cumplimentados.',
     'validation.required_without_all' => 'Este campo es obligatorio si todos los campos :fields están vacíos.',
     'validation.exactly_one' => 'Debe cumplimentarse exactamente uno de los campos :fields.',

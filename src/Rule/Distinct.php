@@ -1,127 +1,106 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Rule;
+
 use Attribute;
-
-use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\FieldResolver;
+use Componenta\Validation\RuleContext;
 
-/**
- * Distinct rule: array elements must be unique.
- *
- * By default uses strict comparison. Can check a specific key in nested arrays.
- *
- * Example:
- *   new Distinct() // [1, 2, 3] OK, [1, 2, 2] FAIL
- *   new Distinct('id') // [{id: 1}, {id: 2}] OK, [{id: 1}, {id: 1}] FAIL
- */
-
+/** Strict uniqueness by default; an optional concrete path selects each item's value. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class Distinct implements RuleInterface
 {
     public const string NOT_ARRAY_MESSAGE_ID = 'validation.distinct.not_array';
     public const string DUPLICATES_MESSAGE_ID = 'validation.distinct.duplicates';
+    public const string MISSING_KEY_MESSAGE_ID = 'validation.distinct.missing_key';
+    public const string INVALID_VALUE_MESSAGE_ID = 'validation.distinct.invalid_value';
 
-    public string $name {
-        get => 'distinct';
-    }
+    private readonly ?FieldPath $key;
+    public string $name { get => 'distinct'; }
 
-    /**
-     * @param string|null $key Key to check in nested arrays (null for direct values)
-     * @param bool $strict Use strict comparison
-     * @param bool $ignoreCase Ignore case for string comparison
-     */
     public function __construct(
-        private readonly ?string $key = null,
+        ?string $key = null,
         private readonly bool $strict = true,
         private readonly bool $ignoreCase = false,
-    ) {}
+    ) {
+        $this->key = $key === null ? null : FieldPath::fromString($key);
+    }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!is_array($value)) {
-            return false;
-        }
-
-        $values = $this->extractValues($value);
-        $duplicates = $this->findDuplicates($values);
-
-        return empty($duplicates);
+        return $this->failure($value) === null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
+        $failure = $this->failure($field->value);
+        return $failure === null ? true : new RuleFailure(new Violation($field->path, $failure));
+    }
 
+    private function failure(#[\SensitiveParameter] mixed $value): ?string
+    {
         if (!is_array($value)) {
-            $violations[] = new Violation($path, self::NOT_ARRAY_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-            return new RuleFailure(...$violations);
+            return self::NOT_ARRAY_MESSAGE_ID;
         }
 
-        $values = $this->extractValues($value);
-        $duplicates = $this->findDuplicates($values);
-
-        if (!empty($duplicates)) {
-            $violations[] = new Violation($path, self::DUPLICATES_MESSAGE_ID);
-            return new RuleFailure(...$violations);
-        }
-
-        return true;
-    }
-
-    private function extractValues(array $array): array
-    {
-        if ($this->key === null) {
-            return $array;
-        }
-
-        $values = [];
-        foreach ($array as $item) {
-            if (is_array($item) && array_key_exists($this->key, $item)) {
-                $values[] = $item[$this->key];
-            }
-        }
-
-        return $values;
-    }
-
-    private function findDuplicates(array $values): array
-    {
         $seen = [];
-        $duplicates = [];
+        $complex = [];
+        foreach ($value as $item) {
+            if ($this->key !== null) {
+                if (!is_array($item)) {
+                    return self::MISSING_KEY_MESSAGE_ID;
+                }
+                $field = FieldResolver::resolve($item, $this->key);
+                if (!$field->present) {
+                    return self::MISSING_KEY_MESSAGE_ID;
+                }
+                $item = $field->value;
+            }
 
-        foreach ($values as $value) {
-            $normalized = $this->normalize($value);
+            if ($this->ignoreCase && is_string($item)) {
+                if (!mb_check_encoding($item, 'UTF-8')) {
+                    return self::INVALID_VALUE_MESSAGE_ID;
+                }
+                $item = mb_convert_case($item, MB_CASE_FOLD, 'UTF-8');
+            }
 
-            foreach ($seen as $seenValue) {
-                if ($this->equals($normalized, $seenValue)) {
-                    $duplicates[] = $value;
-                    break;
+            // PHP strict float identity never treats NAN as equal to itself.
+            if ($this->strict && is_float($item) && is_nan($item)) {
+                continue;
+            }
+
+            if ($this->strict && !is_array($item)) {
+                $key = match (true) {
+                    is_int($item) => 'i:' . $item,
+                    is_string($item) => 's:' . $item,
+                    is_float($item) => 'f:' . pack('d', $item == 0.0 ? 0.0 : $item),
+                    is_bool($item) => $item ? 'b:1' : 'b:0',
+                    is_object($item) => 'o:' . spl_object_id($item),
+                    is_resource($item), gettype($item) === 'resource (closed)' => 'r:' . (int) $item,
+                    default => 'null',
+                };
+                if (isset($seen[$key])) {
+                    return self::DUPLICATES_MESSAGE_ID;
+                }
+                $seen[$key] = true;
+                continue;
+            }
+
+            // Array identity and PHP's loose comparison cannot be replaced
+            // with serialization or a coercing hash without changing semantics.
+            foreach ($complex as $previous) {
+                if ($this->strict ? $item === $previous : $item == $previous) {
+                    return self::DUPLICATES_MESSAGE_ID;
                 }
             }
-
-            $seen[] = $normalized;
+            $complex[] = $item;
         }
-
-        return array_unique($duplicates, SORT_REGULAR);
-    }
-
-    private function normalize(mixed $value): mixed
-    {
-        if ($this->ignoreCase && is_string($value)) {
-            return mb_strtolower($value);
-        }
-        return $value;
-    }
-
-    private function equals(mixed $a, mixed $b): bool
-    {
-        return $this->strict ? $a === $b : $a == $b;
+        return null;
     }
 
     public static function getMessages(): array
@@ -129,6 +108,8 @@ final class Distinct implements RuleInterface
         return [
             self::NOT_ARRAY_MESSAGE_ID => 'The value must be an array.',
             self::DUPLICATES_MESSAGE_ID => 'Duplicate values found.',
+            self::MISSING_KEY_MESSAGE_ID => 'Every item must contain the selected key.',
+            self::INVALID_VALUE_MESSAGE_ID => 'Case-insensitive comparison requires valid UTF-8.',
         ];
     }
 }

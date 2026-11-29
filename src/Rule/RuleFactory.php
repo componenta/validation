@@ -618,6 +618,8 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['allowed_keys'] = static fn (array $params): RuleInterface => new AllowedKeys($params);
         $this->factories['distinct'] = static fn (array $params): RuleInterface => new Distinct(
             $params[0] ?? null,
+            $params[1] ?? true,
+            $params[2] ?? false,
         );
 
         $this->factories['required_if'] = fn (array $params): RuleInterface => new RequiredIf(

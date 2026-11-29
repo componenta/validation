@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.distinct.missing_key' => 'Every item must contain the selected key.',
+    'validation.distinct.invalid_value' => 'Case-insensitive comparison requires valid UTF-8.',
     'validation.required_with_all' => 'This field is required when all of :fields are filled.',
     'validation.required_without_all' => 'This field is required when all of :fields are empty.',
     'validation.exactly_one' => 'Exactly one of :fields must be filled.',

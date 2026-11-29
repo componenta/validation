@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.distinct.missing_key' => 'Jedes Element muss den ausgewählten Schlüssel enthalten.',
+    'validation.distinct.invalid_value' => 'Ein Vergleich ohne Beachtung der Groß- und Kleinschreibung erfordert gültiges UTF-8.',
     'validation.required_with_all' => 'Dieses Feld ist erforderlich, wenn alle Felder :fields ausgefüllt sind.',
     'validation.required_without_all' => 'Dieses Feld ist erforderlich, wenn alle Felder :fields leer sind.',
     'validation.exactly_one' => 'Genau eines der Felder :fields muss ausgefüllt sein.',

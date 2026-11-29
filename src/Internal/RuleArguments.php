@@ -79,7 +79,7 @@ final class RuleArguments
         'after' => [1, ['date', 'bool', 'int']],
         'after_or_equal' => [1, ['date', 'int']],
         'count' => [1, ['?int', '?int', '?int']],
-        'distinct' => [0, ['?field']],
+        'distinct' => [0, ['?field', 'bool', 'bool']],
         'required_if' => [2, ['field', 'value']],
         'required_with' => [1, [], 'field'],
         'required_without' => [1, [], 'field'],

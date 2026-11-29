@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.distinct.missing_key' => 'Chaque élément doit contenir la clé sélectionnée.',
+    'validation.distinct.invalid_value' => 'La comparaison sans distinction de casse nécessite un encodage UTF-8 valide.',
     'validation.required_with_all' => 'Ce champ est obligatoire si tous les champs :fields sont renseignés.',
     'validation.required_without_all' => 'Ce champ est obligatoire si tous les champs :fields sont vides.',
     'validation.exactly_one' => 'Un seul des champs :fields doit être renseigné.',
