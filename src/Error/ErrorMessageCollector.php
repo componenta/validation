@@ -27,7 +27,7 @@ final class ErrorMessageCollector implements ErrorMessageCollectorInterface
     {
         if ($message instanceof ErrorMessageCollectorInterface) {
             $active = new SplObjectStorage();
-            $active->attach($this);
+            $active[$this] = null;
             $message = self::snapshot($message, $active);
         }
         $this->appendOwned($key, $message);
@@ -74,10 +74,10 @@ final class ErrorMessageCollector implements ErrorMessageCollectorInterface
     /** @param SplObjectStorage<ErrorMessageCollectorInterface, null> $active */
     private static function snapshot(ErrorMessageCollectorInterface $source, SplObjectStorage $active): self
     {
-        if ($active->contains($source)) {
+        if ($active->offsetExists($source)) {
             throw new InvalidArgumentException('An error collector cannot contain recursive collections.');
         }
-        $active->attach($source);
+        $active[$source] = null;
         try {
             $copy = new self();
             foreach ($source as $key => $message) {
@@ -93,7 +93,7 @@ final class ErrorMessageCollector implements ErrorMessageCollectorInterface
             }
             return $copy;
         } finally {
-            $active->detach($source);
+            unset($active[$source]);
         }
     }
 
