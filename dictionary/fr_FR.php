@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'validation.image' => 'Le fichier doit avoir un en-tête d’image matricielle reconnu.',
+    'validation.image_dimensions' => 'Les dimensions de l’image sont invalides ou hors des limites autorisées.',
+    'validation.aspect_ratio' => 'L’image doit avoir les proportions requises.',
     'validation.country' => 'La valeur doit être un code de pays reconnu.',
     'validation.currency' => 'La valeur doit être un code de devise reconnu.',
     'validation.language' => 'La valeur doit être un code de langue reconnu.',

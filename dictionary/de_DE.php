@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'validation.image' => 'Die Datei muss einen erkennbaren Rasterbild-Header haben.',
+    'validation.image_dimensions' => 'Die Bildabmessungen sind ungültig oder außerhalb der erlaubten Grenzen.',
+    'validation.aspect_ratio' => 'Das Bild muss das erforderliche Seitenverhältnis haben.',
     'validation.country' => 'Der Wert muss ein bekannter Ländercode sein.',
     'validation.currency' => 'Der Wert muss ein bekannter Währungscode sein.',
     'validation.language' => 'Der Wert muss ein bekannter Sprachcode sein.',

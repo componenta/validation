@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'validation.image' => 'El archivo debe tener una cabecera de imagen ráster reconocida.',
+    'validation.image_dimensions' => 'Las dimensiones de la imagen son inválidas o están fuera de los límites permitidos.',
+    'validation.aspect_ratio' => 'La imagen debe tener la relación de aspecto requerida.',
     'validation.country' => 'El valor debe ser un código de país reconocido.',
     'validation.currency' => 'El valor debe ser un código de moneda reconocido.',
     'validation.language' => 'El valor debe ser un código de idioma reconocido.',

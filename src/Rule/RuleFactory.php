@@ -494,6 +494,9 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['locale'] = static fn (): RuleInterface => new Locale();
         $this->factories['iban'] = static fn (): RuleInterface => new Iban();
         $this->factories['file_extension'] = static fn (array $params): RuleInterface => new FileExtension(...$params);
+        $this->factories['image'] = static fn (): RuleInterface => new Image();
+        $this->factories['image_dimensions'] = static fn (array $params): RuleInterface => new ImageDimensions(...$params);
+        $this->factories['aspect_ratio'] = static fn (array $params): RuleInterface => new AspectRatio(...$params);
         $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
         $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
         $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal($params[0]);

@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'validation.image' => 'The upload must have a recognized raster image header.',
+    'validation.image_dimensions' => 'The encoded image dimensions are invalid or outside the allowed bounds.',
+    'validation.aspect_ratio' => 'The encoded image must have the required aspect ratio.',
     'validation.country' => 'The value must be a recognized country code.',
     'validation.currency' => 'The value must be a recognized currency code.',
     'validation.language' => 'The value must be a recognized language code.',
