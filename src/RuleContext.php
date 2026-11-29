@@ -78,8 +78,12 @@ final class RuleContext
             }
             $ownedRules[$key] = $rule;
         }
-        $this->data = ValidationData::materialize($data);
-        $this->attributes = ValidationData::snapshotArray($ownedAttributes);
+        // Reject malformed metadata before consuming a potentially one-shot
+        // input. Prepare both snapshots before assigning readonly state.
+        $ownedAttributes = ValidationData::snapshotArray($ownedAttributes);
+        $ownedData = ValidationData::materialize($data);
+        $this->data = $ownedData;
+        $this->attributes = $ownedAttributes;
         $this->rules = $ownedRules;
         $this->stopOnFirstFailure = $stopOnFirstFailure;
         $this->historyValue = $history;
