@@ -1,6 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Rule;
+
 use Attribute;
 
 use Countable;
@@ -66,69 +69,58 @@ final class Count implements RuleInterface
         }
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!is_array($value) && !$value instanceof Countable) {
-            return false;
-        }
-
-        $count = count($value);
-
-        if ($this->min !== null && $count < $this->min) {
-            return false;
-        }
-        if ($this->max !== null && $count > $this->max) {
-            return false;
-        }
-
-        return true;
+        $count = self::readCount($value);
+        return $count !== null && $this->boundFailure($count) === null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        if (!is_array($value) && !$value instanceof Countable) {
-            $violations[] = new Violation($path, self::NOT_COUNTABLE_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-            return new RuleFailure(...$violations);
+        $count = self::readCount($field->value);
+        if ($count === null) {
+            return new RuleFailure(new Violation($field->path, self::NOT_COUNTABLE_MESSAGE_ID, [
+                'type' => get_debug_type($field->value),
+            ]));
         }
 
+        $id = $this->boundFailure($count);
+        if ($id === null) {
+            return true;
+        }
+
+        return new RuleFailure(new Violation($field->path, $id, match ($id) {
+            self::EXACT_MESSAGE_ID => ['expected' => $this->min, 'actual' => $count],
+            self::OUT_OF_RANGE_MESSAGE_ID => ['min' => $this->min, 'max' => $this->max, 'actual' => $count],
+            self::TOO_FEW_MESSAGE_ID => ['min' => $this->min, 'actual' => $count],
+            self::TOO_MANY_MESSAGE_ID => ['max' => $this->max, 'actual' => $count],
+        }));
+    }
+
+    /** @throws \UnexpectedValueException If a Countable reports an impossible negative cardinality. */
+    private static function readCount(#[\SensitiveParameter] mixed $value): ?int
+    {
+        if (!is_array($value) && !$value instanceof Countable) {
+            return null;
+        }
         $count = count($value);
+        if ($count < 0) {
+            throw new \UnexpectedValueException('Countable returned a negative count.');
+        }
+        return $count;
+    }
+
+    private function boundFailure(int $count): ?string
+    {
         $tooFew = $this->min !== null && $count < $this->min;
         $tooMany = $this->max !== null && $count > $this->max;
-
-        if ($tooFew || $tooMany) {
-            // Exact count case
-            if ($this->min !== null && $this->max !== null && $this->min === $this->max) {
-                $violations[] = new Violation($path, self::EXACT_MESSAGE_ID, [
-                    'expected' => $this->min,
-                    'actual' => $count,
-                ]);
-            } elseif ($this->min !== null && $this->max !== null) {
-                $violations[] = new Violation($path, self::OUT_OF_RANGE_MESSAGE_ID, [
-                    'min' => $this->min,
-                    'max' => $this->max,
-                    'actual' => $count,
-                ]);
-            } elseif ($tooFew) {
-                $violations[] = new Violation($path, self::TOO_FEW_MESSAGE_ID, [
-                    'min' => $this->min,
-                    'actual' => $count,
-                ]);
-            } else {
-                $violations[] = new Violation($path, self::TOO_MANY_MESSAGE_ID, [
-                    'max' => $this->max,
-                    'actual' => $count,
-                ]);
-            }
-            return new RuleFailure(...$violations);
+        if (!$tooFew && !$tooMany) {
+            return null;
         }
-
-        return true;
+        if ($this->min !== null && $this->max !== null) {
+            return $this->min === $this->max ? self::EXACT_MESSAGE_ID : self::OUT_OF_RANGE_MESSAGE_ID;
+        }
+        return $tooFew ? self::TOO_FEW_MESSAGE_ID : self::TOO_MANY_MESSAGE_ID;
     }
 
     public static function getMessages(): array
