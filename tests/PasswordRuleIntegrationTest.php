@@ -23,10 +23,10 @@ use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Provider\AttributeValidationProvider;
+use Componenta\Validation\Provider\MapValidationProvider;
 use Componenta\Validation\Rule\Password;
 use Componenta\Validation\Rule\PasswordPolicy;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Validator;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -156,9 +156,11 @@ final class PasswordRuleIntegrationTest extends TestCase
         $validator = $this->createStub(PasswordValidatorInterface::class);
         $validator->method('validate')->willReturn(new PasswordValidationResult($violations, PasswordStrength::Weak));
         $rule = new PasswordPolicy($validator);
-        $formatter = new MessageFormatter(Dictionary::loadAll());
+        $dictionary = Dictionary::loadAll();
+        self::assertSame($dictionary['es_ES'], Dictionary::load(['es_US'])['es_US']);
+        $formatter = new MessageFormatter($dictionary);
 
-        foreach (array_keys(Dictionary::loadAll()) as $locale) {
+        foreach (array_keys($dictionary) as $locale) {
             $context = Context::locale($locale)->withCurrentPath('password')->withMessageFormatter($formatter);
             $result = $rule->validate('secret', $context);
             $expected = array_map(static fn (PasswordViolation $v): array => ['validation.password_policy.' . $v->value, []], $violations);
@@ -209,16 +211,24 @@ final class PasswordRuleIntegrationTest extends TestCase
         $container->expects(self::once())->method('get')->with(PasswordValidatorInterface::class)->willReturn($service);
         $factory = (new RuleFactoryFactory())($container);
         self::assertInstanceOf(PasswordPolicy::class, $factory->createRule('password_policy'));
-        $provider = new AttributeValidationProvider(new ValidatorFactory($container, $factory), $factory);
-        $validator = $provider->provide(ModernPasswordDto::class);
-        self::assertNotNull($validator);
-        self::assertTrue($validator->validate(['password' => 'a long good password', 'repeat' => 'a long good password']));
-        $result = $validator->validate(['password' => 'forbidden password', 'repeat' => 'forbidden password']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['password' => 'Choose a password that is not common, expected or compromised.'], $result->toArray());
-        $result = $validator->validate(['password' => 'a long good password', 'repeat' => 'not the same']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['password' => 'The value does not match repeat.'], $result->toArray());
+        $validators = new ValidatorFactory($container, $factory);
+        $providers = [
+            new AttributeValidationProvider($validators, $factory),
+            new MapValidationProvider([
+                ModernPasswordDto::class => ['password' => 'password_policy|confirmed:repeat'],
+            ], $validators, $factory),
+        ];
+        foreach ($providers as $provider) {
+            $validator = $provider->provide(ModernPasswordDto::class);
+            self::assertNotNull($validator);
+            self::assertTrue($validator->validate(['password' => 'a long good password', 'repeat' => 'a long good password']));
+            $result = $validator->validate(['password' => 'forbidden password', 'repeat' => 'forbidden password']);
+            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+            self::assertSame(['password' => 'Choose a password that is not common, expected or compromised.'], $result->toArray());
+            $result = $validator->validate(['password' => 'a long good password', 'repeat' => 'not the same']);
+            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+            self::assertSame(['password' => 'The value does not match repeat.'], $result->toArray());
+        }
     }
 
     public function testInvalidContainerServiceFailsRatherThanDisablingPolicy(): void

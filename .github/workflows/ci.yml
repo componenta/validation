@@ -38,7 +38,7 @@ jobs:
           composer config repositories.email vcs https://github.com/componenta/email
           composer config repositories.phone vcs https://github.com/componenta/phone
           composer config repositories.password vcs https://github.com/componenta/password
-          composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#c698ad099ab8c0e8fb6b433d54cbcea2292b6ebd as 2.0.0'
+          composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#2529d5503779cecfb0e10ce9c37021c1c962d818 as 2.0.0'
 
       - name: Select unpublished Detector 3 and reader revisions
         if: matrix.pair.detector == '3'
