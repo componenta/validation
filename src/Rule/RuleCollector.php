@@ -2,6 +2,8 @@
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Internal\PathSyntax;
 use OutOfBoundsException;
 
 /**
@@ -11,6 +13,7 @@ trait RuleCollector
 {
     /** @var array<array-key, RuleInterface> */
     private array $rules = [];
+    private readonly bool $initialized;
 
     public string $name {
         get => implode('|', array_map(
@@ -24,22 +27,31 @@ trait RuleCollector
      */
     public function __construct(iterable $rules)
     {
+        if (isset($this->initialized)) {
+            throw new \LogicException('Rule collection is already initialized.');
+        }
+        $owned = [];
         foreach ($rules as $key => $rule) {
             if (!$rule instanceof RuleInterface) {
                 throw new \InvalidArgumentException("Rule at key '$key' must implement RuleInterface");
             }
-            $this->rules[$key] = $rule;
+            PathSyntax::parse((string) $key, true);
+            $owned[$key] = $rule;
         }
+        $this->rules = $owned;
+        $this->initialized = true;
     }
 
     /**
      * Returns a new collection with the rule added.
-     * Uses rule->name as the key.
+     * The field path or pattern, not the rule's name, identifies the entry.
      */
-    public function withRule(RuleInterface $rule): RuleCollectorInterface
+    public function withRule(string|FieldPath $field, RuleInterface $rule): RuleCollectorInterface
     {
+        $path = (string) $field;
+        PathSyntax::parse($path, true);
         $copy = clone $this;
-        $copy->rules[$rule->name] = $rule;
+        $copy->rules[$path] = $rule;
         return $copy;
     }
 
