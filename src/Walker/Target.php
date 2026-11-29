@@ -8,7 +8,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\RuleInterface;
 
 /** A rule associated with one immutable field observation. */
-final readonly class Target
+final class Target
 {
     public string $field {
         get => $this->fieldValue->path->segments[array_key_last($this->fieldValue->path->segments)];
@@ -27,8 +27,8 @@ final readonly class Target
     }
 
     public function __construct(
-        public FieldValue $fieldValue,
-        public ?RuleInterface $rule,
+        public readonly FieldValue $fieldValue,
+        public readonly ?RuleInterface $rule,
     ) {}
 
     public function __debugInfo(): array
