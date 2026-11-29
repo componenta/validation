@@ -57,7 +57,7 @@ final class RuleFactory implements RuleFactoryInterface
         }
 
         $colon = strpos($definition, ':');
-        $name = strtolower($colon === false ? $definition : substr($definition, 0, $colon));
+        $name = self::normalizeName($colon === false ? $definition : substr($definition, 0, $colon));
         if ($colon !== false && $this->isComposite($name)) {
             return $this->createSingleRule($definition, $depth);
         }
@@ -178,7 +178,7 @@ final class RuleFactory implements RuleFactoryInterface
                 throw new InvalidArgumentException('Rule name must be a non-empty string.');
             }
 
-            return strtolower(trim($name));
+            return self::normalizeName($name);
         }, $names);
         $name = array_shift($names);
         $this->factories[$name] = $ruleFactory;
@@ -197,8 +197,8 @@ final class RuleFactory implements RuleFactoryInterface
 
     public function alias(string $alias, string $target, bool $composite = false): RuleFactory
     {
-        $alias = strtolower(trim($alias));
-        $target = strtolower(trim($target));
+        $alias = self::normalizeName($alias);
+        $target = self::normalizeName($target);
 
         if ($alias === '' || !isset($this->factories[$target])) {
             throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $target));
@@ -211,7 +211,7 @@ final class RuleFactory implements RuleFactoryInterface
 
     public function has(string $name): bool
     {
-        $name = strtolower($name);
+        $name = self::normalizeName($name);
 
         return isset($this->factories[$name]) || isset($this->aliases[$name]);
     }
@@ -246,9 +246,12 @@ final class RuleFactory implements RuleFactoryInterface
     {
         self::assertDepth($depth);
         $definition = trim($definition);
+        if (RuleDefinitionParser::supports($definition)) {
+            return $this->buildSequence(RuleDefinitionParser::parse($definition, $depth));
+        }
 
         $colon = strpos($definition, ':');
-        $name = strtolower($colon === false ? $definition : substr($definition, 0, $colon));
+        $name = self::normalizeName($colon === false ? $definition : substr($definition, 0, $colon));
         $factory = $this->resolveFactory($name);
         if ($factory === null) {
             throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $name));
@@ -288,7 +291,7 @@ final class RuleFactory implements RuleFactoryInterface
 
     public function createNamed(string $name, array $arguments = []): RuleInterface
     {
-        $name = strtolower(trim($name));
+        $name = self::normalizeName($name);
         $factory = $this->resolveFactory($name) ?? throw new InvalidArgumentException('Unknown rule: ' . $name);
         if (!array_is_list($arguments)) {
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
@@ -297,6 +300,11 @@ final class RuleFactory implements RuleFactoryInterface
             $arguments = RuleArguments::normalize($this->resolveName($name), $arguments);
         }
         return $factory($arguments);
+    }
+
+    private static function normalizeName(string $name): string
+    {
+        return strtolower(trim($name));
     }
 
     private function usesDefault(string $name): bool
@@ -356,7 +364,7 @@ final class RuleFactory implements RuleFactoryInterface
             return $this->splitByPipe($content);
         }
 
-        if (!str_contains($content, ',')) {
+        if (!str_contains($content, ',') || RuleDefinitionParser::supports($content)) {
             return [$content];
         }
 
@@ -378,16 +386,28 @@ final class RuleFactory implements RuleFactoryInterface
     private function splitByPipe(string $content): array
     {
         $parts = [];
+        $length = strlen($content);
+        $offset = 0;
+        do {
+            $offset += strspn($content, " \t\n\r\0\v", $offset);
+            $separator = strpos($content, '|', $offset);
 
-        while (($content = ltrim($content)) !== '') {
-            $separator = strpos($content, '|');
+            // Recognize a nested call or regex only at a rule boundary.
+            // Parentheses and quotes in ordinary legacy parameters remain
+            // literal; they do not change the meaning of a pipe.
+            $nestedStart = $offset;
+            while ($nestedStart < $length) {
+                if (preg_match('/\G\s*[A-Za-z_][A-Za-z0-9_-]*\s*\(/', $content, $match, 0, $nestedStart) === 1) {
+                    $opening = $nestedStart + strlen($match[0]) - 1;
+                    $separator = strpos($content, '|', $this->findCallEnd($content, $opening) + 1);
+                    break;
+                }
 
-            // A regex can be the child of several nested composite rules.
-            $start = 0;
-            while (($colon = strpos($content, ':', $start)) !== false
-                && ($separator === false || $colon < $separator)
-            ) {
-                $name = strtolower(ltrim(substr($content, $start, $colon - $start)));
+                $colon = $nestedStart + strcspn($content, ':|', $nestedStart);
+                if ($colon === $length || $content[$colon] !== ':') {
+                    break;
+                }
+                $name = self::normalizeName(substr($content, $nestedStart, $colon - $nestedStart));
                 if (in_array($this->resolveName($name), ['regex', 'not_regex'], true)) {
                     $regexEnd = $this->findRegexEnd($content, $colon + 1);
                     $separator = $regexEnd === false ? false : strpos($content, '|', $regexEnd + 1);
@@ -396,26 +416,49 @@ final class RuleFactory implements RuleFactoryInterface
                 if (!$this->isComposite($name)) {
                     break;
                 }
-                $start = $colon + 1;
+                $nestedStart = $colon + 1;
             }
 
-            if ($separator === false) {
-                $parts[] = trim($content);
-                break;
-            }
-
-            $part = trim(substr($content, 0, $separator));
+            $part = trim($separator === false
+                ? substr($content, $offset)
+                : substr($content, $offset, $separator - $offset));
             if ($part === '') {
-                throw new InvalidArgumentException('Empty rule in pipe sequence.');
+                throw new InvalidArgumentException($offset === 0
+                    ? 'Empty rule in pipe sequence.'
+                    : 'A pipe must be followed by a rule.');
             }
             $parts[] = $part;
-            $content = substr($content, $separator + 1);
-            if (trim($content) === '') {
-                throw new InvalidArgumentException('A pipe must be followed by a rule.');
+            if ($separator === false) {
+                return $parts;
+            }
+            $offset = $separator + 1;
+        } while (true);
+    }
+
+    /** Find the end of a nested call without interpreting any arguments. */
+    private function findCallEnd(string $content, int $opening): int
+    {
+        $depth = 1;
+        $quoted = false;
+        $escaped = false;
+        for ($index = $opening + 1, $length = strlen($content); $index < $length; ++$index) {
+            $character = $content[$index];
+            if ($quoted) {
+                if (!$escaped && $character === '"') {
+                    $quoted = false;
+                }
+                $escaped = !$escaped && $character === '\\';
+                continue;
+            }
+            if ($character === '"') {
+                $quoted = true;
+            } elseif ($character === '(') {
+                ++$depth;
+            } elseif ($character === ')' && --$depth === 0) {
+                return $index;
             }
         }
-
-        return $parts === [] ? [''] : $parts;
+        throw new InvalidArgumentException('Unterminated rule call.');
     }
 
     /** @return list<string> */
@@ -430,10 +473,6 @@ final class RuleFactory implements RuleFactoryInterface
 
     private function findRegexEnd(string $content, int $start): int|false
     {
-        if (!isset($content[$start])) {
-            return false;
-        }
-
         $start += strspn($content, " \t\n\r\v\f", $start);
         if (!isset($content[$start])) {
             return false;
@@ -456,19 +495,10 @@ final class RuleFactory implements RuleFactoryInterface
                 $depth++;
             }
             if (!$escaped && $character === $closing && --$depth === 0) {
-                while (isset($content[$index + 1])
-                    && preg_match('/[imsxADSUXJu]/', $content[$index + 1]) === 1
-                ) {
-                    $index++;
-                }
-
                 return $index;
             }
 
-            $escaped = $character === '\\' && !$escaped;
-            if ($character !== '\\') {
-                $escaped = false;
-            }
+            $escaped = !$escaped && $character === '\\';
         }
 
         return false;
