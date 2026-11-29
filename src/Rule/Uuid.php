@@ -1,23 +1,18 @@
 <?php
 
-namespace Componenta\Validation\Rule;
-use Attribute;
+declare(strict_types=1);
 
+namespace Componenta\Validation\Rule;
+
+use Attribute;
+use Componenta\Identity\Uuid as IdentityUuid;
+use Componenta\Identity\UuidVariant;
+use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Error\Violation;
+use InvalidArgumentException;
 
-/**
- * Uuid rule: value must be a valid UUID.
- *
- * Supports UUID versions 1-5 and nil UUID.
- * RFC 4122 compliant.
- *
- * Example:
- *   new Uuid() // any version
- *   new Uuid(4) // only v4
- */
-
+/** RFC 9562 canonical textual UUID. Nil and Max require explicit permission. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class Uuid implements RuleInterface
 {
@@ -25,67 +20,70 @@ final class Uuid implements RuleInterface
     public const string INVALID_UUID_MESSAGE_ID = 'validation.uuid.invalid';
     public const string INVALID_VERSION_MESSAGE_ID = 'validation.uuid.invalid_version';
 
-    private const string PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
-    private const string NIL_UUID = '00000000-0000-0000-0000-000000000000';
-
     public string $name {
         get => 'uuid';
     }
 
-    /**
-     * @param int|null $version Required UUID version (1-5), null for any
-     */
     public function __construct(
         private readonly ?int $version = null,
-    ) {}
+        private readonly bool $allowNil = false,
+        private readonly bool $allowMax = false,
+    ) {
+        if ($version !== null && ($version < 1 || $version > 8)) {
+            throw new InvalidArgumentException('UUID version must be between 1 and 8.');
+        }
+        if ($version !== null && ($allowNil || $allowMax)) {
+            throw new InvalidArgumentException('Nil/Max UUID cannot be combined with a required version.');
+        }
+    }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!is_string($value)) {
-            return false;
-        }
-        if (!preg_match(self::PATTERN, $value)) {
-            return false;
-        }
-        if ($this->version !== null && strtolower($value) !== self::NIL_UUID) {
-            $actualVersion = (int) $value[14];
-            if ($actualVersion !== $this->version) {
-                return false;
-            }
-        }
-        return true;
+        $uuid = $this->parse($value);
+        return $uuid !== null && ($this->version === null || $uuid->version === $this->version);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        if (!is_string($value)) {
-            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-            return new RuleFailure(...$violations);
+        if (!is_string($field->value)) {
+            return new RuleFailure(new Violation($field->path, self::NOT_STRING_MESSAGE_ID, [
+                'type' => get_debug_type($field->value),
+            ]));
         }
-
-        if (!preg_match(self::PATTERN, $value)) {
-            $violations[] = new Violation($path, self::INVALID_UUID_MESSAGE_ID);
-            return new RuleFailure(...$violations);
+        $uuid = $this->parse($field->value);
+        if ($uuid === null) {
+            return new RuleFailure(new Violation($field->path, self::INVALID_UUID_MESSAGE_ID));
         }
-
-        if ($this->version !== null && strtolower($value) !== self::NIL_UUID) {
-            $actualVersion = (int) $value[14]; // Version is at position 14
-            if ($actualVersion !== $this->version) {
-                $violations[] = new Violation($path, self::INVALID_VERSION_MESSAGE_ID, [
-                    'expected' => $this->version,
-                    'actual' => $actualVersion,
-                ]);
-                return new RuleFailure(...$violations);
-            }
+        if ($this->version !== null && $uuid->version !== $this->version) {
+            return new RuleFailure(new Violation($field->path, self::INVALID_VERSION_MESSAGE_ID, [
+                'expected' => $this->version,
+                'actual' => $uuid->version,
+            ]));
         }
-
         return true;
+    }
+
+    private function parse(#[\SensitiveParameter] mixed $value): ?IdentityUuid
+    {
+        // Identity's parser accepts surrounding whitespace for value-object
+        // construction. Validation checks the original canonical text.
+        if (!is_string($value) || strlen($value) !== 36) {
+            return null;
+        }
+        try {
+            $uuid = IdentityUuid::fromString($value);
+        } catch (InvalidArgumentException) {
+            return null;
+        }
+        if ($uuid->bytes === str_repeat("\0", 16)) {
+            return $this->allowNil ? $uuid : null;
+        }
+        if ($uuid->bytes === str_repeat("\xff", 16)) {
+            return $this->allowMax ? $uuid : null;
+        }
+        return $uuid->variant === UuidVariant::Rfc && $uuid->version >= 1 && $uuid->version <= 8
+            ? $uuid
+            : null;
     }
 
     public static function getMessages(): array

@@ -42,7 +42,7 @@ final class RuleArguments
         'email' => [0, []],
         'url' => [0, [], 'text'],
         'regex' => [1, ['text']],
-        'uuid' => [0, ['?int']],
+        'uuid' => [0, ['?int', 'bool', 'bool']],
         'alpha' => [0, ['bool']],
         'alpha_num' => [0, ['bool']],
         'alpha_dash' => [0, ['bool']],

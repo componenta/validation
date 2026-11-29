@@ -498,6 +498,8 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex((string) ($params[0] ?? throw new InvalidArgumentException('regex requires a pattern.')));
         $this->factories['uuid'] = static fn (array $params): RuleInterface => new Uuid(
             $params[0] ?? null,
+            $params[1] ?? false,
+            $params[2] ?? false,
         );
         $this->factories['alpha'] = static fn (array $params): RuleInterface => new Alpha(
             $params[0] ?? false,

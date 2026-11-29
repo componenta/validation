@@ -33,13 +33,14 @@ jobs:
 
       - run: composer validate --strict
 
-      - name: Select unpublished Email, Phone, Password and Number revisions
+      - name: Select unpublished validation dependency revisions
         run: |
           composer config repositories.email vcs https://github.com/componenta/email
           composer config repositories.phone vcs https://github.com/componenta/phone
           composer config repositories.password vcs https://github.com/componenta/password
           composer config repositories.number vcs https://github.com/componenta/number
-          composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#109376b32e011dbfa1cb3fb4fca55ba68f2d90f4 as 2.0.0' 'componenta/number:dev-main#4cf264ea0b3b9ceae07470188a7ad88062b8e7c5 as 1.0.0'
+          composer config repositories.identity vcs https://github.com/componenta/identity
+          composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#109376b32e011dbfa1cb3fb4fca55ba68f2d90f4 as 2.0.0' 'componenta/number:dev-main#4cf264ea0b3b9ceae07470188a7ad88062b8e7c5 as 1.0.0' 'componenta/identity:dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb as 1.1.0'
 
       - name: Select unpublished Detector 3 and reader revisions
         if: matrix.pair.detector == '3'
