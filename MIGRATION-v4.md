@@ -52,6 +52,7 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 
 ## Additional contract changes
 
+- Direct comparison predicates (`Equals`, `NotEquals`, `Confirmed`, `Distinct`) reject cyclic array input before native PHP comparison, matching the input domain of `FieldValue`. Object/resource identities remain borrowed; loose comparison of objects retains native PHP semantics and requires comparable object graphs.
 - Count treats a negative result from a custom `Countable::count()` as a broken provider contract (`UnexpectedValueException`), not as a valid collection size. Provider exceptions propagate in both invocation modes.
 - Length checks valid UTF-8 code points regardless of process encoding; malformed UTF-8 is rejected. Distinct checks the presence of a configured nested key and uses type-sensitive equality in strict mode.
 - Use DateRange for dates, Range for finite numeric values. Relative date constraints share one run reference time.

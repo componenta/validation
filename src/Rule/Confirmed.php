@@ -5,6 +5,7 @@ use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\PathSyntax;
+use Componenta\Validation\Internal\ValueEquality;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -32,7 +33,7 @@ final class Confirmed implements RuleInterface
      */
     public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $confirmation = null): bool
     {
-        return $value === $confirmation;
+        return ValueEquality::matches($value, $confirmation, true);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
@@ -42,7 +43,7 @@ final class Confirmed implements RuleInterface
 
         $other = $context->resolve($this->confirmationField, $field->path);
 
-        if ($other->present && $field->present && $this($value, $other->value)) {
+        if ($other->present && $field->present && ValueEquality::matchesSnapshot($value, $other->value, true)) {
             return true;
         }
 

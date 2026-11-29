@@ -31,6 +31,46 @@ final class ValidationData
         return is_array($value) ? self::snapshotArray($value) : $value;
     }
 
+    /**
+     * Check a raw predicate argument without changing native array identity
+     * or consuming borrowed objects. PHP cannot safely compare cyclic arrays.
+     */
+    public static function assertAcyclic(#[\SensitiveParameter] mixed $value): void
+    {
+        if (is_array($value)) {
+            $activeReferences = [];
+            self::inspectArray($value, $activeReferences);
+        }
+    }
+
+    /** @param array<string, true> $activeReferences */
+    private static function inspectArray(#[\SensitiveParameter] array $data, array &$activeReferences): void
+    {
+        foreach ($data as $key => $value) {
+            if (!is_array($value)) {
+                continue;
+            }
+            $reference = self::enterArrayReference($data, $key, $activeReferences);
+            self::inspectArray($value, $activeReferences);
+            if ($reference !== null) {
+                unset($activeReferences[$reference]);
+            }
+        }
+    }
+
+    /** @param array<string, true> $activeReferences */
+    private static function enterArrayReference(#[\SensitiveParameter] array $data, int|string $key, array &$activeReferences): ?string
+    {
+        $reference = ReflectionReference::fromArrayElement($data, $key)?->getId();
+        if ($reference !== null) {
+            if (isset($activeReferences[$reference])) {
+                throw new InvalidArgumentException('Validation input cannot contain recursive collections.');
+            }
+            $activeReferences[$reference] = true;
+        }
+        return $reference;
+    }
+
     /** Copy array slots recursively, retaining object and resource identities without consuming iterables. */
     public static function snapshotArray(#[\SensitiveParameter] array $data): array
     {
@@ -78,13 +118,7 @@ final class ValidationData
         $result = [];
         foreach ($data as $key => $value) {
             if (is_array($value)) {
-                $reference = ReflectionReference::fromArrayElement($data, $key)?->getId();
-                if ($reference !== null) {
-                    if (isset($activeReferences[$reference])) {
-                        throw new InvalidArgumentException('Validation input cannot contain recursive collections.');
-                    }
-                    $activeReferences[$reference] = true;
-                }
+                $reference = self::enterArrayReference($data, $key, $activeReferences);
 
                 $value = self::readArray($value, $activeReferences, $iterables, $materializeIterables);
                 if ($reference !== null) {

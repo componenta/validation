@@ -9,6 +9,7 @@ use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\FieldResolver;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\RuleContext;
 
 /** Strict uniqueness by default; an optional concrete path selects each item's value. */
@@ -33,6 +34,7 @@ final class Distinct implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
+        ValidationData::assertAcyclic($value);
         return $this->failure($value) === null;
     }
 

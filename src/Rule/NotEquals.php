@@ -5,6 +5,7 @@ use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\PathSyntax;
+use Componenta\Validation\Internal\ValueEquality;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -42,7 +43,7 @@ final class NotEquals implements RuleInterface
      */
     public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other = null): bool
     {
-        return $this->strict ? $value !== $other : $value != $other;
+        return !ValueEquality::matches($value, $other, $this->strict);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
@@ -50,7 +51,7 @@ final class NotEquals implements RuleInterface
         $value = $field->value;
         $other = $context->resolve($this->otherField, $field->path);
 
-        if ($other->present && $field->present && $this($value, $other->value)) {
+        if ($other->present && $field->present && !ValueEquality::matchesSnapshot($value, $other->value, $this->strict)) {
             return true;
         }
 
