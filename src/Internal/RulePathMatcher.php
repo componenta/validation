@@ -11,7 +11,7 @@ use Componenta\Validation\Rule\Rules;
 /** @internal Matches rule paths during one traversal. */
 final class RulePathMatcher
 {
-    /** @var array<array-key, non-empty-list<string>> */
+    /** @var array<array-key, non-empty-list<string|null>> */
     private array $segments = [];
 
     /** @var array<string, array<int, string>> */
@@ -23,10 +23,10 @@ final class RulePathMatcher
     /** @param RuleCollectorInterface<RuleInterface> $rules */
     public function __construct(private readonly RuleCollectorInterface $rules) {}
 
-    /** @return non-empty-list<string> */
+    /** @return non-empty-list<string|null> */
     public function segments(string $pattern): array
     {
-        return $this->segments[$pattern] ??= explode('.', $pattern);
+        return $this->segments[$pattern] ??= PathSyntax::parse($pattern, true);
     }
 
     public function resolveWildcard(string $path): ?RuleInterface
@@ -37,7 +37,7 @@ final class RulePathMatcher
             return null;
         }
 
-        $pathSegments = explode('.', $path);
+        $pathSegments = PathSyntax::parse($path);
         $depth = count($pathSegments);
         $candidates = $index === null ? $this->rules->toArray() : ($index[$depth] ?? []);
         $best = null;
@@ -45,11 +45,11 @@ final class RulePathMatcher
 
         foreach ($candidates as $pattern => $rule) {
             $pattern = (string) $pattern;
-            if ($index === null && (!str_contains($pattern, '*') || count($this->segments($pattern)) !== $depth)) {
+            if ($index === null && (!in_array(null, $this->segments($pattern), true) || count($this->segments($pattern)) !== $depth)) {
                 continue;
             }
 
-            $literals = $this->literals[$pattern] ??= array_diff($this->segments($pattern), ['*']);
+            $literals = $this->literals[$pattern] ??= array_filter($this->segments($pattern), static fn (?string $segment): bool => $segment !== null);
             $specificity = count($literals);
             if ($specificity <= $bestSpecificity) {
                 continue;
@@ -70,7 +70,7 @@ final class RulePathMatcher
 
     public function hasDescendant(string $path): bool
     {
-        $pathSegments = explode('.', $path);
+        $pathSegments = PathSyntax::parse($path);
         $depth = count($pathSegments);
 
         foreach (array_keys($this->rules->toArray()) as $pattern) {
@@ -80,7 +80,7 @@ final class RulePathMatcher
             }
 
             foreach ($pathSegments as $index => $segment) {
-                if ($patternSegments[$index] !== '*' && $patternSegments[$index] !== $segment) {
+                if ($patternSegments[$index] !== null && $patternSegments[$index] !== $segment) {
                     continue 2;
                 }
             }
@@ -97,7 +97,7 @@ final class RulePathMatcher
         $index = [];
         foreach ($this->rules->toArray() as $pattern => $rule) {
             $pattern = (string) $pattern;
-            if (str_contains($pattern, '*')) {
+            if (in_array(null, $this->segments($pattern), true)) {
                 $index[count($this->segments($pattern))][$pattern] = $rule;
             }
         }

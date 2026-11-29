@@ -1,0 +1,62 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Validation\Internal;
+
+use InvalidArgumentException;
+
+/** @internal Shared syntax for concrete paths and rule patterns. */
+final class PathSyntax
+{
+    /** @return non-empty-list<string|null> Null represents a wildcard. */
+    public static function parse(string $path, bool $allowWildcard = false): array
+    {
+        $segments = [];
+        $segment = '';
+        $wildcard = false;
+        $length = strlen($path);
+
+        for ($i = 0; $i < $length; ++$i) {
+            $char = $path[$i];
+            if ($char === '\\') {
+                if (++$i >= $length || !in_array($path[$i], ['\\', '.', '*'], true)) {
+                    throw new InvalidArgumentException('Invalid field path escape.');
+                }
+                $segment .= $path[$i];
+            } elseif ($char === '.') {
+                $segments[] = self::segment($segment, $wildcard, $allowWildcard);
+                $segment = '';
+                $wildcard = false;
+            } elseif ($char === '*') {
+                $wildcard = true;
+                $segment .= '*';
+            } else {
+                $segment .= $char;
+            }
+        }
+
+        $segments[] = self::segment($segment, $wildcard, $allowWildcard);
+        return $segments;
+    }
+
+    private static function segment(string $value, bool $wildcard, bool $allowWildcard): ?string
+    {
+        if (!$wildcard) {
+            return $value;
+        }
+        if ($allowWildcard && $value === '*') {
+            return null;
+        }
+        throw new InvalidArgumentException('A wildcard must occupy an entire pattern segment; escape literal stars.');
+    }
+
+    /** @param non-empty-list<string> $segments */
+    public static function encode(array $segments): string
+    {
+        return implode('.', array_map(
+            static fn (string $segment): string => strtr($segment, ['\\' => '\\\\', '.' => '\.', '*' => '\*']),
+            $segments,
+        ));
+    }
+}
