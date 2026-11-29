@@ -32,7 +32,9 @@
     },
     "require-dev": {
         "infection/infection": "^0.35.4",
-        "phpunit/phpunit": "^12.0"
+        "jschaedl/iban-validation": "^2.7",
+        "phpunit/phpunit": "^12.0",
+        "symfony/intl": "^8.0"
     },
     "autoload": {
         "psr-4": {
@@ -68,5 +70,9 @@
                 "Componenta\\Validation\\ConfigProvider"
             ]
         }
+    },
+    "suggest": {
+        "jschaedl/iban-validation": "Required for the iban rule (version ^2.7).",
+        "symfony/intl": "Required for country, currency, language and locale rules (version ^8.0)."
     }
 }

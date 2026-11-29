@@ -488,6 +488,11 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['luhn'] = static fn (): RuleInterface => new Luhn();
         $this->factories['isbn'] = static fn (): RuleInterface => new Isbn();
         $this->factories['bic'] = static fn (): RuleInterface => new Bic();
+        $this->factories['country'] = static fn (): RuleInterface => new Country();
+        $this->factories['currency'] = static fn (): RuleInterface => new Currency();
+        $this->factories['language'] = static fn (): RuleInterface => new Language();
+        $this->factories['locale'] = static fn (): RuleInterface => new Locale();
+        $this->factories['iban'] = static fn (): RuleInterface => new Iban();
         $this->factories['file_extension'] = static fn (array $params): RuleInterface => new FileExtension(...$params);
         $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
         $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();

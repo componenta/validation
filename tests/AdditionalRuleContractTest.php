@@ -66,6 +66,11 @@ final class AdditionalRuleContractTest extends TestCase
         yield ['luhn', 'luhn', ['79927398713', '059', '00', '18'], ['79927398714', '0', '', '7992 7398713', '7992739871x', '１２３', 79927398713, null]];
         yield ['isbn', 'isbn', ['0306406152', '097522980X', '9780306406157', '9791090636071'], ['0306406153', '097522980x', '9780306406158', '9790000000001', '978-0-306-40615-7', '1234567890128', '123X567890', '030640615', null, 306406152]];
         yield ['bic', 'bic', ['DEUTDEFF', 'DEUTDEFF500', 'A1B2SE2XABC'], ['DEUTDE', 'DEUTDEFF50', 'deutdeff', 'DEUT12FF', 'DEUTDE-F', 'DEUTDEFF5000', "DEUTDEFF\n", null]];
+        yield ['country', 'country', ['SE', 'US', 'JP', 'RU'], ['se', 'SWE', 'ZZ', 'EU', '001', 'US ', null, 123]];
+        yield ['currency', 'currency', ['SEK', 'USD', 'EUR', 'JPY'], ['sek', 'US', 'QQQ', 'EUR ', '123', null, 123]];
+        yield ['language', 'language', ['en', 'sv', 'eng', 'swe'], ['EN', 'en_US', 'en-US', 'zz', 'qqq', 'en ', null, 123]];
+        yield ['locale', 'locale', ['en', 'en_US', 'en-US', 'sv_SE', 'zh_Hans_CN', 'zh-Hans-CN'], ['en_us', 'en-us', 'en_XX', 'zz_ZZ', 'zh-Hans_CN', 'en_US.UTF-8', 'en_US@calendar=gregorian', '', null, 123]];
+        yield ['iban', 'iban', ['DE89370400440532013000', 'GB29NWBK60161331926819', 'FR1420041010050500013M02606'], ['DE88370400440532013000', 'DE00370400440532013000', 'DE99370400440532013000', 'DE8937040044053201300', 'ZZ89370400440532013000', 'DE89 3704 0044 0532 0130 00', 'de89370400440532013000', "DE89370400440532013000\n", 'IBANDE89370400440532013000', 'DE89-370400440532013000', str_repeat('0', 35), null, 123]];
         yield ['literal("001")', 'literal', ['001'], [1, '1', 1.0, true, '01', null]];
     }
 

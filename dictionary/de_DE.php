@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'validation.country' => 'Der Wert muss ein bekannter Ländercode sein.',
+    'validation.currency' => 'Der Wert muss ein bekannter Währungscode sein.',
+    'validation.language' => 'Der Wert muss ein bekannter Sprachcode sein.',
+    'validation.locale' => 'Der Wert muss eine bekannte Locale sein.',
+    'validation.iban' => 'Der Wert muss eine gültige IBAN im elektronischen Format sein.',
     'validation.semver' => 'Der Wert muss eine gültige SemVer-Version sein.',
     'validation.ulid' => 'Der Wert muss eine gültige ULID sein.',
     'validation.luhn' => 'Die Luhn-Prüfsumme muss gültig sein.',

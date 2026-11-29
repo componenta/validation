@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'validation.country' => 'The value must be a recognized country code.',
+    'validation.currency' => 'The value must be a recognized currency code.',
+    'validation.language' => 'The value must be a recognized language code.',
+    'validation.locale' => 'The value must be a recognized locale.',
+    'validation.iban' => 'The value must be a valid electronic-format IBAN.',
     'validation.semver' => 'The value must be a valid semantic version.',
     'validation.ulid' => 'The value must be a valid ULID.',
     'validation.luhn' => 'The value must have a valid Luhn checksum.',
