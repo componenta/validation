@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# A newer commit supersedes work for the same ref, not any matrix case.
+concurrency:
+  group: validation-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: PHP ${{ matrix.php }} / Config ${{ matrix.pair.config }} / Detector ${{ matrix.pair.detector }}
@@ -15,6 +20,7 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         php: ['8.4', '8.5']
         pair:
@@ -25,6 +31,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
@@ -33,27 +41,29 @@ jobs:
           coverage: ${{ matrix.php == '8.5' && matrix.pair.detector == '3' && 'pcov' || 'none' }}
           tools: composer:v2
 
+      - name: Lint source and tests independently of dependencies
+        run: find src tests tools dictionary -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
       - run: composer validate --strict
 
       - name: Select unpublished validation dependency revisions
         run: |
-          composer config repositories.email vcs https://github.com/componenta/email
-          composer config repositories.phone vcs https://github.com/componenta/phone
-          composer config repositories.password vcs https://github.com/componenta/password
-          composer config repositories.number vcs https://github.com/componenta/number
-          composer config repositories.identity vcs https://github.com/componenta/identity
-          composer config repositories.byte vcs https://github.com/componenta/byte
-          composer config repositories.clock vcs https://github.com/componenta/clock
-          composer config repositories.ip-address vcs https://github.com/componenta/ip-address
+          composer config repositories.email git https://github.com/componenta/email.git
+          composer config repositories.phone git https://github.com/componenta/phone.git
+          composer config repositories.password git https://github.com/componenta/password.git
+          composer config repositories.number git https://github.com/componenta/number.git
+          composer config repositories.identity git https://github.com/componenta/identity.git
+          composer config repositories.byte git https://github.com/componenta/byte.git
+          composer config repositories.clock git https://github.com/componenta/clock.git
+          composer config repositories.ip-address git https://github.com/componenta/ip-address.git
           composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#109376b32e011dbfa1cb3fb4fca55ba68f2d90f4 as 2.0.0' 'componenta/number:dev-main#3e0ba52595718c797ce61df6613086992d1ef5e6 as 1.0.0' 'componenta/identity:dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb as 1.1.0' 'componenta/byte:dev-refactor/value-contracts-2026-11-27#ed1a9f314447c4725f68a2c44dcc4420703f1af4 as 2.0.0' 'componenta/clock:dev-refactor/monotonic-standalone-clock-2026-11-29#7e1156638f54c170bb4a3cb8697fafc5b6e7cd36 as 2.0.0' 'componenta/ip-address:dev-feat/ip-network-2026-11-29#ca7bbe3ad55efacaad8c3935e6e847746b391477 as 2.0.0'
 
       - name: Select unpublished Detector 3 and reader revisions
         if: matrix.pair.detector == '3'
         run: |
-          composer config repositories.detector vcs https://github.com/componenta/mimetype-detector
-          composer config repositories.file-reader vcs https://github.com/componenta/file-reader
-          composer config repositories.stream-reader vcs https://github.com/componenta/stream-reader
-          composer config repositories.resource-stream-reader vcs https://github.com/componenta/resource-stream-reader
+          composer config repositories.detector git https://github.com/componenta/mimetype-detector.git
+          composer config repositories.file-reader git https://github.com/componenta/file-reader.git
+          composer config repositories.stream-reader git https://github.com/componenta/stream-reader.git
+          composer config repositories.resource-stream-reader git https://github.com/componenta/resource-stream-reader.git
           composer require --no-interaction --no-update 'componenta/mimetype-detector:dev-main#c1ccadf2d665a1cdead7d8c77e7cc6364e25b8be as 3.0.0' 'componenta/file-reader:dev-main#9f59d162ea56aad5a13c696ecb82d28dea6db148 as 1.0.0' 'componenta/stream-reader:dev-main#a1ec0bc9cba4afdee9ad0592f5e663b399846736 as 1.0.0' 'componenta/resource-stream-reader:dev-main#f4d885bd7e58967e816959b69d9ff9b874f526b5 as 1.0.0'
       - name: Install Detector 3 candidate
         if: matrix.pair.detector == '3'
