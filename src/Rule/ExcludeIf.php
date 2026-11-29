@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
 
@@ -15,12 +16,15 @@ final class ExcludeIf implements RuleInterface
         get => 'exclude_if(' . $this->rule->name . ')';
     }
 
+    private readonly mixed $value;
+
     public function __construct(
         private readonly string $otherField,
-        private readonly mixed $value,
+        #[\SensitiveParameter] mixed $value,
         private readonly RuleInterface $rule,
     ) {
         PathSyntax::assertReference($otherField);
+        $this->value = ValidationData::snapshotValue($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure

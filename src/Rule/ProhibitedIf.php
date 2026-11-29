@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
@@ -25,15 +26,18 @@ final class ProhibitedIf implements RuleInterface
         get => 'prohibited_if';
     }
 
+    private readonly mixed $value;
+
     /**
      * @param string $otherField Field to check
      * @param mixed $value Value that triggers prohibition
      */
     public function __construct(
         private readonly string $otherField,
-        private readonly mixed $value,
+        #[\SensitiveParameter] mixed $value,
     ) {
         PathSyntax::assertReference($otherField);
+        $this->value = ValidationData::snapshotValue($value);
     }
 
     /**

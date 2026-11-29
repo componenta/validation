@@ -7,6 +7,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\Internal\ValuePresence;
@@ -18,12 +19,15 @@ final class ProhibitedUnless implements RuleInterface
     public const string MESSAGE_ID = 'validation.prohibited_unless';
     public string $name { get => 'prohibited_unless'; }
 
-    public function __construct(private readonly string $otherField, #[\SensitiveParameter] private readonly mixed $expected)
+    private readonly mixed $expected;
+
+    public function __construct(private readonly string $otherField, #[\SensitiveParameter] mixed $expected)
     {
         if ($otherField === '') {
             throw new \InvalidArgumentException('A field reference is required.');
         }
         PathSyntax::parse($otherField, true);
+        $this->expected = ValidationData::snapshotValue($expected);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure

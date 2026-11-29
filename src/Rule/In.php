@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -25,14 +26,18 @@ final class In implements RuleInterface
         get => 'in';
     }
 
+    private readonly array $allowed;
+
     /**
      * @param array<int, mixed> $allowed Allowed values
      * @param bool $strict Use strict comparison (===)
      */
     public function __construct(
-        private readonly array $allowed,
+        #[\SensitiveParameter] array $allowed,
         private readonly bool $strict = true,
-    ) {}
+    ) {
+        $this->allowed = ValidationData::snapshotArray($allowed);
+    }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {

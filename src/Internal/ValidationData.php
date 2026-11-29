@@ -25,6 +25,12 @@ final class ValidationData
         return self::read($data, $activeReferences, $iterables);
     }
 
+    /** Own array values without consuming or cloning borrowed objects and resources. */
+    public static function snapshotValue(#[\SensitiveParameter] mixed $value): mixed
+    {
+        return is_array($value) ? self::snapshotArray($value) : $value;
+    }
+
     /** Copy array slots recursively, retaining object and resource identities without consuming iterables. */
     public static function snapshotArray(#[\SensitiveParameter] array $data): array
     {

@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -25,14 +26,18 @@ final class NotIn implements RuleInterface
         get => 'not_in';
     }
 
+    private readonly array $forbidden;
+
     /**
      * @param array<int, mixed> $forbidden Forbidden values
      * @param bool $strict Use strict comparison (===)
      */
     public function __construct(
-        private readonly array $forbidden,
+        #[\SensitiveParameter] array $forbidden,
         private readonly bool $strict = true,
-    ) {}
+    ) {
+        $this->forbidden = ValidationData::snapshotArray($forbidden);
+    }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {

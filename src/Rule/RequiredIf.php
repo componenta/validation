@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
@@ -22,15 +23,18 @@ final class RequiredIf implements RuleInterface
         get => 'required_if';
     }
 
+    private readonly mixed $expectedValue;
+
     /**
      * @param string $otherField Field to check in data
      * @param mixed $expectedValue Value that triggers required validation
      */
     public function __construct(
         private readonly string $otherField,
-        private readonly mixed  $expectedValue
+        #[\SensitiveParameter] mixed $expectedValue
     ) {
         PathSyntax::assertReference($otherField);
+        $this->expectedValue = ValidationData::snapshotValue($expectedValue);
     }
 
     /**

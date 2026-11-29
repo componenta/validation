@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\Internal\RuleArguments;
 use Componenta\Validation\RuleContext;
@@ -64,6 +65,7 @@ final class When implements RuleInterface
             throw new \InvalidArgumentException('When requires a non-empty field reference.');
         }
         PathSyntax::parse($field, true);
+        $expected = ValidationData::snapshotValue($expected);
         return static function (FieldValue $current, RuleContext $context) use ($field, $expected): bool {
             $other = $context->resolve($field, $current->path);
             return $other->present && $other->value === $expected;

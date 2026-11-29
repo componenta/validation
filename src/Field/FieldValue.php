@@ -17,7 +17,7 @@ final readonly class FieldValue
 
     public static function present(FieldPath $path, #[\SensitiveParameter] mixed $value): self
     {
-        return new self($path, true, is_array($value) ? ValidationData::snapshotArray($value) : $value);
+        return new self($path, true, ValidationData::snapshotValue($value));
     }
 
     /** @internal Only for values taken from a reference-free validation snapshot. */
