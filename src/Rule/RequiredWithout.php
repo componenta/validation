@@ -1,97 +1,48 @@
 <?php
 
-namespace Componenta\Validation\Rule;
-use Attribute;
+declare(strict_types=1);
 
+namespace Componenta\Validation\Rule;
+
+use Attribute;
+use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
+use Componenta\Validation\Internal\RelatedFields;
 use Componenta\Validation\Internal\ValuePresence;
-use Componenta\Validation\Error\Violation;
 
-/**
- * RequiredWithout rule: field is required if any of the specified fields are missing/empty.
- *
- * Useful for "at least one of" scenarios.
- *
- * Example:
- *   new RequiredWithout('email') // required if email is not filled
- *   new RequiredWithout(['email', 'phone']) // required if any of them is missing
- */
-
+/** Require a filled value when the specified related-field condition holds. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class RequiredWithout implements RuleInterface
 {
     public const string REQUIRED_WITHOUT_MESSAGE_ID = 'validation.required_without';
+    private readonly RelatedFields $fields;
 
-    /** @var array<int, string> */
-    private readonly array $fields;
+    public string $name { get => 'required_without'; }
 
-    public string $name {
-        get => 'required_without';
-    }
-
-    /**
-     * @param string|array<int, string> $fields Fields to check
-     */
     public function __construct(string|array $fields)
     {
-        $this->fields = is_array($fields) ? $fields : [$fields];
+        $this->fields = new RelatedFields($fields);
     }
 
-    /**
-     * Quick check: if any other field is missing, value must not be empty.
-     *
-     * @param mixed $value Value to check
-     * @param bool $otherMissing Whether any of the other fields is missing
-     */
-    public function __invoke(mixed $value, bool $otherMissing = false): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value, bool $otherMissing = false): bool
     {
-        if (!$otherMissing) {
-            return true;
-        }
-
-        return ValuePresence::isFilled($value);
+        return !$otherMissing || ValuePresence::isFilled($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-
-        // Check if any of the specified fields are missing
-        $anyMissing = false;
-        $missingFields = [];
-
-        foreach ($this->fields as $reference) {
-            if (!ValuePresence::isFilled($context->resolve($reference, $field->path)->value)) {
-                $anyMissing = true;
-                $missingFields[] = $reference;
-            }
-        }
-
-        // If all are present, this field is not required
-        if (!$anyMissing) {
-            return true;
-        }
-
-        // Check if current field is filled
-        $isEmpty = !ValuePresence::isFilled($value);
-
-        if ($isEmpty) {
-            $violations = [];
-            $path = $field->path;
-            $violations[] = new Violation($path, self::REQUIRED_WITHOUT_MESSAGE_ID, [
-                'fields' => implode(', ', $missingFields),
-            ]);
-            return new RuleFailure(...$violations);
-        }
-
-        return true;
+        $filled = $this->fields->filled($field, $context);
+        $required = count($filled) < count($this->fields->references);
+        return !$required || ValuePresence::isFilled($field->value)
+            ? true
+            : new RuleFailure(new Violation($field->path, self::REQUIRED_WITHOUT_MESSAGE_ID, [
+                'fields' => implode(', ', array_diff($this->fields->references, $filled)),
+            ]));
     }
 
     public static function getMessages(): array
     {
-        return [
-            self::REQUIRED_WITHOUT_MESSAGE_ID => 'This field is required when :fields is not present.',
-        ];
+        return [self::REQUIRED_WITHOUT_MESSAGE_ID => 'This field is required when any of :fields is empty.'];
     }
 }

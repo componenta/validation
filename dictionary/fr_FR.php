@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'validation.required_with_all' => 'Ce champ est obligatoire si tous les champs :fields sont renseignés.',
+    'validation.required_without_all' => 'Ce champ est obligatoire si tous les champs :fields sont vides.',
+    'validation.exactly_one' => 'Un seul des champs :fields doit être renseigné.',
+    'validation.at_least_one' => 'Au moins un des champs :fields doit être renseigné.',
+    'validation.mutually_exclusive' => 'Au plus un des champs :fields peut être renseigné.',
+    'validation.required_keys' => 'Toutes les clés configurées doivent être présentes.',
+    'validation.allowed_keys' => 'Seules les clés configurées sont autorisées.',
     'validation.ip.invalid' => 'La valeur doit être une adresse IP valide.',
     'validation.cidr.invalid' => 'La valeur doit être un réseau CIDR valide.',
     'validation.is_float.invalid' => 'La valeur doit être un nombre flottant fini.',
@@ -85,8 +92,8 @@ return [
     'validation.distinct.duplicates' => 'Des valeurs en double ont été trouvées.',
     "validation.array_of.not_array" => "La valeur doit être un tableau.",
     "validation.required_if" => "Ce champ est obligatoire car :field est égal à :value.",
-    "validation.required_with" => "Ce champ est obligatoire lorsque :fields est présent.",
-    "validation.required_without" => "Ce champ est obligatoire lorsque :fields n'est pas présent.",
+    'validation.required_with' => 'Ce champ est obligatoire si au moins un des champs :fields est renseigné.',
+    'validation.required_without' => 'Ce champ est obligatoire si au moins un des champs :fields est vide.',
     "validation.prohibited_if" => "Ce champ est interdit lorsque :field est :value.",
     "validation.password.not_string" => "Le mot de passe doit être une chaîne de caractères, :type reçu.",
     "validation.password.too_short" => "Le mot de passe est trop court.",

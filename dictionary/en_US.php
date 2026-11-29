@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'validation.required_with_all' => 'This field is required when all of :fields are filled.',
+    'validation.required_without_all' => 'This field is required when all of :fields are empty.',
+    'validation.exactly_one' => 'Exactly one of :fields must be filled.',
+    'validation.at_least_one' => 'At least one of :fields must be filled.',
+    'validation.mutually_exclusive' => 'At most one of :fields may be filled.',
+    'validation.required_keys' => 'All configured keys must be present.',
+    'validation.allowed_keys' => 'Only configured keys are allowed.',
     'validation.ip.invalid' => 'The value must be a valid IP address.',
     'validation.cidr.invalid' => 'The value must be a valid CIDR network.',
     'validation.is_float.invalid' => 'The value must be a finite floating-point number.',
@@ -85,8 +92,8 @@ return [
     'validation.distinct.duplicates' => 'Duplicate values found.',
     "validation.array_of.not_array" => "The value must be an array.",
     "validation.required_if" => "This field is required because :field equals :value.",
-    "validation.required_with" => "This field is required when :fields is present.",
-    "validation.required_without" => "This field is required when :fields is not present.",
+    'validation.required_with' => 'This field is required when any of :fields is filled.',
+    'validation.required_without' => 'This field is required when any of :fields is empty.',
     "validation.prohibited_if" => "This field is prohibited when :field is :value.",
     "validation.password.not_string" => "Password must be a string, :type given.",
     "validation.password.too_short" => "Password is too short.",

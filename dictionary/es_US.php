@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'validation.required_with_all' => 'Este campo es obligatorio si todos los campos :fields están cumplimentados.',
+    'validation.required_without_all' => 'Este campo es obligatorio si todos los campos :fields están vacíos.',
+    'validation.exactly_one' => 'Debe cumplimentarse exactamente uno de los campos :fields.',
+    'validation.at_least_one' => 'Debe cumplimentarse al menos uno de los campos :fields.',
+    'validation.mutually_exclusive' => 'Puede cumplimentarse como máximo uno de los campos :fields.',
+    'validation.required_keys' => 'Todas las claves configuradas deben estar presentes.',
+    'validation.allowed_keys' => 'Solo se permiten las claves configuradas.',
     'validation.ip.invalid' => 'El valor debe ser una dirección IP válida.',
     'validation.cidr.invalid' => 'El valor debe ser una red CIDR válida.',
     'validation.is_float.invalid' => 'El valor debe ser un número de punto flotante finito.',
@@ -85,8 +92,8 @@ return [
     'validation.distinct.duplicates' => 'Se encontraron valores duplicados.',
     "validation.array_of.not_array" => "El valor debe ser un array.",
     "validation.required_if" => "Este campo es obligatorio porque :field es igual a :value.",
-    "validation.required_with" => "Este campo es obligatorio cuando :fields está presente.",
-    "validation.required_without" => "Este campo es obligatorio cuando :fields no está presente.",
+    'validation.required_with' => 'Este campo es obligatorio si al menos uno de los campos :fields está cumplimentado.',
+    'validation.required_without' => 'Este campo es obligatorio si al menos uno de los campos :fields está vacío.',
     "validation.prohibited_if" => "Este campo está prohibido cuando :field es :value.",
     "validation.password.not_string" => "La contraseña debe ser una cadena de texto, se recibió :type.",
     "validation.password.too_short" => "La contraseña es demasiado corta.",

@@ -609,6 +609,13 @@ final class RuleFactory implements RuleFactoryInterface
             max: $params[1] ?? null,
             exact: $params[2] ?? null,
         );
+        $this->factories['required_with_all'] = static fn (array $params): RuleInterface => new RequiredWithAll($params);
+        $this->factories['required_without_all'] = static fn (array $params): RuleInterface => new RequiredWithoutAll($params);
+        $this->factories['exactly_one'] = static fn (array $params): RuleInterface => new ExactlyOne($params);
+        $this->factories['at_least_one'] = static fn (array $params): RuleInterface => new AtLeastOne($params);
+        $this->factories['mutually_exclusive'] = static fn (array $params): RuleInterface => new MutuallyExclusive($params);
+        $this->factories['required_keys'] = static fn (array $params): RuleInterface => new RequiredKeys($params);
+        $this->factories['allowed_keys'] = static fn (array $params): RuleInterface => new AllowedKeys($params);
         $this->factories['distinct'] = static fn (array $params): RuleInterface => new Distinct(
             $params[0] ?? null,
         );

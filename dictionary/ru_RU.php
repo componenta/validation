@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'validation.required_with_all' => 'Поле обязательно, если заполнены все поля :fields.',
+    'validation.required_without_all' => 'Поле обязательно, если не заполнено ни одно из полей :fields.',
+    'validation.exactly_one' => 'Должно быть заполнено ровно одно из полей :fields.',
+    'validation.at_least_one' => 'Должно быть заполнено хотя бы одно из полей :fields.',
+    'validation.mutually_exclusive' => 'Может быть заполнено не более одного из полей :fields.',
+    'validation.required_keys' => 'Все указанные ключи должны присутствовать.',
+    'validation.allowed_keys' => 'Разрешены только указанные ключи.',
     'validation.ip.invalid' => 'Значение должно быть корректным IP-адресом.',
     'validation.cidr.invalid' => 'Значение должно быть корректной сетью CIDR.',
     'validation.is_float.invalid' => 'Значение должно быть конечным вещественным числом.',
@@ -100,8 +107,8 @@ return [
 
     // Conditional
     'validation.required_if' => 'Это поле обязательно, потому что ":field" равно ":value".',
-    'validation.required_with' => 'Это поле обязательно, когда присутствует :fields.',
-    'validation.required_without' => 'Это поле обязательно, когда отсутствует :fields.',
+    'validation.required_with' => 'Поле обязательно, если заполнено хотя бы одно из полей :fields.',
+    'validation.required_without' => 'Поле обязательно, если хотя бы одно из полей :fields не заполнено.',
     'validation.prohibited_if' => 'Это поле запрещено, когда :field равно :value.',
 
     // Password

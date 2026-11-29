@@ -1,6 +1,13 @@
 <?php
 
 return [
+    'validation.required_with_all' => 'Dieses Feld ist erforderlich, wenn alle Felder :fields ausgefüllt sind.',
+    'validation.required_without_all' => 'Dieses Feld ist erforderlich, wenn alle Felder :fields leer sind.',
+    'validation.exactly_one' => 'Genau eines der Felder :fields muss ausgefüllt sein.',
+    'validation.at_least_one' => 'Mindestens eines der Felder :fields muss ausgefüllt sein.',
+    'validation.mutually_exclusive' => 'Höchstens eines der Felder :fields darf ausgefüllt sein.',
+    'validation.required_keys' => 'Alle konfigurierten Schlüssel müssen vorhanden sein.',
+    'validation.allowed_keys' => 'Nur konfigurierte Schlüssel sind zulässig.',
     'validation.ip.invalid' => 'Der Wert muss eine gültige IP-Adresse sein.',
     'validation.cidr.invalid' => 'Der Wert muss ein gültiges CIDR-Netz sein.',
     'validation.is_float.invalid' => 'Der Wert muss eine endliche Gleitkommazahl sein.',
@@ -85,8 +92,8 @@ return [
     'validation.distinct.duplicates' => 'Doppelte Werte gefunden.',
     "validation.array_of.not_array" => "Der Wert muss ein Array sein.",
     "validation.required_if" => "Dieses Feld ist erforderlich, da :field gleich :value ist.",
-    "validation.required_with" => "Dieses Feld ist erforderlich, wenn :fields vorhanden ist.",
-    "validation.required_without" => "Dieses Feld ist erforderlich, wenn :fields nicht vorhanden ist.",
+    'validation.required_with' => 'Dieses Feld ist erforderlich, wenn mindestens eines der Felder :fields ausgefüllt ist.',
+    'validation.required_without' => 'Dieses Feld ist erforderlich, wenn mindestens eines der Felder :fields leer ist.',
     "validation.prohibited_if" => "Dieses Feld ist verboten, wenn :field gleich :value ist.",
     "validation.password.not_string" => "Das Passwort muss eine Zeichenkette sein, :type wurde angegeben.",
     "validation.password.too_short" => "Das Passwort ist zu kurz.",
