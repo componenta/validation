@@ -4,6 +4,8 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -35,12 +37,11 @@ final class Confirmed implements RuleInterface
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
 
-        $confirmedValue = $data[$this->confirmationField] ?? null;
+        $other = FieldResolver::fromContext($context, $this->confirmationField);
 
-        if ($this($value, $confirmedValue)) {
+        if ($other->present && (!($context instanceof RuleContext) || $context->field->present) && $this($value, $other->value)) {
             return true;
         }
 

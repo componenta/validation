@@ -4,6 +4,8 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\ValuePresence;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -50,25 +52,18 @@ final class RequiredWithout implements RuleInterface
             return true;
         }
 
-        if ($value === null || $value === '' || $value === []) {
-            return false;
-        }
-        if (is_string($value) && trim($value) === '') {
-            return false;
-        }
-        return true;
+        return ValuePresence::isFilled($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
 
         // Check if any of the specified fields are missing
         $anyMissing = false;
         $missingFields = [];
 
         foreach ($this->fields as $field) {
-            if (!$this->isPresent($data, $field)) {
+            if (!ValuePresence::isFilled(FieldResolver::fromContext($context, $field)->value)) {
                 $anyMissing = true;
                 $missingFields[] = $field;
             }
@@ -80,10 +75,7 @@ final class RequiredWithout implements RuleInterface
         }
 
         // Check if current field is filled
-        $isEmpty = $value === null
-            || $value === ''
-            || $value === []
-            || (is_string($value) && trim($value) === '');
+        $isEmpty = !ValuePresence::isFilled($value);
 
         if ($isEmpty) {
             $collector = new ErrorMessageCollector();
@@ -95,20 +87,6 @@ final class RequiredWithout implements RuleInterface
         }
 
         return true;
-    }
-
-    private function isPresent(array $data, string $field): bool
-    {
-        if (!array_key_exists($field, $data)) {
-            return false;
-        }
-
-        $value = $data[$field];
-
-        return $value !== null
-            && $value !== ''
-            && $value !== []
-            && !(is_string($value) && trim($value) === '');
     }
 
     public static function getMessages(): array

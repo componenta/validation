@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 
 /**
@@ -52,9 +53,8 @@ final class When implements RuleInterface
             };
 
             $condition = static function (mixed $value, ContextInterface $context) use ($field, $expected): bool {
-                $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-
-                return ($data[$field] ?? null) === $expected;
+                $other = FieldResolver::fromContext($context, $field);
+                return $other->present && $other->value === $expected;
             };
         }
 

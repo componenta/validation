@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 
 /**
@@ -41,30 +42,14 @@ final class ExcludeIf implements RuleInterface
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-        $otherValue = $data[$this->otherField] ?? null;
-
-        // If condition met - skip validation (always pass)
-        if ($otherValue === $this->value) {
-            return true;
-        }
-
-        // Condition not met - this rule passes, other rules in chain will validate
         return true;
     }
 
-    /**
-     * Check if validation should be skipped based on context.
-     *
-     * This method can be used by composite rules (AllOf, etc.) to determine
-     * if subsequent rules should be skipped.
-     */
     public function shouldExclude(ContextInterface $context): bool
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-        $otherValue = $data[$this->otherField] ?? null;
+        $other = FieldResolver::fromContext($context, $this->otherField);
 
-        return $otherValue === $this->value;
+        return $other->present && $other->value === $this->value;
     }
 
     public static function getMessages(): array

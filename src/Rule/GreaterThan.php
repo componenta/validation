@@ -6,6 +6,7 @@ use Attribute;
 use DateTimeInterface;
 use DateTimeImmutable;
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -66,8 +67,7 @@ final class GreaterThan implements RuleInterface
         $collector = new ErrorMessageCollector();
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
 
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-        $otherValue = $this->getNestedValue($data, $this->otherField);
+        $otherValue = FieldResolver::fromContext($context, $this->otherField)->value;
 
         // Try date comparison first
         $valueDate = $this->toDateTime($value);
@@ -103,25 +103,6 @@ final class GreaterThan implements RuleInterface
         ]));
 
         return $collector;
-    }
-
-    private function getNestedValue(array $data, string $key): mixed
-    {
-        if (array_key_exists($key, $data)) {
-            return $data[$key];
-        }
-
-        $keys = explode('.', $key);
-        $value = $data;
-
-        foreach ($keys as $segment) {
-            if (!is_array($value) || !array_key_exists($segment, $value)) {
-                return null;
-            }
-            $value = $value[$segment];
-        }
-
-        return $value;
     }
 
     private function toDateTime(mixed $value): ?DateTimeImmutable

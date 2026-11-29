@@ -7,6 +7,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\ValuePresence;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -28,14 +29,7 @@ final class Required implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        if ($value === null || $value === '' || $value === []) {
-            return false;
-        }
-        if (is_string($value) && trim($value) === '') {
-            return false;
-        }
-
-        return true;
+        return ValuePresence::isFilled($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface

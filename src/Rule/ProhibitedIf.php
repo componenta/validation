@@ -4,6 +4,8 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\ValuePresence;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -47,30 +49,20 @@ final class ProhibitedIf implements RuleInterface
         }
 
         // Condition met - field must be empty
-        if ($value === null || $value === '' || $value === []) {
-            return true;
-        }
-        if (is_string($value) && trim($value) === '') {
-            return true;
-        }
-        return false;
+        return !ValuePresence::isFilled($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-        $otherValue = $data[$this->otherField] ?? null;
+        $other = FieldResolver::fromContext($context, $this->otherField);
 
         // If condition not met, field is allowed
-        if ($otherValue !== $this->value) {
+        if (!$other->present || $other->value !== $this->value) {
             return true;
         }
 
         // Condition met - field must be empty
-        $isEmpty = $value === null
-            || $value === ''
-            || $value === []
-            || (is_string($value) && trim($value) === '');
+        $isEmpty = !ValuePresence::isFilled($value);
 
         if ($isEmpty) {
             return true;

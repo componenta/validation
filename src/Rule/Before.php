@@ -7,6 +7,7 @@ use DateTimeImmutable;
 use DateTimeInterface;
 use DateInterval;
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -118,8 +119,7 @@ final class Before implements RuleInterface
         // Check for field reference
         if (str_starts_with($this->date, 'field:')) {
             $fieldName = substr($this->date, 6);
-            $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-            $fieldValue = $data[$fieldName] ?? null;
+            $fieldValue = FieldResolver::fromContext($context, $fieldName)->value;
             return $this->toDateTime($fieldValue);
         }
 

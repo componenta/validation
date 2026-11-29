@@ -4,6 +4,8 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Internal\ValuePresence;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -44,23 +46,16 @@ final class RequiredIf implements RuleInterface
         }
 
         // Condition met - value must not be empty
-        if ($value === null || $value === '' || $value === []) {
-            return false;
-        }
-        if (is_string($value) && trim($value) === '') {
-            return false;
-        }
-        return true;
+        return ValuePresence::isFilled($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
 
-        $otherValue = $data[$this->otherField] ?? null;
+        $other = FieldResolver::fromContext($context, $this->otherField);
 
-        if ($this($value, $otherValue)) {
+        if (!$other->present || $this($value, $other->value)) {
             return true;
         }
 

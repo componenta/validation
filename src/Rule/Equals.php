@@ -4,6 +4,8 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -45,10 +47,9 @@ final class Equals implements RuleInterface
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-        $otherValue = $this->getNestedValue($data, $this->otherField);
+        $other = FieldResolver::fromContext($context, $this->otherField);
 
-        if ($this($value, $otherValue)) {
+        if ($other->present && (!($context instanceof RuleContext) || $context->field->present) && $this($value, $other->value)) {
             return true;
         }
 
@@ -64,25 +65,6 @@ final class Equals implements RuleInterface
     /**
      * Get value from nested array using dot notation.
      */
-    private function getNestedValue(array $data, string $key): mixed
-    {
-        if (array_key_exists($key, $data)) {
-            return $data[$key];
-        }
-
-        $keys = explode('.', $key);
-        $value = $data;
-
-        foreach ($keys as $segment) {
-            if (!is_array($value) || !array_key_exists($segment, $value)) {
-                return null;
-            }
-            $value = $value[$segment];
-        }
-
-        return $value;
-    }
-
     public static function getMessages(): array
     {
         return [

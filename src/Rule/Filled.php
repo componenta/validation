@@ -4,6 +4,8 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\ContextInterface;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Internal\ValuePresence;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -26,22 +28,12 @@ final class Filled implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        // null means "not present" - which is OK for Filled
-        if ($value === null) {
-            return true;
-        }
-        if ($value === '' || $value === []) {
-            return false;
-        }
-        if (is_string($value) && trim($value) === '') {
-            return false;
-        }
-        return true;
+        return ValuePresence::isFilled($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
-        if ($this($value)) {
+        if (($context instanceof RuleContext && !$context->field->present) || $this($value)) {
             return true;
         }
 
