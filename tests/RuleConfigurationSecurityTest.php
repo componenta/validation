@@ -52,6 +52,16 @@ final class RuleConfigurationSecurityTest extends TestCase
         new MimeType($this->createStub(MimeTypeDetectorInterface::class), []);
     }
 
+    public function testMediaTypeRestrictedNamePunctuationIsNotCorrupted(): void
+    {
+        $detector = $this->createStub(MimeTypeDetectorInterface::class);
+        foreach (['application/vnd.example+json', 'application/x_test', 'application/x$test', 'application/x&test'] as $type) {
+            self::assertInstanceOf(MimeType::class, new MimeType($detector, [$type]));
+        }
+        $this->expectException(InvalidArgumentException::class);
+        new MimeType($detector, ["application/x\nbad"]);
+    }
+
     public function testRegexDistinguishesMismatchInvalidUtf8AndEngineFailure(): void
     {
         $rule = new Regex('/\A[a-z]+\z/u');

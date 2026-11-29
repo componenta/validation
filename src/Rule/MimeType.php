@@ -36,9 +36,7 @@ final class MimeType implements RuleInterface
         foreach ($allowed as $type) {
             // Keep the existing literal matching policy: a wildcard token is
             // never expanded. Reject incomplete or malformed media types.
-            if (!is_string($type) || preg_match('~\A(?:[A-Za-z0-9][A-Za-z0-9!#        private readonly array $allowed,
-    ) {}^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#        private readonly array $allowed,
-    ) {}^_.+-]{0,126}|\*)\z~D', $type) !== 1) {
+            if (!is_string($type) || preg_match('~\A(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)\z~', $type) !== 1) {
                 throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
             }
             $types[] = $type;

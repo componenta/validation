@@ -623,8 +623,8 @@ final class RuleFactory implements RuleFactoryInterface
 
         $this->factories['uploaded_file'] = static fn (): RuleInterface => new UploadedFile();
         $this->factories['file_size'] = static fn (array $params): RuleInterface => new FileSize(
-            max: FileSize::parseSize((string) ($params[0] ?? throw new InvalidArgumentException('file_size requires max size.'))),
-            min: isset($params[1]) && $params[1] !== '' ? FileSize::parseSize((string) $params[1]) : 0,
+            max: FileSize::parseSize($params[0]),
+            min: isset($params[1]) ? FileSize::parseSize($params[1]) : 0,
         );
 
         if ($this->detector !== null) {
@@ -636,7 +636,7 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['file'] = function (array $params): RuleInterface {
             $rules = [new UploadedFile()];
             if (isset($params[0])) {
-                $rules[] = new FileSize(max: FileSize::parseSize((string) $params[0]));
+                $rules[] = new FileSize(max: FileSize::parseSize($params[0]));
             }
 
             $mimeTypes = array_slice($params, 1);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Stdlib\Byte;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
@@ -14,9 +15,9 @@ use Psr\Http\Message\UploadedFileInterface;
  * FileSize rule: uploaded file size must be within bounds.
  *
  * Examples:
- *   new FileSize(max: 2 * 1024 * 1024)             // max 2 MB
- *   new FileSize(max: 5242880, min: 1024)           // 1 KB - 5 MB
- *   FileSize::parseSize('2mb')                      // 2097152
+ *   new FileSize(max: 2 * 1024 * 1024)             // max 2 MiB
+ *   new FileSize(max: 5242880, min: 1024)           // 1 KiB - 5 MiB
+ *   FileSize::parseSize('2 MiB')                      // 2097152
  */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class FileSize implements RuleInterface
@@ -45,7 +46,7 @@ final class FileSize implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!$value instanceof UploadedFileInterface) {
+        if (!$value instanceof UploadedFileInterface || $value->getError() !== UPLOAD_ERR_OK) {
             return false;
         }
 
@@ -68,9 +69,14 @@ final class FileSize implements RuleInterface
             return new RuleFailure(...$violations);
         }
 
+        $error = $value->getError();
+        if ($error !== UPLOAD_ERR_OK) {
+            return new RuleFailure(new Violation($path, UploadedFile::UPLOAD_ERROR_MESSAGE_ID, ['code' => $error]));
+        }
+
         $size = $value->getSize();
 
-        if ($size === null) {
+        if ($size === null || $size < 0) {
             $violations[] = new Violation($path, self::UNKNOWN_SIZE_MESSAGE_ID);
 
             return new RuleFailure(...$violations);
@@ -97,53 +103,16 @@ final class FileSize implements RuleInterface
         return true;
     }
 
-    /**
-     * Parse human-readable size string to bytes.
-     *
-     * Supported formats: '2mb', '500kb', '1gb', '1024' (bytes).
-     */
-    public static function parseSize(string $size): int
+    /** Convert a nonnegative whole byte count or an explicit SI/IEC size. */
+    public static function parseSize(int|string $size): int
     {
-        $size = strtolower(trim($size));
-
-        if (is_numeric($size)) {
-            return (int) $size;
-        }
-
-        if (!preg_match('/^(\d+(?:\.\d+)?)\s*(kb|mb|gb|tb|b)?$/', $size, $matches)) {
-            throw new \InvalidArgumentException(sprintf('Invalid file size format: "%s"', $size));
-        }
-
-        $value = (float) $matches[1];
-        $unit = $matches[2] ?? 'b';
-
-        return (int) match ($unit) {
-            'b' => $value,
-            'kb' => $value * 1024,
-            'mb' => $value * 1024 * 1024,
-            'gb' => $value * 1024 * 1024 * 1024,
-            'tb' => $value * 1024 * 1024 * 1024 * 1024,
-        };
+        return Byte::parseWholeBytes($size);
     }
 
-    /**
-     * Format bytes to human-readable string.
-     */
+    /** Format using Byte's IEC display policy. */
     public static function formatSize(int $bytes): string
     {
-        if ($bytes >= 1024 * 1024 * 1024) {
-            return round($bytes / (1024 * 1024 * 1024), 2) . ' GB';
-        }
-
-        if ($bytes >= 1024 * 1024) {
-            return round($bytes / (1024 * 1024), 2) . ' MB';
-        }
-
-        if ($bytes >= 1024) {
-            return round($bytes / 1024, 2) . ' KB';
-        }
-
-        return $bytes . ' B';
+        return Byte::humanize($bytes);
     }
 
     public static function getMessages(): array
