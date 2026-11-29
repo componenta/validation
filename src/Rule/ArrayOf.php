@@ -7,6 +7,7 @@ namespace Componenta\Validation\Rule;
 use Componenta\Validation\Context;
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
+use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 
@@ -46,7 +47,9 @@ final class ArrayOf implements RuleInterface
         );
 
         foreach ($value as $index => $item) {
-            $itemPath = $path === '' ? (string) $index : $path . '.' . $index;
+            $itemPath = (string) ($context->hasAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE)
+                ? FieldPath::fromString($path)->child($index)
+                : FieldPath::fromSegments([$index]));
             $itemContext = $context->withAttributes([
                 ContextInterface::CURRENT_PATH_ATTRIBUTE => $itemPath,
                 ContextInterface::CURRENT_FIELD_ATTRIBUTE => (string) $index,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation;
 
+use Componenta\Clock\Clock;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Exception\ValidationException;
@@ -15,7 +16,9 @@ use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\Walker\Walker;
 use Componenta\Validation\Walker\WalkerInterface;
+use DateTimeImmutable;
 use LogicException;
+use Psr\Clock\ClockInterface;
 
 final readonly class Validator implements ValidatorInterface
 {
@@ -30,6 +33,7 @@ final readonly class Validator implements ValidatorInterface
         private WalkerInterface $walker = new Walker(),
         ?MessageFormatterInterface $formatter = null,
         private string $locale = ConfigKey::LOCALE_EN,
+        private ClockInterface $clock = new Clock(),
     ) {
         $this->rules = new Rules($rules);
         $this->formatter = $formatter ?? MessageFormatter::fromDefaults();
@@ -38,25 +42,25 @@ final readonly class Validator implements ValidatorInterface
     /** @param iterable<array-key, RuleInterface> $rules */
     public function withRules(iterable $rules): self
     {
-        return new self($rules, $this->walker, $this->formatter, $this->locale);
+        return new self($rules, $this->walker, $this->formatter, $this->locale, $this->clock);
     }
 
     public function withWalker(WalkerInterface $walker): self
     {
-        return new self($this->rules, $walker, $this->formatter, $this->locale);
+        return new self($this->rules, $walker, $this->formatter, $this->locale, $this->clock);
     }
 
     public function withFormatter(MessageFormatterInterface $formatter): self
     {
-        return new self($this->rules, $this->walker, $formatter, $this->locale);
+        return new self($this->rules, $this->walker, $formatter, $this->locale, $this->clock);
     }
 
     public function withLocale(string $locale): self
     {
-        return new self($this->rules, $this->walker, $this->formatter, $locale);
+        return new self($this->rules, $this->walker, $this->formatter, $locale, $this->clock);
     }
 
-    public function validate(iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface
     {
         $data = ValidationData::materialize($data);
         $default = [
@@ -75,7 +79,7 @@ final readonly class Validator implements ValidatorInterface
         /** @var RuleCollectorInterface<RuleInterface>|iterable<array-key, RuleInterface> $rules */
         $rules = $context->getAttribute(ContextInterface::VALIDATION_RULES_ATTRIBUTE);
 
-        if (!$rules instanceof RuleCollectorInterface) {
+        if (!$rules instanceof Rules) {
             $rules = new Rules($rules);
             $context = $context->withAttribute(ContextInterface::VALIDATION_RULES_ATTRIBUTE, $rules);
         }
@@ -92,6 +96,7 @@ final readonly class Validator implements ValidatorInterface
             ? $this->walker->walkMaterialized($data, $rules)
             : $this->walker->walk($data, $rules);
         $history = $context->history;
+        $referenceTime = DateTimeImmutable::createFromInterface($this->clock->now());
         $nextAttributes = [ContextInterface::VALIDATION_DATA_ATTRIBUTE => $data];
         foreach ($targets as $target) {
             if ($target->rule === null) {
@@ -108,7 +113,8 @@ final readonly class Validator implements ValidatorInterface
                 ContextInterface::CURRENT_RULE_ATTRIBUTE => $target->rule->name,
             ] + $nextAttributes);
             $nextAttributes = [];
-            $result = $target->rule->validate($target->value, $context);
+            $ruleContext = new RuleContext($context, $target->fieldValue, $referenceTime);
+            $result = $target->rule->validate($target->value, $ruleContext);
 
             if ($result !== true) {
                 if ($stopOnFirstFailure) {
