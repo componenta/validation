@@ -10,7 +10,7 @@ use Componenta\Validation\Error\Violation;
 /**
  * Length rule: string length must be within bounds.
  *
- * Uses mb_strlen for multibyte support.
+ * Counts Unicode code points in valid UTF-8, independently of mb_internal_encoding().
  *
  * Examples:
  *   new Length(min: 8)                  // >= 8 chars
@@ -22,6 +22,7 @@ use Componenta\Validation\Error\Violation;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class Length implements RuleInterface
 {
+    public const string INVALID_ENCODING_MESSAGE_ID = 'validation.length.invalid_encoding';
     public const string NOT_STRING_MESSAGE_ID = 'validation.length.not_string';
     public const string TOO_SHORT_MESSAGE_ID = 'validation.length.too_short';
     public const string TOO_LONG_MESSAGE_ID = 'validation.length.too_long';
@@ -67,13 +68,13 @@ final class Length implements RuleInterface
         }
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!is_string($value)) {
+        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')) {
             return false;
         }
 
-        $length = mb_strlen($value);
+        $length = mb_strlen($value, 'UTF-8');
 
         if ($this->min !== null && $length < $this->min) {
             return false;
@@ -98,7 +99,10 @@ final class Length implements RuleInterface
             return new RuleFailure(...$violations);
         }
 
-        $length = mb_strlen($value);
+        if (!mb_check_encoding($value, 'UTF-8')) {
+            return new RuleFailure(new Violation($path, self::INVALID_ENCODING_MESSAGE_ID));
+        }
+        $length = mb_strlen($value, 'UTF-8');
         $tooShort = $this->min !== null && $length < $this->min;
         $tooLong = $this->max !== null && $length > $this->max;
 
@@ -135,6 +139,7 @@ final class Length implements RuleInterface
     public static function getMessages(): array
     {
         return [
+            self::INVALID_ENCODING_MESSAGE_ID => 'The value must be valid UTF-8.',
             self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
             self::TOO_SHORT_MESSAGE_ID => 'Must be at least :min characters long.',
             self::TOO_LONG_MESSAGE_ID => 'Must be at most :max characters long.',

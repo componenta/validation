@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.length.invalid_encoding' => 'Der Wert muss gültiges UTF-8 sein.',
     'validation.distinct.missing_key' => 'Jedes Element muss den ausgewählten Schlüssel enthalten.',
     'validation.distinct.invalid_value' => 'Ein Vergleich ohne Beachtung der Groß- und Kleinschreibung erfordert gültiges UTF-8.',
     'validation.required_with_all' => 'Dieses Feld ist erforderlich, wenn alle Felder :fields ausgefüllt sind.',

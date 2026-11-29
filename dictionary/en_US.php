@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.length.invalid_encoding' => 'The value must be valid UTF-8.',
     'validation.distinct.missing_key' => 'Every item must contain the selected key.',
     'validation.distinct.invalid_value' => 'Case-insensitive comparison requires valid UTF-8.',
     'validation.required_with_all' => 'This field is required when all of :fields are filled.',

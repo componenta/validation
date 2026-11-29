@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.length.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
     'validation.distinct.missing_key' => 'Каждый элемент должен содержать указанный ключ.',
     'validation.distinct.invalid_value' => 'Сравнение без учёта регистра требует корректной кодировки UTF-8.',
     'validation.required_with_all' => 'Поле обязательно, если заполнены все поля :fields.',

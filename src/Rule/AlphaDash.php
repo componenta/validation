@@ -31,12 +31,12 @@ final class AlphaDash implements RuleInterface
         private readonly bool $ascii = false,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!is_string($value)) {
             return false;
         }
-        $pattern = $this->ascii ? '/^[a-zA-Z0-9_-]+$/D' : '/^[\p{L}\p{N}_-]+$/uD';
+        $pattern = $this->ascii ? '/^[a-zA-Z0-9_-]+$/D' : '/(?:\p{L}\p{M}*+|\p{N}|[_-])++\z/uA';
         return preg_match($pattern, $value) === 1;
     }
 
@@ -53,9 +53,7 @@ final class AlphaDash implements RuleInterface
             return new RuleFailure(...$violations);
         }
 
-        $pattern = $this->ascii ? '/^[a-zA-Z0-9_-]+$/D' : '/^[\p{L}\p{N}_-]+$/uD';
-
-        if (!preg_match($pattern, $value)) {
+        if (!$this($value)) {
             $violations[] = new Violation($path, self::INVALID_MESSAGE_ID);
             return new RuleFailure(...$violations);
         }

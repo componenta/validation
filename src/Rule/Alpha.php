@@ -30,12 +30,12 @@ final class Alpha implements RuleInterface
         private readonly bool $ascii = false,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!is_string($value)) {
             return false;
         }
-        $pattern = $this->ascii ? '/^[a-zA-Z]+$/D' : '/^[\p{L}]+$/uD';
+        $pattern = $this->ascii ? '/^[a-zA-Z]+$/D' : '/(?:\p{L}\p{M}*+)++\z/uA';
         return preg_match($pattern, $value) === 1;
     }
 
@@ -52,9 +52,7 @@ final class Alpha implements RuleInterface
             return new RuleFailure(...$violations);
         }
 
-        $pattern = $this->ascii ? '/^[a-zA-Z]+$/D' : '/^[\p{L}]+$/uD';
-
-        if (!preg_match($pattern, $value)) {
+        if (!$this($value)) {
             $violations[] = new Violation($path, self::INVALID_MESSAGE_ID);
             return new RuleFailure(...$violations);
         }
