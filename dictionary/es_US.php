@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.not_regex.match' => 'El valor coincide con un formato prohibido.',
+    'validation.regex.invalid_encoding' => 'El valor debe tener una codificación UTF-8 válida.',
     'validation.length.invalid_encoding' => 'El valor debe tener una codificación UTF-8 válida.',
     'validation.distinct.missing_key' => 'Cada elemento debe contener la clave seleccionada.',
     'validation.distinct.invalid_value' => 'La comparación sin distinguir mayúsculas requiere UTF-8 válido.',

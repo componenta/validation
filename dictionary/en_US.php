@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.not_regex.match' => 'The value matches a forbidden format.',
+    'validation.regex.invalid_encoding' => 'The value must be valid UTF-8.',
     'validation.length.invalid_encoding' => 'The value must be valid UTF-8.',
     'validation.distinct.missing_key' => 'Every item must contain the selected key.',
     'validation.distinct.invalid_value' => 'Case-insensitive comparison requires valid UTF-8.',

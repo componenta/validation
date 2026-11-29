@@ -305,7 +305,7 @@ final class RuleFactory implements RuleFactoryInterface
     private function parseParams(string $content, string $parentRule): array
     {
         $name = $this->resolveName($parentRule);
-        if ($name === 'regex') {
+        if (in_array($name, ['regex', 'not_regex'], true)) {
             return [$content];
         }
 
@@ -364,7 +364,7 @@ final class RuleFactory implements RuleFactoryInterface
                 && ($separator === false || $colon < $separator)
             ) {
                 $name = strtolower(ltrim(substr($content, $start, $colon - $start)));
-                if ($this->resolveName($name) === 'regex') {
+                if (in_array($this->resolveName($name), ['regex', 'not_regex'], true)) {
                     $regexEnd = $this->findRegexEnd($content, $colon + 1);
                     $separator = $regexEnd === false ? false : strpos($content, '|', $regexEnd + 1);
                     break;
@@ -502,7 +502,8 @@ final class RuleFactory implements RuleFactoryInterface
 
         $this->factories['email'] = static fn (): RuleInterface => new Email();
         $this->factories['url'] = static fn (array $params): RuleInterface => $params === [] ? new Url() : new Url($params);
-        $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex((string) ($params[0] ?? throw new InvalidArgumentException('regex requires a pattern.')));
+        $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex($params[0], $params[1] ?? null);
+        $this->factories['not_regex'] = static fn (array $params): RuleInterface => new NotRegex($params[0], $params[1] ?? null);
         $this->factories['uuid'] = static fn (array $params): RuleInterface => new Uuid(
             $params[0] ?? null,
             $params[1] ?? false,

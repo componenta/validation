@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.not_regex.match' => 'Значение соответствует запрещённому формату.',
+    'validation.regex.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
     'validation.length.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
     'validation.distinct.missing_key' => 'Каждый элемент должен содержать указанный ключ.',
     'validation.distinct.invalid_value' => 'Сравнение без учёта регистра требует корректной кодировки UTF-8.',
