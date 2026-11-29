@@ -15,7 +15,7 @@ use Generator;
 /** Walks actual and missing values for exact and wildcard rule paths. */
 final class Walker implements WalkerInterface
 {
-    public function walk(iterable $data, RuleCollectorInterface $rules): Generator
+    public function walk(#[\SensitiveParameter] iterable $data, RuleCollectorInterface $rules): Generator
     {
         yield from $this->walkMaterialized(ValidationData::materialize($data), $rules);
     }
@@ -26,7 +26,7 @@ final class Walker implements WalkerInterface
      * @param RuleCollectorInterface<RuleInterface> $rules
      * @return Generator<int, Target>
      */
-    public function walkMaterialized(array $data, RuleCollectorInterface $rules): Generator
+    public function walkMaterialized(#[\SensitiveParameter] array $data, RuleCollectorInterface $rules): Generator
     {
         $ruleCache = [];
         $yieldedPaths = [];
@@ -66,7 +66,7 @@ final class Walker implements WalkerInterface
      * @return Generator<int, Target>
      */
     private function walkData(
-        array $data,
+        #[\SensitiveParameter] array $data,
         RuleCollectorInterface $rules,
         ?FieldPath $parentPath,
         array &$ruleCache,
@@ -105,7 +105,7 @@ final class Walker implements WalkerInterface
      * @return Generator<int, Target>
      */
     private function walkMissingPattern(
-        mixed $value,
+        #[\SensitiveParameter] mixed $value,
         array $segments,
         int $index,
         ?FieldPath $parentPath,

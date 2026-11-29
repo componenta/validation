@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation;
 
+use Componenta\Validation\Internal\ValidationData;
+
 /**
  * Immutable key-value storage for validation context.
  */
@@ -34,7 +36,7 @@ final class Context implements ContextInterface
     }
 
     /** @param array<string, mixed> $attributes */
-    public function __construct(array $attributes = [])
+    public function __construct(#[\SensitiveParameter] array $attributes = [])
     {
         if (isset($this->initialized)) {
             throw new \LogicException('Context is already initialized.');
@@ -54,7 +56,7 @@ final class Context implements ContextInterface
         return $new;
     }
 
-    public function withAttributes(array $attributes): ContextInterface
+    public function withAttributes(#[\SensitiveParameter] array $attributes): ContextInterface
     {
         $new = clone $this;
         if ($this->historySnapshot !== null && array_intersect(array_keys($attributes), self::historyKeys()) !== []) {
@@ -65,7 +67,7 @@ final class Context implements ContextInterface
         return $new;
     }
 
-    public function withAttribute(string $name, mixed $value): ContextInterface
+    public function withAttribute(string $name, #[\SensitiveParameter] mixed $value): ContextInterface
     {
         return $this->withAttributes([$name => $value]);
     }
@@ -126,15 +128,19 @@ final class Context implements ContextInterface
      * @param array<string, mixed> $attributes
      * @return array<string, mixed>
      */
-    private static function copyAttributes(array $attributes): array
+    private static function copyAttributes(#[\SensitiveParameter] array $attributes): array
     {
-        // Copy slots by value so explicit references cannot replace stored attributes.
-        $copy = [];
-        foreach ($attributes as $name => $value) {
-            $copy[$name] = $value;
+        foreach (array_keys($attributes) as $key) {
+            if (!is_string($key)) {
+                throw new \InvalidArgumentException('Context attribute names must be strings.');
+            }
         }
+        return ValidationData::snapshotArray($attributes);
+    }
 
-        return $copy;
+    public function __debugInfo(): array
+    {
+        return ['attributeNames' => array_keys($this->attributes)];
     }
 
     // ========================================================================
@@ -146,7 +152,7 @@ final class Context implements ContextInterface
         return new self([self::LOCALE_ATTRIBUTE => $locale]);
     }
 
-    public static function validationData(array $data): ContextInterface
+    public static function validationData(#[\SensitiveParameter] array $data): ContextInterface
     {
         return new self([self::VALIDATION_DATA_ATTRIBUTE => $data]);
     }
@@ -196,7 +202,7 @@ final class Context implements ContextInterface
         return $this->withAttribute(self::LOCALE_ATTRIBUTE, $locale);
     }
 
-    public function withValidationData(array $data): ContextInterface
+    public function withValidationData(#[\SensitiveParameter] array $data): ContextInterface
     {
         return $this->withAttribute(self::VALIDATION_DATA_ATTRIBUTE, $data);
     }

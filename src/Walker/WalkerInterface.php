@@ -24,5 +24,5 @@ interface WalkerInterface
      * @param RuleCollectorInterface<RuleInterface> $rules Validation rules (supports wildcards)
      * @return iterable<Target> Validation targets (field path, value, rule)
      */
-    public function walk(iterable $data, RuleCollectorInterface $rules): iterable;
+    public function walk(#[\SensitiveParameter] iterable $data, RuleCollectorInterface $rules): iterable;
 }

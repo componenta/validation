@@ -20,7 +20,7 @@ final class ArrayOf implements RuleInterface
 
     public function __construct(private readonly RuleInterface $rule) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }

@@ -61,6 +61,9 @@ final class RuleContext
         array $rules = [],
         ?DateTimeInterface $now = null,
     ) {
+        if (isset($this->data)) {
+            throw new \LogicException('Rule context is already initialized.');
+        }
         $ownedAttributes = [];
         foreach ($attributes as $key => $value) {
             if (!is_string($key)) {
@@ -76,7 +79,7 @@ final class RuleContext
             $ownedRules[$key] = $rule;
         }
         $this->data = ValidationData::materialize($data);
-        $this->attributes = $ownedAttributes;
+        $this->attributes = ValidationData::snapshotArray($ownedAttributes);
         $this->rules = $ownedRules;
         $this->stopOnFirstFailure = $stopOnFirstFailure;
         $this->historyValue = $history;

@@ -22,5 +22,5 @@ interface ValidatorInterface
      * @return true|ErrorMessageCollectorInterface True if valid, error collector otherwise
      * @throws ValidationExceptionInterface When validation fails and THROW_ON_FAILURE_ATTRIBUTE is true
      */
-    public function validate(iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface;
+    public function validate(#[\SensitiveParameter] iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface;
 }

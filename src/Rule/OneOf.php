@@ -26,7 +26,7 @@ final class OneOf implements RuleInterface
         $this->rules = [$rule, ...array_values($rules)];
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
