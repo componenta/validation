@@ -62,22 +62,19 @@ final readonly class AttributeValidatorFactory
                 return $instances[$position] ??= $attributes[$position]->newInstance();
             };
             $fieldRules = [];
-            foreach ($positions['rules'] as $position) {
-                /** @var RuleInterface $rule */
-                $rule = $instance($position);
-                $fieldRules[] = $rule;
-            }
             $alias = null;
-            foreach ($positions['validate'] as $position) {
-                /** @var Validate $validate */
-                $validate = $instance($position);
-                $fieldRules[] = $this->rules->createRule($validate->rules);
-                $alias ??= $validate->as;
-            }
-            foreach ($positions['attributes'] as $position) {
-                /** @var RuleAttribute $rule */
-                $rule = $instance($position);
-                $fieldRules[] = $rule->buildRule($this->rules);
+            $ordered = array_unique([...$positions['rules'], ...$positions['validate'], ...$positions['attributes']]);
+            sort($ordered, SORT_NUMERIC);
+            foreach ($ordered as $position) {
+                $attribute = $instance($position);
+                if ($attribute instanceof RuleInterface) {
+                    $fieldRules[] = $attribute;
+                } elseif ($attribute instanceof Validate) {
+                    $fieldRules[] = $this->rules->createRule($attribute->rules);
+                    $alias ??= $attribute->as;
+                } elseif ($attribute instanceof RuleAttribute) {
+                    $fieldRules[] = $attribute->buildRule($this->rules);
+                }
             }
 
             $field = $alias ?? $propertyName;

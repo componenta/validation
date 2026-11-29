@@ -37,9 +37,9 @@ class RuleAttribute
     }
 
     /**
-     * Rule parameters for string definition.
+     * Typed positional arguments for the named factory.
      *
-     * @return list<string>
+     * @return list<mixed>
      */
     protected function getParams(): array
     {
