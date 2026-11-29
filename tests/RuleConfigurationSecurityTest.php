@@ -61,7 +61,7 @@ final class RuleConfigurationSecurityTest extends TestCase
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate("\xff", new Context()));
 
         // PCRE's per-pattern limit is deterministic and does not modify global INI state.
-        $limited = new Regex('~(*NO_JIT)(*LIMIT_MATCH=1)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
+        $limited = new Regex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
         $this->expectException(RuntimeException::class);
         $limited->validate(str_repeat('a', 64) . '!', new Context());
     }
