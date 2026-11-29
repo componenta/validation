@@ -92,7 +92,7 @@ final readonly class Validator implements ValidatorInterface
             ? $this->walker->walkMaterialized($data, $rules)
             : $this->walker->walk($data, $rules);
         $history = $context->history;
-        $context = $context->withAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, $data);
+        $nextAttributes = [ContextInterface::VALIDATION_DATA_ATTRIBUTE => $data];
         foreach ($targets as $target) {
             if ($target->rule === null) {
                 if ($skipMissing) {
@@ -106,7 +106,8 @@ final readonly class Validator implements ValidatorInterface
                 ContextInterface::CURRENT_PATH_ATTRIBUTE => $target->path,
                 ContextInterface::CURRENT_FIELD_ATTRIBUTE => $target->field,
                 ContextInterface::CURRENT_RULE_ATTRIBUTE => $target->rule->name,
-            ]);
+            ] + $nextAttributes);
+            $nextAttributes = [];
             $result = $target->rule->validate($target->value, $context);
 
             if ($result !== true) {
