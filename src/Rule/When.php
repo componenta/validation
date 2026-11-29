@@ -11,8 +11,8 @@ use Componenta\Validation\RuleContext;
  * Conditional validation with two branches based on field value or callback.
  *
  * Usage:
- *   new When('status:published', new Required(), new Nullable())
- *   new When(fn($v, $ctx) => ..., new AllOf(new Required(), new IsString()), new Nullable())
+ *   new When('status:published', new Required())
+ *   new When(fn($v, $ctx) => ..., new AllOf(new Required(), new IsString()))
  *
  * String condition format: "field:value"
  *   - field: name of another field in the validation data
@@ -26,19 +26,19 @@ final class When implements RuleInterface
     }
 
     /** @var callable(FieldValue, RuleContext): bool */
-    private $callback;
+    private readonly \Closure $callback;
 
     /**
      * @param string|callable(FieldValue, RuleContext): bool $condition "field:value" or callable
      * @param RuleInterface $then Rule to apply when condition is true
-     * @param RuleInterface $else Rule to apply when condition is false
+     * @param RuleInterface|null $else Optional rule when the condition is false
      */
     public function __construct(
         string|callable $condition,
         private readonly RuleInterface $then,
-        private readonly RuleInterface $else = new Nullable(),
+        private readonly ?RuleInterface $else = null,
     ) {
-        if (!is_callable($condition)) {
+        if (is_string($condition)) {
             if (!str_contains($condition, ':')) {
                 throw new \InvalidArgumentException('When condition must be in "field:value" format, got: "' . $condition . '"');
             }
@@ -57,7 +57,7 @@ final class When implements RuleInterface
             };
         }
 
-        $this->callback = $condition;
+        $this->callback = \Closure::fromCallable($condition);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
@@ -70,6 +70,6 @@ final class When implements RuleInterface
             return $this->then->validate($field, $context);
         }
 
-        return $this->else->validate($field, $context);
+        return $this->else?->validate($field, $context) ?? true;
     }
 }

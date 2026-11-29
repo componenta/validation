@@ -10,7 +10,6 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Internal\CallbackRule;
-use Componenta\Validation\Rule\Nullable;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\When;
@@ -38,7 +37,7 @@ final class WhenCallback extends RuleAttribute
         return new When(
             $this->condition,
             self::buildBranch($factory, $this->then),
-            $this->else === '' ? new Nullable() : self::buildBranch($factory, $this->else),
+            $this->else === '' ? null : self::buildBranch($factory, $this->else),
         );
     }
 

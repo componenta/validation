@@ -20,6 +20,7 @@ use Componenta\Validation\Rule\ArrayOf;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\MimeType;
 use Componenta\Validation\Rule\Nullable;
+use Componenta\Validation\Rule\Sometimes;
 use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
@@ -107,8 +108,8 @@ final class RegressionTest extends TestCase
     public function testMissingValuesUseTheMostSpecificRule(string $generic, string $specific, bool $required): void
     {
         $rules = [
-            $generic => $required ? new Nullable() : new Required(),
-            $specific => $required ? new Required() : new Nullable(),
+            $generic => $required ? new Sometimes(new Required()) : new Required(),
+            $specific => $required ? new Required() : new Sometimes(new Required()),
         ];
 
         foreach ([$rules, array_reverse($rules, true)] as $registrations) {
@@ -133,7 +134,7 @@ final class RegressionTest extends TestCase
 
     public function testProgrammaticNullableAllOfAcceptsNull(): void
     {
-        self::assertTrue(RuleHarness::validate(new AllOf(new Nullable(), new Email()), null, new Context()));
+        self::assertTrue(RuleHarness::validate(new AllOf(new Nullable(new Email())), null, new Context()));
     }
 
     public function testIfThenStringAliasIsNotExposed(): void

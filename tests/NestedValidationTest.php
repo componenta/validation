@@ -8,7 +8,7 @@ use Componenta\Validation\Context;
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Factory\ValidatorFactory;
-use Componenta\Validation\Rule\Nullable;
+use Componenta\Validation\Rule\IsNull;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Validator;
@@ -23,7 +23,7 @@ final class NestedValidationTest extends TestCase
     public function testNestedValidationKeepsOuterRequiredRules(array $data): void
     {
         $factory = $this->factory();
-        $inner = $factory->createFrom(['email' => new Nullable()]);
+        $inner = $factory->createFrom(['email' => new IsNull()]);
         $nested = new class($inner) implements RuleInterface {
             public function __construct(private ValidatorInterface $inner) {}
             public string $name { get => 'nested'; }
@@ -63,7 +63,7 @@ final class NestedValidationTest extends TestCase
             }
         };
         $required = $factory->createFrom(['pause' => $pause, 'email' => new Required()]);
-        $optional = $factory->createFrom(['email' => new Nullable(), 'pause' => $pause]);
+        $optional = $factory->createFrom(['email' => new IsNull(), 'pause' => $pause]);
         $first = new \Fiber(static fn () => $required->validate(['pause' => 'first']));
         $second = new \Fiber(static fn () => $optional->validate(['email' => null, 'pause' => 'second']));
 

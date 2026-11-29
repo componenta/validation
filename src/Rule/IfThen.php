@@ -10,12 +10,12 @@ use Componenta\Validation\RuleContext;
  */
 final class IfThen implements RuleInterface
 {
-    private(set) string $name;
+    public readonly string $name;
 
     /**
      * @var callable
      */
-    private $callback;
+    private readonly \Closure $callback;
 
     /**
      * @param callable(FieldValue, RuleContext): bool $callback A callback returning true if rule should be applied
@@ -27,7 +27,7 @@ final class IfThen implements RuleInterface
         private readonly RuleInterface $rule,
         ?string $name = null
     ) {
-        $this->callback = $callback;
+        $this->callback = \Closure::fromCallable($callback);
         $this->name = $name ?? $rule->name;
     }
 

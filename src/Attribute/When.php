@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Validation\Attribute;
 
 use Attribute;
-use Componenta\Validation\Rule\Nullable;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\When as WhenRule;
@@ -39,7 +38,7 @@ final class When extends RuleAttribute
     public function buildRule(RuleFactoryInterface $factory): RuleInterface
     {
         $thenRule = $factory->createRule($this->then);
-        $elseRule = $this->else !== '' ? $factory->createRule($this->else) : new Nullable();
+        $elseRule = $this->else !== '' ? $factory->createRule($this->else) : null;
 
         return new WhenRule($this->condition, $thenRule, $elseRule);
     }

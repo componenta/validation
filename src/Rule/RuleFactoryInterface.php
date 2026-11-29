@@ -20,6 +20,9 @@ interface RuleFactoryInterface
      */
     public function createRule(string $definition): RuleInterface;
 
+    /** Create a registered rule from typed, positional arguments. */
+    public function createNamed(string $name, array $arguments = []): RuleInterface;
+
     /**
      * Create multiple rules from field-to-definition map.
      *

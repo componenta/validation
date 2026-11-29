@@ -12,6 +12,7 @@ use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\Length;
+use Componenta\Validation\Rule\IsNull;
 use Componenta\Validation\Rule\Nullable;
 use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\RuleFactory;
@@ -23,7 +24,7 @@ final class ProviderRegressionTest extends TestCase
 {
     public function testNestedNullableCompositionRetainsTheNullBypass(): void
     {
-        $rule = new AllOf(new AllOf(new Nullable(), new Email()), new Length(max: 255));
+        $rule = new Nullable(new AllOf(new Email(), new Length(max: 255)));
         self::assertTrue(RuleHarness::validate($rule, null, new Context()));
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'invalid', new Context()));
@@ -31,13 +32,13 @@ final class ProviderRegressionTest extends TestCase
 
     public function testOneOfTreatsNullableAsANullAlternativeOnly(): void
     {
-        $rule = new OneOf(new Nullable(), new Email());
+        $rule = new OneOf(new IsNull(), new Email());
         self::assertTrue(RuleHarness::validate($rule, null, new Context()));
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'invalid', new Context()));
     }
 
-    public function testNullableAcrossSeparateAttributesRetainsTheNullBypass(): void
+    public function testNullableScopeIsExplicitInAnAttribute(): void
     {
         $provider = self::provider([]);
         $validator = $provider->provide(NullableProviderDto::class);
@@ -69,8 +70,7 @@ final class ProviderRegressionTest extends TestCase
 }
 final class NullableProviderDto
 {
-    #[Length(max: 255)]
-    #[Validate('nullable|email')]
+    #[Validate('nullable|email|length:1,255')]
     public ?string $email = null;
 }
 interface DelegatedValidatorContract extends ValidatorInterface {}

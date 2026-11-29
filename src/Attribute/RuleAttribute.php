@@ -28,18 +28,12 @@ class RuleAttribute
     /**
      * Build rule instance via factory.
      *
-     * Default implementation: ruleName:param1,param2,...
+     * Arguments are passed directly without a string round-trip.
      * Subclasses may override for complex rule construction.
      */
     public function buildRule(RuleFactoryInterface $factory): RuleInterface
     {
-        $params = $this->getParams();
-
-        if ($params === []) {
-            return $factory->createRule($this->ruleName);
-        }
-
-        return $factory->createRule($this->ruleName . ':' . implode(',', $params));
+        return $factory->createNamed($this->ruleName, $this->getParams());
     }
 
     /**

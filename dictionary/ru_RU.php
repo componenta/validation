@@ -1,6 +1,10 @@
 <?php
 
 return [
+    "validation.present" => "Поле должно присутствовать.",
+    "validation.missing" => "Поле должно отсутствовать.",
+    "validation.is_null" => "Значение поля должно быть null.",
+    "validation.not_null" => "Поле должно присутствовать и не быть null.",
     // Basic
     'validation.required' => 'Это поле обязательно для заполнения.',
     'validation.filled' => 'Это поле должно быть заполнено.',

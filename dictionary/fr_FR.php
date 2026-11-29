@@ -1,6 +1,10 @@
 <?php
 
 return [
+    "validation.present" => "Ce champ doit être présent.",
+    "validation.missing" => "Ce champ doit être absent.",
+    "validation.is_null" => "Ce champ doit être null.",
+    "validation.not_null" => "Ce champ doit être présent et ne pas être null.",
     "validation.required" => "Ce champ est obligatoire.",
     "validation.filled" => "Ce champ ne doit pas être vide lorsqu'il est présent.",
     "validation.in" => "La valeur doit être l'une des suivantes : :values.",

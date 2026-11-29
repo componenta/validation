@@ -23,12 +23,16 @@ final class RuleFactory implements RuleFactoryInterface
     /** @var array<string, true> */
     private array $compositeRules = [];
 
+    /** @var array<string, callable(array): RuleInterface> */
+    private array $defaultFactories;
+
     public function __construct(
         private readonly ?DatabaseInterface $database = null,
         private readonly ?MimeTypeDetectorInterface $detector = null,
         private readonly ?PasswordValidatorInterface $passwordValidator = null,
     ) {
         $this->registerDefaults();
+        $this->defaultFactories = $this->factories;
     }
 
     public function createRule(string $definition): RuleInterface
@@ -44,31 +48,72 @@ final class RuleFactory implements RuleFactoryInterface
             return $this->createSingleRule($definition);
         }
 
-        $parts = $this->splitByPipe($definition);
-        if (count($parts) === 1) {
-            return $this->createSingleRule($definition);
-        }
+        return $this->composeLegacy($this->splitByPipe($definition));
+    }
 
-        $nullable = null;
-        $rules = [];
-
+    /**
+     * Lower legacy pipe modifiers at the declaration boundary. There are no
+     * marker rules in the execution tree. ExcludeIf wraps its whole legacy
+     * group; Nullable/Sometimes wrap only the suffix after the modifier.
+     *
+     * @param non-empty-list<string> $parts
+     */
+    private function composeLegacy(array $parts, ?string $group = null): RuleInterface
+    {
+        $guards = [];
+        $children = [];
         foreach ($parts as $part) {
-            $rule = $this->createSingleRule($part);
-            if ($nullable === null && $rule instanceof Nullable) {
-                $nullable = $rule;
-                continue;
+            $colon = strpos($part, ':');
+            $name = strtolower(trim($colon === false ? $part : substr($part, 0, $colon)));
+            if ($this->resolveName($name) === 'exclude_if' && $this->usesDefault($name)) {
+                if ($colon === false) {
+                    throw new InvalidArgumentException('exclude_if requires a field, expected value and a wrapped rule.');
+                }
+                $arguments = $this->splitByComma(substr($part, $colon + 1));
+                if (count($arguments) !== 2 || $arguments[0] === '') {
+                    throw new InvalidArgumentException('exclude_if requires a field, expected value and a wrapped rule.');
+                }
+                $guards[] = [$arguments[0], $this->castValue($arguments[1])];
+            } else {
+                $children[] = $part;
             }
-
-            $rules[] = $rule;
+        }
+        if ($children === []) {
+            throw new InvalidArgumentException('A modifier requires a wrapped rule.');
         }
 
-        if ($rules === []) {
-            return $nullable ?? throw new InvalidArgumentException('Composite rule contains no rules.');
+        if ($group === null || $group === 'allof') {
+            $prepared = [];
+            foreach ($children as $part) {
+                $name = strtolower($part);
+                $canonical = $this->resolveName($name);
+                $prepared[] = in_array($canonical, ['nullable', 'sometimes'], true) && $this->usesDefault($name)
+                    ? $canonical
+                    : $this->createSingleRule($part);
+            }
+            $rules = [];
+            foreach (array_reverse($prepared) as $part) {
+                if (is_string($part)) {
+                    if ($rules === []) {
+                        throw new InvalidArgumentException($part . ' requires a following rule.');
+                    }
+                    $inner = RuleComposer::all(...$rules);
+                    $rules = [$part === 'nullable' ? new Nullable($inner) : new Sometimes($inner)];
+                } else {
+                    array_unshift($rules, $part);
+                }
+            }
+            $result = RuleComposer::all(...$rules);
+        } else {
+            $rules = array_map($this->createRule(...), $children);
+            $result = $this->createNamed($group, $rules);
         }
 
-        return $nullable === null
-            ? RuleComposer::all(...$rules)
-            : RuleComposer::all($nullable, ...$rules);
+        foreach (array_reverse($guards) as [$field, $expected]) {
+            $result = new ExcludeIf($field, $expected, $result);
+        }
+
+        return $result;
     }
 
     /**
@@ -165,11 +210,34 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $name));
         }
 
+        $canonical = $this->resolveName($name);
+        if ($colon !== false && $this->usesDefault($name)
+            && in_array($canonical, ['allof', 'oneof', 'sequential'], true)
+        ) {
+            return $this->composeLegacy($this->splitCompositeRules(substr($definition, $colon + 1)), $canonical);
+        }
+
         $params = $colon === false
             ? []
             : $this->parseParams(substr($definition, $colon + 1), $name);
 
-        return $factory($params);
+        return $this->createNamed($name, $params);
+    }
+
+    public function createNamed(string $name, array $arguments = []): RuleInterface
+    {
+        $name = strtolower(trim($name));
+        $factory = $this->resolveFactory($name) ?? throw new InvalidArgumentException('Unknown rule: ' . $name);
+        if (!array_is_list($arguments)) {
+            throw new InvalidArgumentException('Rule arguments must be a positional list.');
+        }
+        return $factory($arguments);
+    }
+
+    private function usesDefault(string $name): bool
+    {
+        $name = $this->resolveName($name);
+        return isset($this->defaultFactories[$name]) && $this->factories[$name] === $this->defaultFactories[$name];
     }
 
     /** @return callable(array): RuleInterface|null */
@@ -201,7 +269,7 @@ final class RuleFactory implements RuleFactoryInterface
         }
 
         $nested = $this->isComposite($parentRule);
-        if ($nested && in_array($name, ['arrayof', 'array_of'], true)) {
+        if ($nested && in_array($name, ['arrayof', 'array_of', 'nullable', 'sometimes'], true)) {
             return [$this->createRule($content)];
         }
         if ($nested) {
@@ -350,7 +418,17 @@ final class RuleFactory implements RuleFactoryInterface
         ), composite: true);
 
         $this->factories['required'] = static fn (): RuleInterface => new Required();
-        $this->factories['nullable'] = static fn (): RuleInterface => new Nullable();
+        $this->register('nullable', static fn (array $params): RuleInterface => count($params) === 1 && $params[0] instanceof RuleInterface
+            ? new Nullable($params[0])
+            : throw new InvalidArgumentException('nullable requires one wrapped rule.'), composite: true);
+        $this->register('sometimes', static fn (array $params): RuleInterface => count($params) === 1 && $params[0] instanceof RuleInterface
+            ? new Sometimes($params[0])
+            : throw new InvalidArgumentException('sometimes requires one wrapped rule.'), composite: true);
+        $this->register('sequential', static fn (array $params): RuleInterface => new Sequential(...$params), composite: true);
+        $this->factories['present'] = static fn (): RuleInterface => new Present();
+        $this->factories['missing'] = static fn (): RuleInterface => new Missing();
+        $this->factories['is_null'] = static fn (): RuleInterface => new IsNull();
+        $this->factories['not_null'] = static fn (): RuleInterface => new NotNull();
         $this->factories['filled'] = static fn (): RuleInterface => new Filled();
         $this->factories['in'] = static fn (array $params): RuleInterface => new In($params);
         $this->factories['not_in'] = static fn (array $params): RuleInterface => new NotIn($params);
@@ -487,10 +565,9 @@ final class RuleFactory implements RuleFactoryInterface
             (string) ($params[0] ?? throw new InvalidArgumentException('prohibited_if requires field.')),
             $this->castValue((string) ($params[1] ?? throw new InvalidArgumentException('prohibited_if requires value.'))),
         );
-        $this->factories['exclude_if'] = fn (array $params): RuleInterface => new ExcludeIf(
-            (string) ($params[0] ?? throw new InvalidArgumentException('exclude_if requires field.')),
-            $this->castValue((string) ($params[1] ?? throw new InvalidArgumentException('exclude_if requires value.'))),
-        );
+        $this->factories['exclude_if'] = static fn (array $params): RuleInterface => count($params) === 3 && is_string($params[0]) && $params[2] instanceof RuleInterface
+            ? new ExcludeIf($params[0], $params[1], $params[2])
+            : throw new InvalidArgumentException('exclude_if requires a field, expected value and wrapped rule.');
         $this->factories['when'] = fn (array $params): RuleInterface => $this->createWhenRule($params);
 
         if ($this->passwordValidator !== null) {
@@ -587,7 +664,7 @@ final class RuleFactory implements RuleFactoryInterface
         return new When(
             $condition,
             $this->createRule($then),
-            $else === null ? new Nullable() : $this->createRule($else),
+            $else === null ? null : $this->createRule($else),
         );
     }
 }

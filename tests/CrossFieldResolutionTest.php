@@ -51,7 +51,7 @@ final class CrossFieldResolutionTest extends TestCase
         $validator = new Validator(['name' => new ProhibitedIf('profile.state', null)]);
         self::assertTrue($validator->validate(['profile' => [], 'name' => 'present']));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => ['state' => null], 'name' => 'present']));
-        $validator = new Validator(['name' => new AllOf(new ExcludeIf('profile.state', null), new Required())]);
+        $validator = new Validator(['name' => new ExcludeIf('profile.state', null, new Required())]);
         self::assertTrue($validator->validate(['profile' => ['state' => null]]));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => []]));
     }

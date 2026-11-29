@@ -7,6 +7,7 @@ namespace Componenta\Validation\Tests;
 use Componenta\Validation\Context;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Rule\AllOf;
+use Componenta\Validation\Rule\Nullable;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Required;
@@ -82,7 +83,7 @@ final class RuleFactoryTest extends TestCase
         $rule = $factory->createRule('nullable|email');
         $context = new Context();
 
-        self::assertInstanceOf(AllOf::class, $rule);
+        self::assertInstanceOf(Nullable::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, null, $context));
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com', $context));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'bad', $context));

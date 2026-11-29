@@ -8,11 +8,11 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\RuleContext;
 
-/** Passes when ExcludeIf bypasses the group or at least one constraint passes. */
+/** Passes when any child succeeds, even in stop-on-first-failure mode. */
 final class OneOf implements RuleInterface
 {
     /** @var non-empty-list<RuleInterface> */
-    private array $rules;
+    private readonly array $rules;
 
     public string $name {
         get => 'one_of(' . implode('|', array_map(
@@ -23,7 +23,7 @@ final class OneOf implements RuleInterface
 
     public function __construct(RuleInterface $rule, RuleInterface ...$rules)
     {
-        $this->rules = [$rule, ...$rules];
+        $this->rules = [$rule, ...array_values($rules)];
     }
 
     public function __invoke(mixed $value): bool
@@ -33,31 +33,11 @@ final class OneOf implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        foreach ($this->rules as $rule) {
-            if ($rule instanceof ExcludeIf && $rule->shouldExclude($field, $context)) {
-                return true;
-            }
-        }
-
         $stopFirst = $context->stopOnFirstFailure;
         $firstErrors = null;
         $errors = null;
-        $hasConstraint = false;
 
         foreach ($this->rules as $rule) {
-            if ($rule instanceof ExcludeIf) {
-                continue;
-            }
-
-            if ($rule instanceof Nullable) {
-                if ($rule($field->value)) {
-                    return true;
-                }
-
-                continue;
-            }
-
-            $hasConstraint = true;
             $result = $rule->validate($field, $context);
             if ($result === true) {
                 return true;
@@ -68,10 +48,6 @@ final class OneOf implements RuleInterface
                 $errors ??= [];
                 array_push($errors, ...$result->violations);
             }
-        }
-
-        if (!$hasConstraint) {
-            return true;
         }
 
         return $stopFirst

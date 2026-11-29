@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
 final class ExcludeIfTest extends TestCase
 {
     #[DataProvider('declarations')]
-    public function testExcludesTheFieldRegardlessOfRulePosition(RuleInterface $rule): void
+    public function testExcludesTheWrappedGroupWithoutRemovingInput(RuleInterface $rule): void
     {
         $validator = new Validator(['title' => $rule]);
 
@@ -38,17 +38,15 @@ final class ExcludeIfTest extends TestCase
 
     public static function declarations(): iterable
     {
-        yield 'guard first' => [new AllOf(new ExcludeIf('is_draft', true), new Required())];
-        yield 'guard last' => [new AllOf(new Required(), new ExcludeIf('is_draft', true))];
-        yield 'nested guard' => [new AllOf(new Required(), new AllOf(new ExcludeIf('is_draft', true)))];
-        yield 'string guard first' => [(new RuleFactory())->createRule('exclude_if:is_draft,true|required')];
-        yield 'string guard last' => [(new RuleFactory())->createRule('required|exclude_if:is_draft,true')];
-        yield 'one of guard first' => [new OneOf(new ExcludeIf('is_draft', true), new Required())];
-        yield 'one of guard last' => [new OneOf(new Required(), new ExcludeIf('is_draft', true))];
-        yield 'string one of guard first' => [(new RuleFactory())->createRule('oneof:exclude_if:is_draft,true|required')];
-        yield 'string one of guard last' => [(new RuleFactory())->createRule('oneof:required|exclude_if:is_draft,true')];
-        yield 'sequential guard first' => [new Sequential(new ExcludeIf('is_draft', true), new Required())];
-        yield 'sequential guard last' => [new Sequential(new Required(), new ExcludeIf('is_draft', true))];
+        yield 'wrapped required' => [new ExcludeIf('is_draft', true, new Required())];
+        yield 'wrapped all of' => [new ExcludeIf('is_draft', true, new AllOf(new Required()))];
+        yield 'wrapped one of' => [new ExcludeIf('is_draft', true, new OneOf(new Required()))];
+        yield 'wrapped sequential' => [new ExcludeIf('is_draft', true, new Sequential(new Required()))];
+        yield 'named factory' => [(new RuleFactory())->createNamed('exclude_if', ['is_draft', true, new Required()])];
+        yield 'legacy string guard first' => [(new RuleFactory())->createRule('exclude_if:is_draft,true|required')];
+        yield 'legacy string guard last' => [(new RuleFactory())->createRule('required|exclude_if:is_draft,true')];
+        yield 'legacy one of guard first' => [(new RuleFactory())->createRule('oneof:exclude_if:is_draft,true|required')];
+        yield 'legacy one of guard last' => [(new RuleFactory())->createRule('oneof:required|exclude_if:is_draft,true')];
     }
 
     #[DataProvider('composites')]
@@ -67,7 +65,7 @@ final class ExcludeIfTest extends TestCase
                 throw $this->failure;
             }
         };
-        $validator = new Validator(['title' => new $composite($constraint, new ExcludeIf('is_draft', true))]);
+        $validator = new Validator(['title' => new ExcludeIf('is_draft', true, new $composite($constraint))]);
 
         self::assertTrue($validator->validate(['is_draft' => true]));
         self::assertSame(0, $constraint->calls);
