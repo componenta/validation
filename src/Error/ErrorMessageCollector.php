@@ -1,151 +1,137 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Error;
 
+use InvalidArgumentException;
+use OutOfBoundsException;
+use SplObjectStorage;
+use Traversable;
+
 /**
- * Implementation of ErrorMessageCollectorInterface.
- *
- * Supports nested collectors, recursive counting and merging.
- * When multiple errors occur at the same path, they are collected into a nested collector.
+ * Mutable collection of detached messages. Inserting or merging another
+ * collector snapshots its tree; custom collector implementations are read
+ * through their iterator contract. Message objects remain borrowed.
  */
 final class ErrorMessageCollector implements ErrorMessageCollectorInterface
 {
-    /** @var array<string|int, ErrorMessageInterface|ErrorMessageCollectorInterface> */
-    private array $_messages = [];
+    /** @var array<string|int, ErrorMessageInterface|self> */
+    private array $entries = [];
 
     public iterable $messages {
-        get => $this->_messages;
+        get => $this->entries;
     }
 
-    /**
-     * Add a message or nested collector.
-     *
-     * If a key already exists:
-     * - Existing collector + new collector -> merge into existing
-     * - Existing collector + new message -> add message to existing with numeric index
-     * - Existing message + new collector -> create new collector, add existing message, merge new
-     * - Existing message + new message -> create new collector with both messages (numeric indices)
-     *
-     * @param string|int $key
-     * @param ErrorMessageInterface|ErrorMessageCollectorInterface $message
-     */
     public function add(string|int $key, ErrorMessageInterface|ErrorMessageCollectorInterface $message): void
     {
-        if (!isset($this->_messages[$key])) {
-            $this->_messages[$key] = $message;
+        if ($message instanceof ErrorMessageCollectorInterface) {
+            $active = new SplObjectStorage();
+            $active->attach($this);
+            $message = self::snapshot($message, $active);
+        }
+        $this->appendOwned($key, $message);
+    }
+
+    /** Merge an independent snapshot; reject invalid/cyclic trees before changing the result. */
+    public function merge(ErrorMessageCollectorInterface $other): void
+    {
+        $incoming = self::snapshot($other, new SplObjectStorage());
+        foreach ($incoming->entries as $key => $message) {
+            $this->appendOwned($key, $message);
+        }
+    }
+
+    private function appendOwned(string|int $key, ErrorMessageInterface|self $message): void
+    {
+        $existing = $this->entries[$key] ?? null;
+        if ($existing === null) {
+            $this->entries[$key] = $message;
             return;
         }
 
-        $existing = $this->_messages[$key];
-
-        if ($existing instanceof ErrorMessageCollectorInterface) {
-            if ($existing instanceof self) {
-                $next = clone $existing;
-            } else {
-                $next = new self();
-                $next->merge($existing);
-            }
-            if ($message instanceof ErrorMessageCollectorInterface) {
-                $next->merge($message);
-            } else {
-                $next->add(count($next), $message);
-            }
-            $this->_messages[$key] = $next;
+        if ($existing instanceof self) {
+            // Preserve snapshots previously returned from get() or iteration.
+            $next = clone $existing;
         } else {
-            // Existing is ErrorMessageInterface
-            $newCollector = new self();
-            $newCollector->add(0, $existing);
+            $next = new self();
+            $next->entries[] = $existing;
+        }
 
-            if ($message instanceof ErrorMessageCollectorInterface) {
-                // Message + Collector -> merge collector contents
-                $newCollector->merge($message);
-            } else {
-                // Message + Message -> add both with numeric indices
-                $newCollector->add(1, $message);
+        if ($message instanceof self) {
+            foreach ($message->entries as $index => $child) {
+                $next->appendOwned($index, $child);
             }
-
-            $this->_messages[$key] = $newCollector;
+        } else {
+            // Native append uses a free numeric index, not the recursive
+            // number of errors (which may collide with a sparse key).
+            $next->entries[] = $message;
         }
+
+        $this->entries[$key] = $next;
     }
 
-    /**
-     * Merge another collector into this one.
-     */
-    public function merge(ErrorMessageCollectorInterface $other): void
+    /** @param SplObjectStorage<ErrorMessageCollectorInterface, null> $active */
+    private static function snapshot(ErrorMessageCollectorInterface $source, SplObjectStorage $active): self
     {
-        foreach ($other as $key => $msg) {
-            $this->add($key, $msg);
+        if ($active->contains($source)) {
+            throw new InvalidArgumentException('An error collector cannot contain recursive collections.');
+        }
+        $active->attach($source);
+        try {
+            $copy = new self();
+            foreach ($source as $key => $message) {
+                if ((!is_string($key) && !is_int($key))
+                    || (!$message instanceof ErrorMessageInterface && !$message instanceof ErrorMessageCollectorInterface)
+                ) {
+                    throw new InvalidArgumentException('Invalid entry in an error collector.');
+                }
+                $copy->appendOwned(
+                    $key,
+                    $message instanceof ErrorMessageCollectorInterface ? self::snapshot($message, $active) : $message,
+                );
+            }
+            return $copy;
+        } finally {
+            $active->detach($source);
         }
     }
 
-    /**
-     * Returns true if the collector has no errors (recursively).
-     */
     public function isEmpty(): bool
     {
         return $this->count() === 0;
     }
 
-    /**
-     * IteratorAggregate implementation.
-     */
-    public function getIterator(): \Traversable
+    public function getIterator(): Traversable
     {
-        yield from $this->_messages;
+        yield from $this->entries;
     }
 
-    /**
-     * Countable implementation (recursive).
-     *
-     * @return int Total number of messages, including nested collectors.
-     */
     public function count(): int
     {
-        return self::countMessages($this);
-    }
-
-    private static function countMessages(ErrorMessageCollectorInterface $collector): int
-    {
         $count = 0;
-        foreach ($collector as $message) {
-            if ($message instanceof ErrorMessageCollectorInterface) {
-                $count += self::countMessages($message);
-            } elseif ($message instanceof ErrorMessageInterface) {
-                ++$count;
-            }
+        foreach ($this->entries as $message) {
+            $count += $message instanceof self ? $message->count() : 1;
         }
         return $count;
     }
 
     public function has(string|int $key): bool
     {
-        return isset($this->_messages[$key]);
+        return isset($this->entries[$key]);
     }
 
     public function get(string|int $key): ErrorMessageInterface|ErrorMessageCollectorInterface
     {
-        if (!isset($this->_messages[$key])) {
-            throw new \OutOfBoundsException("Error key '$key' does not exist");
-        }
-        return $this->_messages[$key];
+        return $this->entries[$key] ?? throw new OutOfBoundsException("Error key '$key' does not exist");
     }
 
-    /**
-     * Convert all collected errors to a recursive array.
-     *
-     * @return array<string|int, mixed>
-     */
     public function toArray(): array
     {
         $result = [];
-        foreach ($this->_messages as $key => $message) {
-            if ($message instanceof ErrorMessageCollectorInterface) {
-                $result[$key] = $message->toArray();
-            } else {
-                $result[$key] = $message->toString();
-            }
+        foreach ($this->entries as $key => $message) {
+            $result[$key] = $message instanceof self ? $message->toArray() : $message->toString();
         }
-
         return $result;
     }
 }

@@ -101,7 +101,7 @@ final readonly class Validator implements ValidatorInterface
             throw new LogicException('No validation rules provided.');
         }
 
-        $errors = null;
+        $messages = null;
         $skipMissing = $options[ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE];
         $throwOnFailure = $options[ContextInterface::THROW_ON_FAILURE_ATTRIBUTE];
         $stopOnFirstFailure = $options[ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE];
@@ -151,17 +151,32 @@ final readonly class Validator implements ValidatorInterface
             if ($result === true) {
                 continue;
             }
-            $errors ??= new ErrorMessageCollector();
+            $messages ??= [];
             foreach ($result->violations as $violation) {
-                $errors->add((string) $violation->path, new ErrorMessage($violation, $locale, $formatter));
+                $messages[$violation->path->value][] = new ErrorMessage($violation, $locale, $formatter);
             }
             if ($stopOnFirstFailure) {
                 break;
             }
         }
 
-        if ($errors === null) {
+        if ($messages === null) {
             return true;
+        }
+
+        // Group failures by concrete path before building the result. This
+        // avoids repeated cloning and recounting of a growing child collector.
+        $errors = new ErrorMessageCollector();
+        foreach ($messages as $path => $group) {
+            if (count($group) === 1) {
+                $errors->add($path, $group[0]);
+                continue;
+            }
+            $nested = new ErrorMessageCollector();
+            foreach ($group as $index => $message) {
+                $nested->add($index, $message);
+            }
+            $errors->add($path, $nested);
         }
 
         if ($throwOnFailure) {
