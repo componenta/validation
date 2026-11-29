@@ -474,6 +474,20 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['in'] = static fn (array $params): RuleInterface => new In($params);
         $this->factories['not_in'] = static fn (array $params): RuleInterface => new NotIn($params);
         $this->factories['accepted'] = static fn (): RuleInterface => new Accepted();
+        $this->factories['starts_with'] = static fn (array $params): RuleInterface => new StartsWith(...$params);
+        $this->factories['ends_with'] = static fn (array $params): RuleInterface => new EndsWith(...$params);
+        $this->factories['contains'] = static fn (array $params): RuleInterface => new Contains(...$params);
+        $this->factories['ascii'] = static fn (array $params): RuleInterface => new Ascii();
+        $this->factories['lowercase'] = static fn (array $params): RuleInterface => new Lowercase();
+        $this->factories['uppercase'] = static fn (array $params): RuleInterface => new Uppercase();
+        $this->factories['hostname'] = static fn (array $params): RuleInterface => new Hostname();
+        $this->factories['mac_address'] = static fn (array $params): RuleInterface => new MacAddress();
+        $this->factories['hex_color'] = static fn (array $params): RuleInterface => new HexColor();
+        $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
+        $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
+        $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal($params[0]);
+        $this->factories['required_unless'] = static fn (array $params): RuleInterface => new RequiredUnless($params[0], $params[1]);
+        $this->factories['prohibited_unless'] = static fn (array $params): RuleInterface => new ProhibitedUnless($params[0], $params[1]);
 
         $this->factories['string'] = static fn (): RuleInterface => new IsString();
         $this->factories['int'] = static fn (array $params): RuleInterface => new IsInt(

@@ -1,6 +1,20 @@
 <?php
 
 return [
+    'validation.starts_with' => 'La valeur doit commencer par un préfixe autorisé.',
+    'validation.ends_with' => 'La valeur doit se terminer par un suffixe autorisé.',
+    'validation.contains' => 'La valeur doit contenir une sous-chaîne autorisée.',
+    'validation.ascii' => 'La valeur ne doit contenir que des caractères ASCII.',
+    'validation.lowercase' => 'La valeur doit être en minuscules.',
+    'validation.uppercase' => 'La valeur doit être en majuscules.',
+    'validation.hostname' => 'La valeur doit être un nom d’hôte ASCII valide.',
+    'validation.mac_address' => 'La valeur doit être une adresse MAC 48 bits valide.',
+    'validation.hex_color' => 'La valeur doit être une couleur hexadécimale CSS valide.',
+    'validation.declined' => 'La valeur doit indiquer un refus explicite.',
+    'validation.prohibited' => 'Ce champ doit être absent ou vide.',
+    'validation.literal' => 'La valeur doit être égale au littéral configuré.',
+    'validation.required_unless' => 'Ce champ est obligatoire sauf si :field correspond à la valeur configurée.',
+    'validation.prohibited_unless' => 'Ce champ doit être absent ou vide sauf si :field correspond à la valeur configurée.',
     'validation.not_regex.match' => 'La valeur correspond à un format interdit.',
     'validation.regex.invalid_encoding' => 'La valeur doit être encodée en UTF-8 valide.',
     'validation.length.invalid_encoding' => 'La valeur doit être encodée en UTF-8 valide.',

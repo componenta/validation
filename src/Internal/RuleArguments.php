@@ -32,6 +32,20 @@ final class RuleArguments
         'not_null' => [0, []],
         'filled' => [0, []],
         'accepted' => [0, []],
+        'starts_with' => [1, [], 'text'],
+        'ends_with' => [1, [], 'text'],
+        'contains' => [1, [], 'text'],
+        'ascii' => [0, []],
+        'lowercase' => [0, []],
+        'uppercase' => [0, []],
+        'hostname' => [0, []],
+        'mac_address' => [0, []],
+        'hex_color' => [0, []],
+        'declined' => [0, []],
+        'prohibited' => [0, []],
+        'literal' => [1, ['value']],
+        'required_unless' => [2, ['field', 'value']],
+        'prohibited_unless' => [2, ['field', 'value']],
         'in' => [1, [], 'value'],
         'not_in' => [1, [], 'value'],
         'string' => [0, []],
@@ -132,7 +146,7 @@ final class RuleArguments
                 $value = match ($type) {
                     'int' => self::integer($value),
                     'bool' => self::boolean($name, $value),
-                    'value' => in_array($name, ['required_if', 'prohibited_if', 'exclude_if', 'when'], true)
+                    'value' => in_array($name, ['required_if', 'prohibited_if', 'required_unless', 'prohibited_unless', 'exclude_if', 'when'], true)
                         ? self::conditionValue($value) : $value,
                     default => $value,
                 };

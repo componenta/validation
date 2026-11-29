@@ -1,6 +1,20 @@
 <?php
 
 return [
+    'validation.starts_with' => 'Значение должно начинаться с разрешённого префикса.',
+    'validation.ends_with' => 'Значение должно заканчиваться разрешённым суффиксом.',
+    'validation.contains' => 'Значение должно содержать разрешённую подстроку.',
+    'validation.ascii' => 'Значение должно содержать только символы ASCII.',
+    'validation.lowercase' => 'Значение должно быть в нижнем регистре.',
+    'validation.uppercase' => 'Значение должно быть в верхнем регистре.',
+    'validation.hostname' => 'Значение должно быть корректным именем хоста ASCII.',
+    'validation.mac_address' => 'Значение должно быть корректным 48-битным MAC-адресом.',
+    'validation.hex_color' => 'Значение должно быть корректным шестнадцатеричным цветом CSS.',
+    'validation.declined' => 'Значение должно явно обозначать отказ.',
+    'validation.prohibited' => 'Поле должно отсутствовать или быть пустым.',
+    'validation.literal' => 'Значение должно совпадать с заданным литералом.',
+    'validation.required_unless' => 'Поле обязательно, если :field не совпадает с заданным значением.',
+    'validation.prohibited_unless' => 'Поле должно отсутствовать или быть пустым, если :field не совпадает с заданным значением.',
     'validation.not_regex.match' => 'Значение соответствует запрещённому формату.',
     'validation.regex.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
     'validation.length.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
