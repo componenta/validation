@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.ip.invalid' => 'The value must be a valid IP address.',
+    'validation.cidr.invalid' => 'The value must be a valid CIDR network.',
     'validation.is_float.invalid' => 'The value must be a finite floating-point number.',
     'validation.digits.invalid' => 'The value must contain only ASCII digits and meet the configured length.',
     'validation.decimal.invalid' => 'The value must have the configured number of decimal places.',

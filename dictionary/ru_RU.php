@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.ip.invalid' => 'Значение должно быть корректным IP-адресом.',
+    'validation.cidr.invalid' => 'Значение должно быть корректной сетью CIDR.',
     'validation.is_float.invalid' => 'Значение должно быть конечным вещественным числом.',
     'validation.digits.invalid' => 'Значение должно содержать только цифры ASCII и иметь заданную длину.',
     'validation.decimal.invalid' => 'Значение должно иметь заданное число десятичных знаков.',

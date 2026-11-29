@@ -49,6 +49,8 @@ final class RuleArguments
         'url' => [0, [], 'text'],
         'regex' => [1, ['text']],
         'uuid' => [0, ['?int', 'bool', 'bool']],
+        'ip' => [0, ['?int']],
+        'cidr' => [0, ['?int', 'bool']],
         'alpha' => [0, ['bool']],
         'alpha_num' => [0, ['bool']],
         'alpha_dash' => [0, ['bool']],

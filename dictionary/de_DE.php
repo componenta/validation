@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'validation.ip.invalid' => 'Der Wert muss eine gültige IP-Adresse sein.',
+    'validation.cidr.invalid' => 'Der Wert muss ein gültiges CIDR-Netz sein.',
     'validation.is_float.invalid' => 'Der Wert muss eine endliche Gleitkommazahl sein.',
     'validation.digits.invalid' => 'Der Wert darf nur ASCII-Ziffern enthalten und muss die vorgegebene Länge haben.',
     'validation.decimal.invalid' => 'Der Wert muss die vorgegebene Anzahl von Nachkommastellen haben.',

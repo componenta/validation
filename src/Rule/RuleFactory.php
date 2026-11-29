@@ -508,6 +508,8 @@ final class RuleFactory implements RuleFactoryInterface
             $params[1] ?? false,
             $params[2] ?? false,
         );
+        $this->factories['ip'] = static fn (array $params): RuleInterface => new Ip($params[0] ?? null);
+        $this->factories['cidr'] = static fn (array $params): RuleInterface => new Cidr($params[0] ?? null, $params[1] ?? false);
         $this->factories['alpha'] = static fn (array $params): RuleInterface => new Alpha(
             $params[0] ?? false,
         );
