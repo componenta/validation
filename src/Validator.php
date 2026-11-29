@@ -16,6 +16,7 @@ use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\Walker\Walker;
 use Componenta\Validation\Walker\WalkerInterface;
+use InvalidArgumentException;
 use LogicException;
 use Psr\Clock\ClockInterface;
 
@@ -34,6 +35,9 @@ final readonly class Validator implements ValidatorInterface
         private string $locale = ConfigKey::LOCALE_EN,
         private ClockInterface $clock = new Clock(),
     ) {
+        if ($locale === '') {
+            throw new InvalidArgumentException('Validation locale must not be empty.');
+        }
         $this->rules = new Rules($rules);
         $this->formatter = $formatter ?? MessageFormatter::fromDefaults();
     }
@@ -70,31 +74,38 @@ final readonly class Validator implements ValidatorInterface
             ContextInterface::LOCALE_ATTRIBUTE => $this->locale,
         ];
 
-        $context = $context === null
-            ? new Context($default)
-            : new Context(array_merge($default, $context->attributes));
-        $errors = null;
-        /** @var RuleCollectorInterface<RuleInterface>|iterable<array-key, RuleInterface> $rules */
-        $rules = $context->getAttribute(ContextInterface::VALIDATION_RULES_ATTRIBUTE);
-
-        if (!$rules instanceof Rules) {
-            $rules = new Rules($rules);
-            $context = $context->withAttribute(ContextInterface::VALIDATION_RULES_ATTRIBUTE, $rules);
+        $options = array_replace($default, $context?->attributes ?? []);
+        foreach ([
+            ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE,
+            ContextInterface::THROW_ON_FAILURE_ATTRIBUTE,
+            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
+        ] as $key) {
+            if (!is_bool($options[$key])) {
+                throw new InvalidArgumentException('Validation option ' . $key . ' must be a boolean.');
+            }
         }
-
+        $formatter = $options[ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE];
+        if (!$formatter instanceof MessageFormatterInterface) {
+            throw new InvalidArgumentException('Invalid message formatter.');
+        }
+        $locale = $options[ContextInterface::LOCALE_ATTRIBUTE];
+        if (!is_string($locale) || $locale === '') {
+            throw new InvalidArgumentException('Validation locale must be a non-empty string.');
+        }
+        $rules = $options[ContextInterface::VALIDATION_RULES_ATTRIBUTE];
+        if (!is_iterable($rules)) {
+            throw new InvalidArgumentException('Validation rules must be iterable.');
+        }
+        $rules = $rules instanceof Rules ? $rules : new Rules($rules);
         if ($rules->count() === 0) {
             throw new LogicException('No validation rules provided.');
         }
 
-        $skipMissing = (bool) $context->getAttribute(ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE, false);
-        $throwOnFailure = (bool) $context->getAttribute(ContextInterface::THROW_ON_FAILURE_ATTRIBUTE, false);
-        $stopOnFirstFailure = (bool) $context->getAttribute(ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE, false);
-
-        $formatter = $context->getAttribute(ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE);
-        if (!$formatter instanceof MessageFormatterInterface) {
-            throw new \InvalidArgumentException('Invalid message formatter.');
-        }
-        $locale = (string) $context->getAttribute(ContextInterface::LOCALE_ATTRIBUTE, $this->locale);
+        $errors = null;
+        $skipMissing = $options[ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE];
+        $throwOnFailure = $options[ContextInterface::THROW_ON_FAILURE_ATTRIBUTE];
+        $stopOnFirstFailure = $options[ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE];
+        $context = new Context($options);
         $history = $context->history;
         $attributes = array_diff_key($context->attributes, array_fill_keys([
             ContextInterface::VALIDATION_RULES_ATTRIBUTE,
