@@ -32,6 +32,9 @@ trait RuleCollector
         }
         $owned = [];
         foreach ($rules as $key => $rule) {
+            if (!is_int($key) && !is_string($key)) {
+                throw new \InvalidArgumentException('Rule collection keys must be strings or integers.');
+            }
             if (!$rule instanceof RuleInterface) {
                 throw new \InvalidArgumentException("Rule at key '$key' must implement RuleInterface");
             }

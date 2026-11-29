@@ -101,7 +101,16 @@ final class ValidationData
 
         $iterables[$data] = false;
 
-        $result = self::readArray(iterator_to_array($data), $activeReferences, $iterables);
+        // Iterators can yield arbitrary keys, unlike PHP arrays. Do not
+        // silently coerce null, booleans or floats into different field names.
+        $entries = [];
+        foreach ($data as $key => $value) {
+            if (!is_int($key) && !is_string($key)) {
+                throw new InvalidArgumentException('Validation input keys must be strings or integers.');
+            }
+            $entries[$key] = $value;
+        }
+        $result = self::readArray($entries, $activeReferences, $iterables);
         $iterables[$data] = $result;
 
         return $result;
