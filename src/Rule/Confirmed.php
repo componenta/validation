@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -18,7 +19,9 @@ final class Confirmed implements RuleInterface
 
     public function __construct(
         private readonly string $confirmationField = 'confirmation'
-    ) {}
+    ) {
+        PathSyntax::assertReference($confirmationField);
+    }
 
     public string $name {
         get => 'confirmed';
@@ -27,7 +30,7 @@ final class Confirmed implements RuleInterface
     /**
      * Quick check if two values match.
      */
-    public function __invoke(mixed $value, mixed $confirmation = null): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $confirmation = null): bool
     {
         return $value === $confirmation;
     }

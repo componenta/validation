@@ -20,7 +20,7 @@ final class ExcludeIf implements RuleInterface
         private readonly mixed $value,
         private readonly RuleInterface $rule,
     ) {
-        PathSyntax::parse($otherField, true);
+        PathSyntax::assertReference($otherField);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure

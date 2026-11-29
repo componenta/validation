@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -32,12 +33,14 @@ final class Equals implements RuleInterface
     public function __construct(
         private readonly string $otherField,
         private readonly bool $strict = true,
-    ) {}
+    ) {
+        PathSyntax::assertReference($otherField);
+    }
 
     /**
      * Quick check if two values are equal.
      */
-    public function __invoke(mixed $value, mixed $other = null): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other = null): bool
     {
         return $this->strict ? $value === $other : $value == $other;
     }

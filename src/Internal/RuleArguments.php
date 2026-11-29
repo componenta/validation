@@ -185,7 +185,7 @@ final class RuleArguments
                 throw new InvalidArgumentException('Invalid argument ' . ($index + 1) . ' for ' . $name . '.');
             }
             if ($type === 'field') {
-                PathSyntax::parse($value, true);
+                PathSyntax::assertReference($value);
             }
             $arguments[$index] = $value;
         }

@@ -4,6 +4,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
 use Componenta\Validation\Error\Violation;
@@ -28,7 +29,9 @@ final class RequiredIf implements RuleInterface
     public function __construct(
         private readonly string $otherField,
         private readonly mixed  $expectedValue
-    ) {}
+    ) {
+        PathSyntax::assertReference($otherField);
+    }
 
     /**
      * Quick check: if condition is met, value must not be empty.
@@ -36,7 +39,7 @@ final class RequiredIf implements RuleInterface
      * @param mixed $value Value to check
      * @param mixed $otherValue The other field's value
      */
-    public function __invoke(mixed $value, mixed $otherValue = null): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $otherValue = null): bool
     {
         // If condition not met, always valid
         if ($otherValue !== $this->expectedValue) {

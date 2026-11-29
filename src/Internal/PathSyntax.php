@@ -9,6 +9,15 @@ use InvalidArgumentException;
 /** @internal Shared syntax for concrete paths and rule patterns. */
 final class PathSyntax
 {
+    /** A configured cross-field reference must name a field or pattern. */
+    public static function assertReference(string $reference): void
+    {
+        if ($reference === '') {
+            throw new InvalidArgumentException('A field reference is required.');
+        }
+        self::parse($reference, true);
+    }
+
     /** @return non-empty-list<string|null> Null represents a wildcard. */
     public static function parse(string $path, bool $allowWildcard = false): array
     {
