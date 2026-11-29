@@ -9,6 +9,8 @@ use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Validation\Internal\RuleArguments;
+use Componenta\Validation\Lookup\CycleRecordLookup;
+use Componenta\Validation\Lookup\RecordLookupInterface;
 use Componenta\Validation\Internal\RuleDefinitionParser;
 use Cycle\Database\DatabaseInterface;
 use InvalidArgumentException;
@@ -647,18 +649,22 @@ final class RuleFactory implements RuleFactoryInterface
             return count($rules) === 1 ? $rules[0] : new Sequential(...$rules);
         };
 
-        if ($this->database !== null) {
-            $this->factories['exists'] = fn (array $params): RuleInterface => new Exists(
-                $this->database,
-                (string) ($params[0] ?? throw new InvalidArgumentException('exists requires table.')),
-                (string) ($params[1] ?? 'id'),
-            );
-            $this->factories['unique'] = fn (array $params): RuleInterface => new Unique(
-                $this->database,
-                (string) ($params[0] ?? throw new InvalidArgumentException('unique requires table.')),
-                (string) ($params[1] ?? 'id'),
-            );
+        $this->factories['exists'] = fn (array $params): RuleInterface => new Exists($this->recordLookup($params));
+        $this->factories['unique'] = fn (array $params): RuleInterface => new Unique($this->recordLookup($params));
+    }
+
+    private function recordLookup(array $params): RecordLookupInterface
+    {
+        if ($params[0] instanceof RecordLookupInterface) {
+            if (count($params) !== 1) {
+                throw new InvalidArgumentException('A configured lookup does not accept a column argument.');
+            }
+            return $params[0];
         }
+        if ($this->database === null) {
+            throw new InvalidArgumentException('A database or configured record lookup is required.');
+        }
+        return new CycleRecordLookup($this->database, $params[0], $params[1] ?? 'id');
     }
 
     /** Retain exact decimal bounds when native representation would change their value. */

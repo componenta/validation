@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
-use Cycle\Database\DatabaseInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Lookup\RecordLookupInterface;
+use Componenta\Validation\RuleContext;
 
+/** Checks a configured record source; does not interpret missing values as success. */
 final class Exists implements RuleInterface
 {
     public const string NOT_EXISTS_MESSAGE_ID = 'validation.exists';
@@ -17,42 +18,18 @@ final class Exists implements RuleInterface
         get => 'exists';
     }
 
-    public function __construct(
-        private readonly DatabaseInterface $db,
-        private readonly string $table,
-        private readonly string $column = 'id',
-    ) {}
+    public function __construct(private readonly RecordLookupInterface $lookup) {}
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if ($value === null || $value === '') {
-            return true;
-        }
-
-        return $this->db
-            ->select($this->column)
-            ->from($this->table)
-            ->where($this->column, $value)
-            ->limit(1)
-            ->run()
-            ->fetch() !== false;
+        return (is_int($value) || is_string($value)) && $this->lookup->exists($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $value = $field->value;
-        if ($this($value)) {
-            return true;
-        }
-
-        $violations = [];
-        $path = $field->path;
-        $violations[] = new Violation($path, self::NOT_EXISTS_MESSAGE_ID, [
-            'table' => $this->table,
-            'column' => $this->column,
-        ]);
-
-        return new RuleFailure(...$violations);
+        return $field->present && $this($field->value)
+            ? true
+            : new RuleFailure(new Violation($field->path, self::NOT_EXISTS_MESSAGE_ID));
     }
 
     public static function getMessages(): array

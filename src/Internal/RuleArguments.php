@@ -7,6 +7,7 @@ namespace Componenta\Validation\Internal;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Lookup\RecordLookupInterface;
 use DateTimeInterface;
 use InvalidArgumentException;
 
@@ -78,8 +79,8 @@ final class RuleArguments
         'file_size' => [1, ['size', '?size']],
         'mime_type' => [1, [], 'text'],
         'file' => [0, ['?size'], 'text'],
-        'exists' => [1, ['text', 'text']],
-        'unique' => [1, ['text', 'text']],
+        'exists' => [1, ['lookup', 'text']],
+        'unique' => [1, ['lookup', 'text']],
     ];
 
     public static function normalize(string $name, array $arguments, bool $legacy = false): array
@@ -119,6 +120,7 @@ final class RuleArguments
 
             $valid = match ($type) {
                 'rule' => $value instanceof RuleInterface,
+                'lookup' => $value instanceof RecordLookupInterface || (is_string($value) && $value !== ''),
                 'bool' => is_bool($value),
                 'int' => is_int($value),
                 'text', 'field' => is_string($value) && $value !== '',
