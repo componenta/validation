@@ -51,14 +51,29 @@ final class FieldResolver
             $path = FieldPath::fromSegments($bound);
         }
 
+        [$present, $value] = self::readValue($data, $path);
+        if (!$present) {
+            return FieldValue::missing($path);
+        }
+        return $owned ? FieldValue::fromSnapshot($path, $value) : FieldValue::present($path, $value);
+    }
+
+    /**
+     * Read a concrete path without constructing a field snapshot.
+     * For local rule evaluation only; borrowed array identities are retained.
+     *
+     * @return array{bool, mixed}
+     */
+    public static function readValue(#[\SensitiveParameter] array $data, FieldPath $path): array
+    {
         $value = $data;
         foreach ($path->segments as $segment) {
             if (!is_array($value) || !array_key_exists($segment, $value)) {
-                return FieldValue::missing($path);
+                return [false, null];
             }
             $value = $value[$segment];
         }
 
-        return $owned ? FieldValue::fromSnapshot($path, $value) : FieldValue::present($path, $value);
+        return [true, $value];
     }
 }

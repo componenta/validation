@@ -57,11 +57,13 @@ final class Distinct implements RuleInterface
                 if (!is_array($item)) {
                     return self::MISSING_KEY_MESSAGE_ID;
                 }
-                $field = FieldResolver::resolve($item, $this->key);
-                if (!$field->present) {
+                // Selection is local to this comparison, not a new immutable
+                // observation. Copying would change native array identity
+                // (notably for shared arrays containing NAN).
+                [$present, $item] = FieldResolver::readValue($item, $this->key);
+                if (!$present) {
                     return self::MISSING_KEY_MESSAGE_ID;
                 }
-                $item = $field->value;
             }
 
             if ($this->ignoreCase && is_string($item)) {
