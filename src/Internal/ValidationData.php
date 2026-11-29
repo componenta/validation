@@ -50,7 +50,7 @@ final class ValidationData
             if (!is_array($value)) {
                 continue;
             }
-            $reference = self::enterArrayReference($data, $key, $activeReferences);
+            $reference = self::enterArrayReference(ReflectionReference::fromArrayElement($data, $key), $activeReferences);
             self::inspectArray($value, $activeReferences);
             if ($reference !== null) {
                 unset($activeReferences[$reference]);
@@ -59,9 +59,9 @@ final class ValidationData
     }
 
     /** @param array<string, true> $activeReferences */
-    private static function enterArrayReference(#[\SensitiveParameter] array $data, int|string $key, array &$activeReferences): ?string
+    private static function enterArrayReference(?ReflectionReference $slot, array &$activeReferences): ?string
     {
-        $reference = ReflectionReference::fromArrayElement($data, $key)?->getId();
+        $reference = $slot?->getId();
         if ($reference !== null) {
             if (isset($activeReferences[$reference])) {
                 throw new InvalidArgumentException('Validation input cannot contain recursive collections.');
@@ -71,7 +71,7 @@ final class ValidationData
         return $reference;
     }
 
-    /** Copy array slots recursively, retaining object and resource identities without consuming iterables. */
+    /** Detach array references, retaining unchanged arrays and borrowed objects without consuming iterables. */
     public static function snapshotArray(#[\SensitiveParameter] array $data): array
     {
         $activeReferences = [];
@@ -122,24 +122,40 @@ final class ValidationData
      * @param WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables
      * @return array<array-key, mixed>
      */
-    private static function readArray(#[\SensitiveParameter] array $data, array &$activeReferences, WeakMap $iterables, bool $materializeIterables = true): array
-    {
-        $result = [];
+    private static function readArray(
+        #[\SensitiveParameter] array $data,
+        array &$activeReferences,
+        WeakMap $iterables,
+        bool $materializeIterables = true,
+        bool &$changed = false,
+    ): array {
+        $replacements = [];
         foreach ($data as $key => $value) {
+            $slot = ReflectionReference::fromArrayElement($data, $key);
+            $replace = $slot !== null;
             if (is_array($value)) {
-                $reference = self::enterArrayReference($data, $key, $activeReferences);
-
-                $value = self::readArray($value, $activeReferences, $iterables, $materializeIterables);
+                $reference = self::enterArrayReference($slot, $activeReferences);
+                $nestedChanged = false;
+                $value = self::readArray($value, $activeReferences, $iterables, $materializeIterables, $nestedChanged);
+                $replace = $replace || $nestedChanged;
                 if ($reference !== null) {
                     unset($activeReferences[$reference]);
                 }
             } elseif ($materializeIterables && $value instanceof Traversable) {
                 $value = self::read($value, $activeReferences, $iterables);
+                $replace = true;
             }
 
-            $result[$key] = $value;
+            if ($replace) {
+                $replacements[$key] = $value;
+            }
         }
 
-        return $result;
+        // Copy-on-write already isolates reference-free array slots. Keep
+        // their native identity (observable for shared arrays containing NAN).
+        // array_replace detaches replaced references without mutating the
+        // source slots or moving keys to the end of the array.
+        $changed = $replacements !== [];
+        return $changed ? array_replace($data, $replacements) : $data;
     }
 }
