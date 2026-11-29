@@ -25,81 +25,18 @@ use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Provider\MapValidationProvider;
 use Componenta\Validation\Rule\Password;
-use Componenta\Validation\Rule\PasswordPolicy;
 use Componenta\Validation\Rule\RuleFactory;
 use InvalidArgumentException;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 
 final class PasswordRuleIntegrationTest extends TestCase
 {
-    #[DataProvider('compositionCases')]
-    public function testCompositionContract(mixed $value, int $min, int $flags, array $expected): void
-    {
-        $rule = new Password($min, $flags);
-        $context = Context::currentPath('account.password');
-        self::assertSame($expected === [], $rule($value));
-        $result = $rule->validate($value, $context);
-        if ($expected === []) {
-            self::assertTrue($result);
-            return;
-        }
-
-        self::assertSame($expected, $this->messages($result, 'account.password', $context));
-    }
-
-    public static function compositionCases(): iterable
-    {
-        $all = Password::REQUIRE_UPPER | Password::REQUIRE_LOWER | Password::REQUIRE_DIGIT | Password::REQUIRE_SPECIAL;
-        yield 'empty' => ['', 8, $all, [
-            [Password::TOO_SHORT_MESSAGE_ID, ['min' => 8]],
-            [Password::MISSING_UPPER_MESSAGE_ID, []],
-            [Password::MISSING_LOWER_MESSAGE_ID, []],
-            [Password::MISSING_DIGIT_MESSAGE_ID, []],
-            [Password::MISSING_SPECIAL_MESSAGE_ID, []],
-        ]];
-        yield 'valid' => ['Abcdef1!', 8, $all, []];
-        yield 'too short' => ['Aa1!', 8, $all, [[Password::TOO_SHORT_MESSAGE_ID, ['min' => 8]]]];
-        yield 'missing digit' => ['Abcdefg!', 8, $all, [[Password::MISSING_DIGIT_MESSAGE_ID, []]]];
-        yield 'missing special' => ['Abcdef12', 8, $all, [[Password::MISSING_SPECIAL_MESSAGE_ID, []]]];
-        yield 'upper only' => ['abc', 3, Password::REQUIRE_UPPER, [[Password::MISSING_UPPER_MESSAGE_ID, []]]];
-        yield 'lower only' => ['ABC', 3, Password::REQUIRE_LOWER, [[Password::MISSING_LOWER_MESSAGE_ID, []]]];
-        yield 'no flags' => ['abc', 3, 0, []];
-        yield 'ignored unknown flag' => ['', 0, 16, []];
-        yield 'legacy space' => ['Abcdef1 ', 8, $all, []];
-        yield 'legacy NUL' => ["Abcdef1\0", 8, $all, []];
-        yield 'non-string' => [123, 8, $all, [[Password::NOT_STRING_MESSAGE_ID, ['type' => 'int']]]];
-        yield 'null' => [null, 8, $all, [[Password::NOT_STRING_MESSAGE_ID, ['type' => 'null']]]];
-    }
-
-    public function testLegacyConfirmationRemainsContextualAndStrict(): void
-    {
-        $rule = (new RuleFactory())->createRule('password:1,digit,repeat');
-        self::assertInstanceOf(Password::class, $rule);
-        self::assertTrue($rule('1'));
-        foreach ([[], ['repeat' => 1], ['repeat' => '2']] as $data) {
-            $context = Context::validationData($data)->withCurrentPath('password');
-            self::assertSame([
-                [Password::NOT_CONFIRMED_MESSAGE_ID, ['confirmation' => 'repeat']],
-            ], $this->messages($rule->validate('1', $context), 'password', $context));
-        }
-        self::assertTrue($rule->validate('1', Context::validationData(['repeat' => '1'])));
-        $context = Context::validationData(['repeat' => 'x'])->withCurrentPath('password');
-        self::assertSame([
-            [Password::MISSING_DIGIT_MESSAGE_ID, []],
-            [Password::NOT_CONFIRMED_MESSAGE_ID, ['confirmation' => 'repeat']],
-        ], $this->messages($rule->validate('a', $context), 'password', $context));
-        self::assertSame([
-            [Password::NOT_STRING_MESSAGE_ID, ['type' => 'int']],
-        ], $this->messages($rule->validate(1, $context), 'password', $context));
-    }
-
     public function testModernPolicyUsesActualPasswordValidatorWithoutCompositionRequirements(): void
     {
         $blocked = 'a compromised password';
         $validator = new PasswordValidator(new ArrayPasswordBlocklist([$blocked]), new Policy(8, 32, 64));
-        $rule = new PasswordPolicy($validator);
+        $rule = new Password($validator);
         $context = Context::currentPath('account.password');
         self::assertTrue($rule('abcdefghijklmnop'));
         self::assertTrue($rule->validate('abcdefghijklmnop', $context));
@@ -112,7 +49,7 @@ final class PasswordRuleIntegrationTest extends TestCase
             ["abc\0defgh", PasswordViolation::ContainsNullByte],
         ] as [$value, $reason]) {
             self::assertFalse($rule($value));
-            self::assertSame([['validation.password_policy.' . $reason->value, []]],
+            self::assertSame([['validation.password.' . $reason->value, []]],
                 $this->messages($rule->validate($value, $context), 'account.password', $context));
         }
     }
@@ -125,14 +62,14 @@ final class PasswordRuleIntegrationTest extends TestCase
                 return PasswordStrength::Weak;
             }
         };
-        $rule = new PasswordPolicy(new PasswordValidator(
+        $rule = new Password(new PasswordValidator(
             new ArrayPasswordBlocklist([]),
             new Policy(minimumStrength: PasswordStrength::Strong),
             $estimator,
         ));
         $context = Context::currentPath('password');
         self::assertFalse($rule('long-enough-password'));
-        self::assertSame([['validation.password_policy.insufficient_strength', []]],
+        self::assertSame([['validation.password.insufficient_strength', []]],
             $this->messages($rule->validate('long-enough-password', $context), 'password', $context));
     }
 
@@ -141,11 +78,13 @@ final class PasswordRuleIntegrationTest extends TestCase
         $validator = $this->createMock(PasswordValidatorInterface::class);
         $validator->expects(self::once())->method('validate')->with('exact value ', [])
             ->willReturn(new PasswordValidationResult([]));
-        $rule = new PasswordPolicy($validator);
+        $rule = new Password($validator);
         $context = Context::validationData(['private' => 'other value'])->withCurrentPath('password');
 
         self::assertFalse($rule(123));
-        self::assertSame([[PasswordPolicy::NOT_STRING_MESSAGE_ID, ['type' => 'int']]],
+        self::assertFalse($rule(null));
+        self::assertFalse($rule([]));
+        self::assertSame([[Password::NOT_STRING_MESSAGE_ID, ['type' => 'int']]],
             $this->messages($rule->validate(123, $context), 'password', $context));
         self::assertTrue($rule->validate('exact value ', $context));
     }
@@ -155,15 +94,17 @@ final class PasswordRuleIntegrationTest extends TestCase
         $violations = PasswordViolation::cases();
         $validator = $this->createStub(PasswordValidatorInterface::class);
         $validator->method('validate')->willReturn(new PasswordValidationResult($violations, PasswordStrength::Weak));
-        $rule = new PasswordPolicy($validator);
+        $rule = new Password($validator);
         $dictionary = Dictionary::loadAll();
+        self::assertSame(Password::getMessages(), array_intersect_key($dictionary['en_US'], Password::getMessages()));
         self::assertSame($dictionary['es_ES'], Dictionary::load(['es_US'])['es_US']);
         $formatter = new MessageFormatter($dictionary);
 
         foreach (array_keys($dictionary) as $locale) {
+            self::assertSame(count(Password::getMessages()), count(array_filter(array_keys($dictionary[$locale]), static fn (string $id): bool => str_starts_with($id, 'validation.password.'))));
             $context = Context::locale($locale)->withCurrentPath('password')->withMessageFormatter($formatter);
             $result = $rule->validate('secret', $context);
-            $expected = array_map(static fn (PasswordViolation $v): array => ['validation.password_policy.' . $v->value, []], $violations);
+            $expected = array_map(static fn (PasswordViolation $v): array => ['validation.password.' . $v->value, []], $violations);
             self::assertSame($expected, $this->messages($result, 'password', $context));
             $formatted = $result->toArray()['password'];
             self::assertCount(count($violations), $formatted);
@@ -182,7 +123,7 @@ final class PasswordRuleIntegrationTest extends TestCase
                 throw new \RuntimeException('unavailable');
             }
         };
-        $rule = new PasswordPolicy(new PasswordValidator($blocklist));
+        $rule = new Password(new PasswordValidator($blocklist));
 
         $this->expectException(PasswordBlocklistException::class);
         $rule->validate('long-enough-password', new Context());
@@ -191,16 +132,25 @@ final class PasswordRuleIntegrationTest extends TestCase
     public function testModernPolicyIsNotRegisteredWithoutAnExplicitValidator(): void
     {
         $factory = new RuleFactory();
-        self::assertFalse($factory->has('password_policy'));
+        self::assertFalse($factory->has('password'));
         $this->expectException(InvalidArgumentException::class);
-        $factory->createRule('password_policy');
+        $factory->createRule('password');
     }
 
-    public function testModernPolicyRejectsStringParameters(): void
+    public function testOldParameterizedGrammarAndIntermediateAliasAreRejected(): void
     {
         $factory = new RuleFactory(passwordValidator: new PasswordValidator(new ArrayPasswordBlocklist([])));
-        $this->expectException(InvalidArgumentException::class);
-        $factory->createRule('password_policy:8');
+        self::assertTrue($factory->has('password'));
+        self::assertFalse($factory->has('password_policy'));
+
+        foreach (['password:8', 'password:8,all,repeat', 'password_policy'] as $definition) {
+            try {
+                $factory->createRule($definition);
+                self::fail('Removed password syntax was accepted: ' . $definition);
+            } catch (InvalidArgumentException) {
+                self::assertTrue(true);
+            }
+        }
     }
 
     public function testModernPolicyFactoryAndAttributeIntegration(): void
@@ -210,12 +160,12 @@ final class PasswordRuleIntegrationTest extends TestCase
         $container->method('has')->willReturnCallback(static fn (string $id): bool => $id === PasswordValidatorInterface::class);
         $container->expects(self::once())->method('get')->with(PasswordValidatorInterface::class)->willReturn($service);
         $factory = (new RuleFactoryFactory())($container);
-        self::assertInstanceOf(PasswordPolicy::class, $factory->createRule('password_policy'));
+        self::assertInstanceOf(Password::class, $factory->createRule('password'));
         $validators = new ValidatorFactory($container, $factory);
         $providers = [
             new AttributeValidationProvider($validators, $factory),
             new MapValidationProvider([
-                ModernPasswordDto::class => ['password' => 'password_policy|confirmed:repeat'],
+                ModernPasswordDto::class => ['password' => 'password|confirmed:repeat'],
             ], $validators, $factory),
         ];
         foreach ($providers as $provider) {
@@ -260,6 +210,6 @@ final class PasswordRuleIntegrationTest extends TestCase
 
 final class ModernPasswordDto
 {
-    #[Validate('password_policy|confirmed:repeat')]
+    #[Validate('password|confirmed:repeat')]
     public string $password;
 }

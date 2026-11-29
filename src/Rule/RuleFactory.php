@@ -491,18 +491,10 @@ final class RuleFactory implements RuleFactoryInterface
         );
         $this->factories['when'] = fn (array $params): RuleInterface => $this->createWhenRule($params);
 
-        $this->factories['password'] = fn (array $params): RuleInterface => new Password(
-            min: isset($params[0]) && $params[0] !== '' ? (int) $params[0] : 8,
-            flags: isset($params[1]) && $params[1] !== ''
-                ? $this->parsePasswordFlags((string) $params[1])
-                : Password::REQUIRE_UPPER | Password::REQUIRE_LOWER | Password::REQUIRE_DIGIT | Password::REQUIRE_SPECIAL,
-            confirmationField: isset($params[2]) && $params[2] !== '' ? (string) $params[2] : null,
-        );
-
         if ($this->passwordValidator !== null) {
-            $this->factories['password_policy'] = fn (array $params): RuleInterface => $params === []
-                ? new PasswordPolicy($this->passwordValidator)
-                : throw new InvalidArgumentException('password_policy does not accept parameters; configure the password validator service.');
+            $this->factories['password'] = fn (array $params): RuleInterface => $params === []
+                ? new Password($this->passwordValidator)
+                : throw new InvalidArgumentException('password does not accept parameters; configure the password validator service.');
         }
 
         $this->factories['uploaded_file'] = static fn (): RuleInterface => new UploadedFile();
@@ -572,25 +564,6 @@ final class RuleFactory implements RuleFactoryInterface
             is_numeric($value) => $this->toNumber($value),
             default => $value,
         };
-    }
-
-    private function parsePasswordFlags(string $flags): int
-    {
-        $result = 0;
-
-        foreach (explode('+', strtolower($flags)) as $part) {
-            $result |= match (trim($part)) {
-                'upper', 'u' => Password::REQUIRE_UPPER,
-                'lower', 'l' => Password::REQUIRE_LOWER,
-                'digit', 'd', 'number', 'n' => Password::REQUIRE_DIGIT,
-                'special', 's', 'symbol' => Password::REQUIRE_SPECIAL,
-                'all' => Password::REQUIRE_UPPER | Password::REQUIRE_LOWER | Password::REQUIRE_DIGIT | Password::REQUIRE_SPECIAL,
-                'letters' => Password::REQUIRE_UPPER | Password::REQUIRE_LOWER,
-                default => 0,
-            };
-        }
-
-        return $result;
     }
 
     /** @param list<RuleInterface|string> $params */

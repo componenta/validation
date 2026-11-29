@@ -56,7 +56,7 @@ Database, MIME and modern password policy services are optional. The default DI 
 
 - `Cycle\Database\DatabaseInterface` enables `exists` and `unique`;
 - `Componenta\Detector\MimeTypeDetectorInterface` enables `mime_type` and MIME restrictions in `file`;
-- `Componenta\Stdlib\PasswordValidatorInterface` enables `password_policy`.
+- `Componenta\Stdlib\PasswordValidatorInterface` enables `password`.
 
 All other bundled rules remain available without these services. A manually created `RuleFactory` accepts the same dependencies as nullable constructor arguments.
 
@@ -64,9 +64,13 @@ The `email` and `phone` rules delegate raw-string checks to `componenta/email` a
 
 ## Password validation
 
-The existing `password:min,flags,confirmationField` rule and `#[Password]` retain their composition flags, ordered messages, strict cross-field confirmation and mixed-input type checks. Length and character-class checks now delegate to `componenta/password` (`PasswordCompositionValidator`); the legacy rule is not a modern password-acceptance policy.
+Configure an implementation of `Componenta\Stdlib\PasswordValidatorInterface` with a maintained blocklist, appropriate length/byte limits for the chosen hasher and, optionally, a strength estimator. The `password` rule delegates checks to that service and accepts no string parameters. The optional third `RuleFactory` argument is `passwordValidator`. No policy is implicitly created if the service is absent; requesting the rule then fails.
 
-For new credentials, configure an implementation of `Componenta\Stdlib\PasswordValidatorInterface` with a maintained blocklist, appropriate length/byte limits for the chosen hasher and, optionally, a strength estimator. Use `password_policy` with no parameters (including `#[Validate('password_policy')]`), or construct `Componenta\Validation\Rule\PasswordPolicy` directly with the validator. The optional third `RuleFactory` argument is `passwordValidator`. No policy is implicitly created if the service is absent; requesting the rule then fails. Compose with `confirmed:password_confirmation` for confirmation. The rule forwards only the original password (not other form fields), converts each typed violation to a localized message without echoing the password, and propagates provider failures. For context-aware blocklist/estimation checks, call the configured password validator with explicitly selected terms in an application-specific rule.
+Use `#[Validate('password|confirmed:password_confirmation')]` for declarative validation, or construct `Componenta\Validation\Rule\Password` with the validator for programmatic use. The rule forwards only the original password (not other form fields), maps typed violations to localized messages and propagates provider failures. For context-aware blocklist or estimation checks, use an application-specific rule that passes explicitly selected terms to the password validator.
+
+Apply this rule when establishing or changing credentials, not when verifying existing passwords during login. A maintained blocklist is required for a production password-acceptance policy; do not configure an empty list merely to make the rule available.
+
+**Migration from Validation 3:** the composition flags, parameterized `password:min,flags,confirmationField` syntax and direct `#[Password]` attribute have been removed. Configure the password validator service, use `#[Validate('password')]` instead, and compose with the separate `confirmed` rule as needed. The old composition/confirmation-specific message IDs are removed; the `validation.password.too_short` message no longer expects a minimum-length placeholder. See `MIGRATION-v4.md` for details.
 
 ## Field paths and missing values
 
@@ -225,7 +229,7 @@ range, min, max, positive, negative
 confirmed, equals, not_equals, gt, gte, lt, lte
 date, date_format, before, before_or_equal, after, after_or_equal
 count, distinct, required_if, required_with, required_without
-prohibited_if, exclude_if, when, password, password_policy
+prohibited_if, exclude_if, when, password
 uploaded_file, file_size, mime_type, file
 exists, unique, allof, oneof, arrayof
 ```

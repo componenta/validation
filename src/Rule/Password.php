@@ -4,63 +4,46 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Attribute;
-use Componenta\Stdlib\PasswordCompositionValidator;
-use Componenta\Stdlib\PasswordCompositionViolation;
+use Componenta\Stdlib\PasswordValidatorInterface;
+use Componenta\Stdlib\PasswordViolation;
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use SensitiveParameter;
 
-/**
- * Compatibility rule for existing password composition requirements.
- * For new credentials, prefer the PasswordPolicy rule with an explicit blocklist.
- */
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
+/** Adapts an explicitly configured modern password policy without changing the password. */
 final class Password implements RuleInterface
 {
-    public const int REQUIRE_UPPER = PasswordCompositionValidator::REQUIRE_UPPER;
-    public const int REQUIRE_LOWER = PasswordCompositionValidator::REQUIRE_LOWER;
-    public const int REQUIRE_DIGIT = PasswordCompositionValidator::REQUIRE_DIGIT;
-    public const int REQUIRE_SPECIAL = PasswordCompositionValidator::REQUIRE_SPECIAL;
-
     public const string NOT_STRING_MESSAGE_ID = 'validation.password.not_string';
+
     public const string TOO_SHORT_MESSAGE_ID = 'validation.password.too_short';
-    public const string MISSING_UPPER_MESSAGE_ID = 'validation.password.missing_upper';
-    public const string MISSING_LOWER_MESSAGE_ID = 'validation.password.missing_lower';
-    public const string MISSING_DIGIT_MESSAGE_ID = 'validation.password.missing_digit';
-    public const string MISSING_SPECIAL_MESSAGE_ID = 'validation.password.missing_special';
-    public const string NOT_CONFIRMED_MESSAGE_ID = 'validation.password.not_confirmed';
-
-    private readonly PasswordCompositionValidator $validator;
-
-    public function __construct(
-        private readonly int $min = 8,
-        int $flags = self::REQUIRE_UPPER | self::REQUIRE_LOWER | self::REQUIRE_DIGIT | self::REQUIRE_SPECIAL,
-        private readonly ?string $confirmationField = null,
-    ) {
-        $this->validator = new PasswordCompositionValidator($min, $flags);
-    }
+    public const string TOO_LONG_MESSAGE_ID = 'validation.password.too_long';
+    public const string TOO_MANY_BYTES_MESSAGE_ID = 'validation.password.too_many_bytes';
+    public const string INVALID_ENCODING_MESSAGE_ID = 'validation.password.invalid_encoding';
+    public const string CONTAINS_NULL_BYTE_MESSAGE_ID = 'validation.password.contains_null_byte';
+    public const string BLOCKLISTED_MESSAGE_ID = 'validation.password.blocklisted';
+    public const string INSUFFICIENT_STRENGTH_MESSAGE_ID = 'validation.password.insufficient_strength';
 
     public string $name {
         get => 'password';
     }
 
-    /** Checks the value only; confirmation requires the validation context. */
+    public function __construct(private readonly PasswordValidatorInterface $validator) {}
+
     public function __invoke(#[SensitiveParameter] mixed $value): bool
     {
-        return is_string($value) && $this->validator->validate($value) === [];
+        return is_string($value) && $this->validator->validate($value)->isValid();
     }
 
     public function validate(
         #[SensitiveParameter] mixed $value,
         ContextInterface $context,
     ): true|ErrorMessageCollectorInterface {
-        $collector = new ErrorMessageCollector();
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, $this->name);
 
         if (!is_string($value)) {
+            $collector = new ErrorMessageCollector();
             $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]));
@@ -68,42 +51,45 @@ final class Password implements RuleInterface
             return $collector;
         }
 
-        foreach ($this->validator->validate($value) as $violation) {
-            $messageId = match ($violation) {
-                PasswordCompositionViolation::TooShort => self::TOO_SHORT_MESSAGE_ID,
-                PasswordCompositionViolation::MissingUpper => self::MISSING_UPPER_MESSAGE_ID,
-                PasswordCompositionViolation::MissingLower => self::MISSING_LOWER_MESSAGE_ID,
-                PasswordCompositionViolation::MissingDigit => self::MISSING_DIGIT_MESSAGE_ID,
-                PasswordCompositionViolation::MissingSpecial => self::MISSING_SPECIAL_MESSAGE_ID,
-            };
-            $placeholders = $violation === PasswordCompositionViolation::TooShort ? ['min' => $this->min] : [];
-            $collector->add($path, new ErrorMessage($context, $messageId, $placeholders));
+        // No other form values are forwarded implicitly to the password validator.
+        // Provider failures propagate; they are not mistaken for invalid input or success.
+        $result = $this->validator->validate($value);
+        if ($result->isValid()) {
+            return true;
         }
 
-        if ($this->confirmationField !== null) {
-            $data = (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
-            $confirmation = $data[$this->confirmationField] ?? null;
-
-            if ($value !== $confirmation) {
-                $collector->add($path, new ErrorMessage($context, self::NOT_CONFIRMED_MESSAGE_ID, [
-                    'confirmation' => $this->confirmationField,
-                ]));
-            }
+        $collector = new ErrorMessageCollector();
+        foreach ($result->violations as $violation) {
+            $collector->add($path, new ErrorMessage($context, self::messageId($violation)));
         }
 
-        return $collector->isEmpty() ? true : $collector;
+        return $collector;
+    }
+
+    private static function messageId(PasswordViolation $violation): string
+    {
+        return match ($violation) {
+            PasswordViolation::TooShort => self::TOO_SHORT_MESSAGE_ID,
+            PasswordViolation::TooLong => self::TOO_LONG_MESSAGE_ID,
+            PasswordViolation::TooManyBytes => self::TOO_MANY_BYTES_MESSAGE_ID,
+            PasswordViolation::InvalidEncoding => self::INVALID_ENCODING_MESSAGE_ID,
+            PasswordViolation::ContainsNullByte => self::CONTAINS_NULL_BYTE_MESSAGE_ID,
+            PasswordViolation::Blocklisted => self::BLOCKLISTED_MESSAGE_ID,
+            PasswordViolation::InsufficientStrength => self::INSUFFICIENT_STRENGTH_MESSAGE_ID,
+        };
     }
 
     public static function getMessages(): array
     {
         return [
             self::NOT_STRING_MESSAGE_ID => 'Password must be a string, :type given.',
-            self::TOO_SHORT_MESSAGE_ID => 'Password must be at least :min characters long.',
-            self::MISSING_UPPER_MESSAGE_ID => 'Password must contain at least one uppercase letter.',
-            self::MISSING_LOWER_MESSAGE_ID => 'Password must contain at least one lowercase letter.',
-            self::MISSING_DIGIT_MESSAGE_ID => 'Password must contain at least one digit.',
-            self::MISSING_SPECIAL_MESSAGE_ID => 'Password must contain at least one special character.',
-            self::NOT_CONFIRMED_MESSAGE_ID => 'Password confirmation does not match.',
+            self::TOO_SHORT_MESSAGE_ID => 'Password is too short.',
+            self::TOO_LONG_MESSAGE_ID => 'Password is too long.',
+            self::TOO_MANY_BYTES_MESSAGE_ID => 'Password exceeds the allowed byte length.',
+            self::INVALID_ENCODING_MESSAGE_ID => 'Password must be valid UTF-8.',
+            self::CONTAINS_NULL_BYTE_MESSAGE_ID => 'Password must not contain a null byte.',
+            self::BLOCKLISTED_MESSAGE_ID => 'Choose a password that is not common, expected or compromised.',
+            self::INSUFFICIENT_STRENGTH_MESSAGE_ID => 'Password is not strong enough.',
         ];
     }
 }

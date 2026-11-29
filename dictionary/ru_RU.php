@@ -87,19 +87,13 @@ return [
 
     // Password
     'validation.password.not_string' => 'Пароль должен быть строкой, получен :type.',
-    'validation.password.too_short' => 'Пароль должен содержать минимум :min символов.',
-    'validation.password.missing_upper' => 'Пароль должен содержать хотя бы одну заглавную букву.',
-    'validation.password.missing_lower' => 'Пароль должен содержать хотя бы одну строчную букву.',
-    'validation.password.missing_digit' => 'Пароль должен содержать хотя бы одну цифру.',
-    'validation.password.missing_special' => 'Пароль должен содержать хотя бы один специальный символ.',
-    'validation.password.not_confirmed' => 'Подтверждение пароля не совпадает.',
-    'validation.password_policy.too_short' => 'Пароль слишком короткий.',
-    'validation.password_policy.too_long' => 'Пароль слишком длинный.',
-    'validation.password_policy.too_many_bytes' => 'Пароль превышает допустимую длину в байтах.',
-    'validation.password_policy.invalid_encoding' => 'Пароль должен быть в корректной кодировке UTF-8.',
-    'validation.password_policy.contains_null_byte' => 'Пароль не должен содержать нулевой байт.',
-    'validation.password_policy.blocklisted' => 'Выберите пароль, который не является распространённым, предсказуемым или скомпрометированным.',
-    'validation.password_policy.insufficient_strength' => 'Пароль недостаточно стойкий.',
+    'validation.password.too_short' => 'Пароль слишком короткий.',
+    'validation.password.too_long' => 'Пароль слишком длинный.',
+    'validation.password.too_many_bytes' => 'Пароль превышает допустимую длину в байтах.',
+    'validation.password.invalid_encoding' => 'Пароль должен быть в корректной кодировке UTF-8.',
+    'validation.password.contains_null_byte' => 'Пароль не должен содержать нулевой байт.',
+    'validation.password.blocklisted' => 'Выберите пароль, который не является распространённым, предсказуемым или скомпрометированным.',
+    'validation.password.insufficient_strength' => 'Пароль недостаточно стойкий.',
 
     // Database
     'validation.exists' => 'Выбранное значение для :attribute не существует.',

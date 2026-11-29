@@ -56,7 +56,7 @@ $validator = $factory->createFrom([
 
 - `Cycle\Database\DatabaseInterface` включает `exists` и `unique`;
 - `Componenta\Detector\MimeTypeDetectorInterface` включает `mime_type` и MIME-ограничения в `file`;
-- `Componenta\Stdlib\PasswordValidatorInterface` включает `password_policy`.
+- `Componenta\Stdlib\PasswordValidatorInterface` включает `password`.
 
 Все остальные встроенные правила работают без этих сервисов. При ручном создании `RuleFactory` эти зависимости являются необязательными параметрами конструктора.
 
@@ -64,9 +64,13 @@ $validator = $factory->createFrom([
 
 ## Проверка паролей
 
-Существующее правило `password:min,flags,confirmationField` и атрибут `#[Password]` сохраняют требования к составу, порядок сообщений, строгое сравнение с полем подтверждения и проверку типа. Проверки длины и классов символов переданы в `componenta/password` (`PasswordCompositionValidator`). Это режим совместимости, а не современная политика создания паролей.
+Настройте реализацию `Componenta\Stdlib\PasswordValidatorInterface` с поддерживаемым списком запрещённых паролей, ограничениями длины и числа байтов для выбранного алгоритма хеширования и, при необходимости, оценкой стойкости. Правило `password` делегирует проверку этому сервису и не принимает строковых параметров. Третий необязательный параметр `RuleFactory` — `passwordValidator`. При отсутствии сервиса политика не создаётся автоматически, запрос правила завершается ошибкой.
 
-Для новых паролей настройте реализацию `Componenta\Stdlib\PasswordValidatorInterface` с поддерживаемым списком запрещённых паролей, ограничениями длины и числа байтов для выбранного алгоритма хеширования и, при необходимости, оценкой стойкости. Используйте `password_policy` без параметров (в том числе `#[Validate('password_policy')]`) либо создайте `Componenta\Validation\Rule\PasswordPolicy`, передав валидатор. Третий необязательный параметр `RuleFactory` — `passwordValidator`. При отсутствии сервиса политика не создаётся автоматически, запрос правила завершается ошибкой. Подтверждение можно добавить правилом `confirmed:password_confirmation`. Передаётся только исходный пароль, а не остальные поля формы; нарушения переводятся в локализованные сообщения без вывода пароля, исключения сервисов не подавляются. Для проверки с контекстными подсказками вызывайте настроенный валидатор в прикладном правиле, явно выбирая нужные значения.
+Для декларативной проверки используйте `#[Validate('password|confirmed:password_confirmation')]`, для программной — `Componenta\Validation\Rule\Password` с переданным валидатором. Передаётся только исходный пароль, а не остальные поля формы. Нарушения переводятся в локализованные сообщения, исключения сервисов не подавляются. Для проверки с контекстными подсказками используйте прикладное правило с явно выбранными значениями.
+
+Применяйте правило при создании или смене пароля, а не при проверке существующих паролей во время входа. Для рабочей системы требуется поддерживаемый список запрещённых паролей; не настраивайте пустой список только ради доступности правила.
+
+**Переход с Validation 3:** флаги состава, синтаксис `password:min,flags,confirmationField` и прямой атрибут `#[Password]` удалены. Настройте сервис проверки паролей, используйте `#[Validate('password')]` и, при необходимости, отдельное правило `confirmed`. Устаревшие идентификаторы сообщений о составе и подтверждении удалены; сообщение `validation.password.too_short` больше не ожидает параметра минимальной длины. Подробнее — в `MIGRATION-v4.md`.
 
 ## Пути полей и отсутствующие значения
 
@@ -225,7 +229,7 @@ range, min, max, positive, negative
 confirmed, equals, not_equals, gt, gte, lt, lte
 date, date_format, before, before_or_equal, after, after_or_equal
 count, distinct, required_if, required_with, required_without
-prohibited_if, exclude_if, when, password, password_policy
+prohibited_if, exclude_if, when, password
 uploaded_file, file_size, mime_type, file
 exists, unique, allof, oneof, arrayof
 ```

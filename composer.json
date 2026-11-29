@@ -47,8 +47,8 @@
     "prefer-stable": true,
     "extra": {
         "branch-alias": {
-            "dev-main": "3.3.x-dev",
-            "dev-compat/mimetype-detector-v3": "3.3.x-dev"
+            "dev-main": "4.0.x-dev",
+            "dev-compat/mimetype-detector-v3": "4.0.x-dev"
         },
         "componenta": {
             "config-providers": [
