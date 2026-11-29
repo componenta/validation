@@ -374,7 +374,7 @@ final class RuleFactory implements RuleFactoryInterface
 
         $this->factories['email'] = static fn (): RuleInterface => new Email();
         $this->factories['url'] = static fn (array $params): RuleInterface => $params === [] ? new Url() : new Url($params);
-        $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex((string) ($params[0] ?? '//'));
+        $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex((string) ($params[0] ?? throw new InvalidArgumentException('regex requires a pattern.')));
         $this->factories['uuid'] = static fn (array $params): RuleInterface => new Uuid(
             isset($params[0]) && $params[0] !== '' ? (int) $params[0] : null,
         );
@@ -515,10 +515,7 @@ final class RuleFactory implements RuleFactoryInterface
                 $rules[] = new FileSize(max: FileSize::parseSize((string) $params[0]));
             }
 
-            $mimeTypes = array_values(array_filter(
-                array_map('strval', array_slice($params, 1)),
-                static fn (string $value): bool => str_contains($value, '/'),
-            ));
+            $mimeTypes = array_slice($params, 1);
             if ($mimeTypes !== []) {
                 if ($this->detector === null) {
                     throw new InvalidArgumentException('The file rule requires a MIME detector when MIME types are configured.');

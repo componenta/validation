@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Validation\Tests;
+
+use Componenta\Detector\MimeTypeDetectorInterface;
+use Componenta\Validation\Context;
+use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Rule\MimeType;
+use Componenta\Validation\Rule\Regex;
+use Componenta\Validation\Rule\RuleFactory;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use RuntimeException;
+
+final class RuleConfigurationSecurityTest extends TestCase
+{
+    #[DataProvider('invalidDefinitions')]
+    public function testMalformedConfigurationDoesNotSilentlyDropAConstraint(string $definition): void
+    {
+        $detector = $this->createMock(MimeTypeDetectorInterface::class);
+        $detector->expects(self::never())->method('detectMimeType');
+
+        $this->expectException(InvalidArgumentException::class);
+        (new RuleFactory(detector: $detector))->createRule($definition);
+    }
+
+    public static function invalidDefinitions(): iterable
+    {
+        yield 'absent pattern' => ['regex'];
+        yield 'empty pattern' => ['regex:'];
+        yield 'invalid pattern' => ['regex:/[/'];
+        yield 'file extension instead of type' => ['file:10MB,png'];
+        yield 'partially valid list' => ['file:10MB,image/png,jpg'];
+        yield 'empty MIME entry' => ['file:10MB,image/png,'];
+        yield 'invalid MIME syntax' => ['mime_type:image/'];
+        yield 'parameterized MIME' => ['mime_type:text/plain;charset=UTF-8'];
+    }
+
+    public function testDirectRegexAndMimeConfigurationAreValidated(): void
+    {
+        try {
+            new Regex('/[/');
+            self::fail('Invalid pattern accepted.');
+        } catch (InvalidArgumentException) {
+            self::assertTrue((new Regex('/\A[A-Z]+\z/'))('ABC'));
+        }
+
+        $this->expectException(InvalidArgumentException::class);
+        new MimeType($this->createStub(MimeTypeDetectorInterface::class), []);
+    }
+
+    public function testRegexDistinguishesMismatchInvalidUtf8AndEngineFailure(): void
+    {
+        $rule = new Regex('/\A[a-z]+\z/u');
+        self::assertTrue($rule('ok'));
+        self::assertFalse($rule('123'));
+        self::assertFalse($rule("\xff"));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate("\xff", new Context()));
+
+        // PCRE's per-pattern limit is deterministic and does not modify global INI state.
+        $limited = new Regex('~(*NO_JIT)(*LIMIT_MATCH=1)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
+        $this->expectException(RuntimeException::class);
+        $limited->validate(str_repeat('a', 64) . '!', new Context());
+    }
+}

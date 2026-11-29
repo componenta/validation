@@ -27,8 +27,28 @@ final class MimeType implements RuleInterface
     /** @param list<string> $allowed */
     public function __construct(
         private readonly MimeTypeDetectorInterface $detector,
-        private readonly array $allowed,
-    ) {}
+        array $allowed,
+    ) {
+        if ($allowed === [] || !array_is_list($allowed)) {
+            throw new \InvalidArgumentException('MIME allowlist must be a non-empty list.');
+        }
+
+        $types = [];
+        foreach ($allowed as $type) {
+            // Keep the existing literal matching policy: a wildcard token is
+            // never expanded. Reject incomplete or malformed media types.
+            if (!is_string($type) || preg_match('~\A(?:[A-Za-z0-9][A-Za-z0-9!#        private readonly array $allowed,
+    ) {}^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#        private readonly array $allowed,
+    ) {}^_.+-]{0,126}|\*)\z~D', $type) !== 1) {
+                throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
+            }
+            $types[] = $type;
+        }
+        $this->allowed = $types;
+    }
+
+    /** @var non-empty-list<string> */
+    private readonly array $allowed;
 
     public function __invoke(mixed $value): bool
     {

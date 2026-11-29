@@ -32,11 +32,15 @@ final class Regex implements RuleInterface
     public function __construct(
         private readonly string $pattern,
         private readonly ?string $message = null,
-    ) {}
+    ) {
+        if (@preg_match($pattern, '') === false) {
+            throw new \InvalidArgumentException('Invalid regular expression.');
+        }
+    }
 
     public function __invoke(mixed $value): bool
     {
-        return is_string($value) && preg_match($this->pattern, $value) === 1;
+        return is_string($value) && $this->matches($value);
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
@@ -51,7 +55,7 @@ final class Regex implements RuleInterface
             return $collector;
         }
 
-        if (!preg_match($this->pattern, $value)) {
+        if (!$this->matches($value)) {
             $collector->add($path, new ErrorMessage($context, self::NO_MATCH_MESSAGE_ID, [
                 'pattern' => $this->pattern,
                 'message' => $this->message,
@@ -60,6 +64,22 @@ final class Regex implements RuleInterface
         }
 
         return true;
+    }
+
+    private function matches(#[\SensitiveParameter] string $value): bool
+    {
+        $result = @preg_match($this->pattern, $value);
+        if ($result !== false) {
+            return $result === 1;
+        }
+
+        // Invalid UTF-8 is invalid input to a Unicode pattern. Engine failures
+        // are not ordinary mismatches and must not be inverted into success.
+        if (preg_last_error() === PREG_BAD_UTF8_ERROR) {
+            return false;
+        }
+
+        throw new \RuntimeException('Regular expression execution failed: ' . preg_last_error_msg());
     }
 
     public static function getMessages(): array
