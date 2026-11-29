@@ -84,7 +84,7 @@ $validator = $factory->createFrom([
 ]);
 ```
 
-Missing nested leaves are validated as `null`. For example, `profile.email` fails `required` when `profile` or `email` is absent. For `items.*.sku`, every existing item receives its own missing-field target when `sku` is absent.
+Missing fields are represented by `FieldValue` with `present === false`; an explicitly supplied null has `present === true`. For example, `profile.email` fails `required` when `profile` or `email` is absent. For `items.*.sku`, every existing item receives its own missing-field target when `sku` is absent.
 
 ## Attributes
 
@@ -133,13 +133,14 @@ Pass the name of a class or interface that implements `ValidatorInterface`. `Val
 
 ### Field callbacks in PHP 8.5
 
-`#[Callback]` receives the current field value and `ContextInterface` during validation. The callback returns `true` on success or `ErrorMessageCollectorInterface` on failure. A field can declare several `#[Callback]` attributes alongside `#[Validate]`.
+`#[Callback]` receives `FieldValue` and `RuleContext`. It returns `true` on success or `RuleFailure` on failure. A field can declare several `#[Callback]` attributes alongside `#[Validate]`.
 
 ```php
 use Componenta\Validation\Attribute\Callback;
 use Componenta\Validation\Attribute\Validate;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\Regex;
 
 final class Invitation
@@ -148,23 +149,24 @@ final class Invitation
     #[Callback(self::validateInviteCode(...))]
     public string $inviteCode;
 
-    private static function validateInviteCode(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    private static function validateInviteCode(FieldValue $field, RuleContext $context): true|RuleFailure
     {
-        return (new Regex('/\A[A-Z0-9]{6}\z/'))->validate($value, $context);
+        return (new Regex('/\A[A-Z0-9]{6}\z/'))->validate($field, $context);
     }
 }
 ```
 
 ### Callable conditions in PHP 8.5
 
-`#[WhenCallback]` accepts a capture-free static closure or a first-class callable. The condition receives the current field value and `ContextInterface` during validation. It returns a boolean to select `then` or `else`.
+`#[WhenCallback]` accepts a capture-free static closure or a first-class callable. The condition receives `FieldValue` and `RuleContext` during validation. It returns a boolean to select `then` or `else`.
 
-Each branch accepts a rule string or a validation callback. During validation, a callback receives the current field value and `ContextInterface`. It returns `true` on success or `ErrorMessageCollectorInterface` on failure. Only the selected branch runs. The `else` branch uses `Nullable` by default.
+Each branch accepts a rule string or a validation callback. During validation a callback receives `FieldValue` and `RuleContext` and returns `true` or `RuleFailure`. Only the selected branch runs. An omitted `else` branch skips validation when the condition is false.
 
 ```php
 use Componenta\Validation\Attribute\WhenCallback;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\Email;
 
 final class Publication
@@ -172,15 +174,15 @@ final class Publication
     #[WhenCallback(self::isPublished(...), then: self::validatePublishedEmail(...), else: 'nullable|email')]
     public ?string $email = null;
 
-    private static function isPublished(mixed $value, ContextInterface $context): bool
+    private static function isPublished(FieldValue $field, RuleContext $context): bool
     {
-        $data = $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
+        $data = $context->data;
         return ($data['status'] ?? null) === 'published';
     }
 
-    private static function validatePublishedEmail(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    private static function validatePublishedEmail(FieldValue $field, RuleContext $context): true|RuleFailure
     {
-        return (new Email())->validate($value, $context);
+        return (new Email())->validate($field, $context);
     }
 }
 ```
@@ -203,26 +205,33 @@ Missing or invalid artifacts fall back to native attributes without starting a b
 
 ## Rule syntax
 
-`RuleFactoryInterface` supports:
-
 ```php
 $rules->createRule('email');
-$rules->createRule('required|email|length:5,255');
-$rules->createRule('nullable|email');
-$rules->createRule('oneof:email,phone');
-$rules->createRule('arrayof:uuid');
+$rules->createRule('required|email|length(5,255)');
+$rules->createRule('sometimes(nullable(email))');
+$rules->createRule('oneof(email,phone)');
+$rules->createRule('arrayof(required|uuid)');
+$rules->createRule('in("001",1,true,null)');
+$rules->createRule('exclude_if("draft",true,required)');
+$rules->createRule('when("status","published",required,email)');
+$rules->createNamed('nullable', [new Email()]);
 ```
 
-Pipe-separated definitions are composed with `AllOf`. A nullable member is composed through the same nullable-aware helper used by attributes and programmatic rule collections, so equivalent construction paths have equivalent behavior.
+Prefer call syntax for new definitions. Arguments are numbers, `true`, `false`, `null`, JSON double-quoted strings, or nested rules. Quote decimals that cannot be represented exactly in native PHP numeric types when the rule supports decimal strings, e.g. `max("9223372036854775809")`.
 
-`ifthen` is not a string alias because a safe string grammar cannot represent an arbitrary callable condition. Use the declarative `when` rule, `#[When]`, or construct `IfThen` programmatically.
+Pipes compose rules with `AllOf`. Modifiers wrap their own child: `nullable(email)` skips explicitly present null; `sometimes(email)` skips absence. `exclude_if` does not remove input. Siblings and enclosing groups are not implicitly skipped. Wrap the whole group to skip it.
+
+Legacy colon syntax is parsed separately. Do not mix dialects in a definition. In a legacy chain such as `required|nullable|email`, the nullable modifier wraps the following rules, not the preceding required rule. The legacy `exclude_if:field,value|...` wraps the entire group. Incomplete modifiers are rejected.
+
+`IfThen` and `IfElse` remain available programmatically. Use `When::forField()`, the `when` string rule, or `#[When]` for field-based conditions. Use `createNamed()` to supply typed arguments directly.
 
 ## Built-in rules
 
 The package includes required/optional, scalar type, string, numeric, comparison, date, array, conditional, password, upload, database, and composite rules. Common names include:
 
 ```text
-required, nullable, filled, accepted
+required, present, missing, is_null, not_null, filled, accepted
+nullable, sometimes
 string, int, array, numeric, boolean
 email, url, regex, uuid, alpha, alpha_num, alpha_dash, length, phone
 range, min, max, positive, negative
@@ -231,7 +240,7 @@ date, date_format, before, before_or_equal, after, after_or_equal
 count, distinct, required_if, required_with, required_without
 prohibited_if, exclude_if, when, password
 uploaded_file, file_size, mime_type, file
-exists, unique, allof, oneof, arrayof
+exists, unique, allof, oneof, arrayof, sequential
 ```
 
 `OneOf` always evaluates alternatives until one succeeds. `STOP_ON_FIRST_FAILURE_ATTRIBUTE` controls only which errors are retained when every alternative fails; it does not change logical truth. Composite predicate methods evaluate children through `RuleInterface::validate()`, so custom rules need only implement the published interface.
@@ -243,11 +252,11 @@ The stock `file` rule validates upload status before size or MIME access. `MimeT
 ## Custom rules
 
 ```php
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\RuleContext;
 
 final class Uppercase implements RuleInterface
 {
@@ -256,25 +265,25 @@ final class Uppercase implements RuleInterface
     }
 
     public function validate(
-        mixed $value,
-        ContextInterface $context,
-    ): true|ErrorMessageCollectorInterface {
-        if (is_string($value) && $value === strtoupper($value)) {
+        FieldValue $field,
+        RuleContext $context,
+    ): true|RuleFailure {
+        if (is_string($field->value) && $field->value === strtoupper($field->value)) {
             return true;
         }
 
-        $errors = new ErrorMessageCollector();
-        $errors->add(
-            (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, ''),
-            new ErrorMessage($context, 'validation.uppercase.invalid'),
+        return new RuleFailure(
+            new Violation($field->path, 'validation.uppercase.invalid'),
         );
-
-        return $errors;
     }
 }
 ```
 
-Register a custom string rule through `RuleFactory::register()` and aliases through `RuleFactory::alias()`. Mark a registration as composite only when its parameters are nested rule definitions.
+A rule receives a field and execution snapshot. `$field->path`, `$field->present`, and `$field->value` describe the current field. `$context->data` contains all prepared input. Resolve cross-field references with `$context->resolve($reference, $field->path)`. `$context->history->fields` and `->rules` record completed top-level checks, not only successful ones. `$context->now` returns a defensive copy of the run's reference time.
+
+An empty `new RuleFailure()` is still a failure. Configuration and infrastructure exceptions propagate separately. Register violation IDs in the message dictionary. Do not include secrets or an execution context in violation parameters.
+
+Register custom factories using `RuleFactory::register()` and aliases using `alias()`. In call syntax nested rules and literals are passed as typed arguments; the `composite` flag affects legacy argument parsing.
 
 ## Configuration keys
 

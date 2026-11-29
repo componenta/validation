@@ -84,7 +84,7 @@ $validator = $factory->createFrom([
 ]);
 ```
 
-Отсутствующие вложенные листья проверяются как `null`. Например, `profile.email` не проходит `required`, когда отсутствует `profile` или `email`. Для `items.*.sku` каждый существующий элемент получает отдельную цель с отсутствующим значением, если в нём нет `sku`.
+Отсутствующее поле представлено `FieldValue` с `present === false`; явно переданный `null` имеет `present === true`. Например, `profile.email` не проходит `required`, когда отсутствует `profile` или `email`. Для `items.*.sku` каждый существующий элемент получает отдельную цель с отсутствующим значением, если в нём нет `sku`.
 
 ## Атрибуты
 
@@ -133,13 +133,14 @@ final class CreateUserCommand
 
 ### Проверка поля колбэком в PHP 8.5
 
-Колбэк в `#[Callback]` получает текущее значение поля и `ContextInterface` при валидации. Он возвращает `true` при успехе или `ErrorMessageCollectorInterface` при ошибке. На одном поле можно указать несколько `#[Callback]` вместе с `#[Validate]`.
+Колбэк в `#[Callback]` получает `FieldValue` и `RuleContext` при валидации. Он возвращает `true` при успехе или `RuleFailure` при отказе. На одном поле можно указать несколько `#[Callback]` вместе с `#[Validate]`.
 
 ```php
 use Componenta\Validation\Attribute\Callback;
 use Componenta\Validation\Attribute\Validate;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\Regex;
 
 final class Invitation
@@ -148,23 +149,24 @@ final class Invitation
     #[Callback(self::validateInviteCode(...))]
     public string $inviteCode;
 
-    private static function validateInviteCode(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    private static function validateInviteCode(FieldValue $field, RuleContext $context): true|RuleFailure
     {
-        return (new Regex('/\A[A-Z0-9]{6}\z/'))->validate($value, $context);
+        return (new Regex('/\A[A-Z0-9]{6}\z/'))->validate($field, $context);
     }
 }
 ```
 
 ### Условия с callable в PHP 8.5
 
-`#[WhenCallback]` принимает статическое замыкание без захвата переменных или first-class callable. При валидации условие получает значение текущего поля и `ContextInterface`, возвращает `bool` и выбирает ветку `then` или `else`.
+`#[WhenCallback]` принимает статическое замыкание без захвата переменных или first-class callable. При валидации условие получает `FieldValue` и `RuleContext`, возвращает `bool` и выбирает ветку `then` или `else`.
 
-В `then` и `else` можно передать строку правил или callback валидации. Callback получает текущее значение и `ContextInterface`. Он возвращает `true` при успехе или `ErrorMessageCollectorInterface` при ошибке. Выполняется только выбранная ветка. По умолчанию ветка `else` использует `Nullable`.
+В `then` и `else` можно передать строку правил или callback валидации. Функция обратного вызова получает `FieldValue` и `RuleContext`, возвращает `true` или `RuleFailure`. Выполняется только выбранная ветка. Если `else` не задана, ложное условие означает пропуск проверки.
 
 ```php
 use Componenta\Validation\Attribute\WhenCallback;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\Email;
 
 final class Publication
@@ -172,15 +174,15 @@ final class Publication
     #[WhenCallback(self::isPublished(...), then: self::validatePublishedEmail(...), else: 'nullable|email')]
     public ?string $email = null;
 
-    private static function isPublished(mixed $value, ContextInterface $context): bool
+    private static function isPublished(FieldValue $field, RuleContext $context): bool
     {
-        $data = $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
+        $data = $context->data;
         return ($data['status'] ?? null) === 'published';
     }
 
-    private static function validatePublishedEmail(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    private static function validatePublishedEmail(FieldValue $field, RuleContext $context): true|RuleFailure
     {
-        return (new Email())->validate($value, $context);
+        return (new Email())->validate($field, $context);
     }
 }
 ```
@@ -203,26 +205,33 @@ PHP 8.5.13 исправляет определение области видим
 
 ## Строковый синтаксис правил
 
-`RuleFactoryInterface` поддерживает:
-
 ```php
 $rules->createRule('email');
-$rules->createRule('required|email|length:5,255');
-$rules->createRule('nullable|email');
-$rules->createRule('oneof:email,phone');
-$rules->createRule('arrayof:uuid');
+$rules->createRule('required|email|length(5,255)');
+$rules->createRule('sometimes(nullable(email))');
+$rules->createRule('oneof(email,phone)');
+$rules->createRule('arrayof(required|uuid)');
+$rules->createRule('in("001",1,true,null)');
+$rules->createRule('exclude_if("draft",true,required)');
+$rules->createRule('when("status","published",required,email)');
+$rules->createNamed('nullable', [new Email()]);
 ```
 
-Правила через `|` объединяются в `AllOf`. Nullable-правило компонуется тем же общим механизмом, который используют атрибуты и программные коллекции правил, поэтому эквивалентные способы создания имеют одинаковое поведение.
+Используйте синтаксис вызовов для новых деклараций. Аргументы — числа, `true`, `false`, `null`, строки в двойных кавычках с экранированием JSON либо вложенные правила. Число, которое невозможно точно представить в машинном типе, следует передать строкой, если контракт правила допускает точную десятичную строку. Например, `max("9223372036854775809")`.
 
-Строкового alias `ifthen` нет: безопасная строковая грамматика не может выразить произвольный callable-condition. Используйте декларативное правило `when`, атрибут `#[When]` или создавайте `IfThen` программно.
+`|` объединяет проверки в `AllOf`. Модификаторы оборачивают конкретное правило: `nullable(email)` пропускает только явно переданный null, а `sometimes(email)` — только отсутствие поля. `exclude_if` не удаляет данные. Соседние правила и внешние композиции не пропускаются неявно. Если нужно исключить всю группу, оберните её целиком.
+
+Старый синтаксис с двоеточиями поддерживается отдельно. Не смешивайте его с синтаксисом вызовов в одной декларации. В цепочке `required|nullable|email` модификатор оборачивает следующие за ним правила; `required` сохраняет свою обязательность. Для старого `exclude_if:field,value|...` сохраняется область всей группы. Незавершённые модификаторы отклоняются.
+
+`IfThen` и `IfElse` доступны программно. Для условий на основе поля используйте `When::forField()`, строковое правило `when` или атрибут `#[When]`. Для пользовательских функций и фабрик используйте типизированные аргументы `createNamed()`.
 
 ## Встроенные правила
 
 Пакет содержит правила обязательности, типов, строк, чисел, сравнений, дат, массивов, условий, паролей, загрузки файлов, базы данных и композиции. Основные имена:
 
 ```text
-required, nullable, filled, accepted
+required, present, missing, is_null, not_null, filled, accepted
+nullable, sometimes
 string, int, array, numeric, boolean
 email, url, regex, uuid, alpha, alpha_num, alpha_dash, length, phone
 range, min, max, positive, negative
@@ -231,7 +240,7 @@ date, date_format, before, before_or_equal, after, after_or_equal
 count, distinct, required_if, required_with, required_without
 prohibited_if, exclude_if, when, password
 uploaded_file, file_size, mime_type, file
-exists, unique, allof, oneof, arrayof
+exists, unique, allof, oneof, arrayof, sequential
 ```
 
 `OneOf` всегда проверяет альтернативы до первого успеха. `STOP_ON_FIRST_FAILURE_ATTRIBUTE` определяет только состав ошибок, когда не прошла ни одна альтернатива, но не меняет логический результат. Predicate-методы композитов проверяют дочерние правила через `RuleInterface::validate()`, поэтому пользовательскому правилу достаточно реализовать опубликованный интерфейс.
@@ -243,11 +252,11 @@ exists, unique, allof, oneof, arrayof
 ## Пользовательские правила
 
 ```php
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\RuleContext;
 
 final class Uppercase implements RuleInterface
 {
@@ -256,25 +265,25 @@ final class Uppercase implements RuleInterface
     }
 
     public function validate(
-        mixed $value,
-        ContextInterface $context,
-    ): true|ErrorMessageCollectorInterface {
-        if (is_string($value) && $value === strtoupper($value)) {
+        FieldValue $field,
+        RuleContext $context,
+    ): true|RuleFailure {
+        if (is_string($field->value) && $field->value === strtoupper($field->value)) {
             return true;
         }
 
-        $errors = new ErrorMessageCollector();
-        $errors->add(
-            (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, ''),
-            new ErrorMessage($context, 'validation.uppercase.invalid'),
+        return new RuleFailure(
+            new Violation($field->path, 'validation.uppercase.invalid'),
         );
-
-        return $errors;
     }
 }
 ```
 
-Регистрируйте пользовательское строковое правило через `RuleFactory::register()`, а aliases — через `RuleFactory::alias()`. Флаг `composite` нужен только тогда, когда параметры регистрации являются вложенными определениями правил.
+Правило получает снимок текущего поля и контекста. `$field->path`, `$field->present` и `$field->value` описывают проверяемое поле. `$context->data` содержит все подготовленные данные; `resolve($reference, $field->path)` разрешает межполевую ссылку, включая связанные wildcard-сегменты. `$context->history->fields` и `->rules` содержат завершённые проверки верхнего уровня, а не только успешные. `$context->now` возвращает копию общего момента времени текущего запуска.
+
+Отказ без сообщений (`new RuleFailure()`) остаётся отказом. Исключения конфигурации и инфраструктуры распространяются отдельно. Регистрируйте идентификатор нарушения в словаре; правило не должно добавлять секреты или полный контекст в параметры ошибки.
+
+Регистрируйте пользовательские фабрики через `RuleFactory::register()`, псевдонимы — через `alias()`. В синтаксисе вызовов вложенные правила и литералы передаются фабрике типизированными; флаг `composite` управляет разбором аргументов только для старого синтаксиса.
 
 ## Ключи конфигурации
 
