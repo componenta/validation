@@ -91,7 +91,8 @@ final readonly class Validator implements ValidatorInterface
         $targets = $this->walker instanceof Walker
             ? $this->walker->walkMaterialized($data, $rules)
             : $this->walker->walk($data, $rules);
-        $nextAttributes = [ContextInterface::VALIDATION_DATA_ATTRIBUTE => $data];
+        $history = $context->history;
+        $context = $context->withAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, $data);
         foreach ($targets as $target) {
             if ($target->rule === null) {
                 if ($skipMissing) {
@@ -105,7 +106,7 @@ final readonly class Validator implements ValidatorInterface
                 ContextInterface::CURRENT_PATH_ATTRIBUTE => $target->path,
                 ContextInterface::CURRENT_FIELD_ATTRIBUTE => $target->field,
                 ContextInterface::CURRENT_RULE_ATTRIBUTE => $target->rule->name,
-            ] + $nextAttributes);
+            ]);
             $result = $target->rule->validate($target->value, $context);
 
             if ($result !== true) {
@@ -121,19 +122,8 @@ final readonly class Validator implements ValidatorInterface
                 $errors->merge($result);
             }
 
-            /** @var iterable<array-key, string> $previousRules */
-            $previousRules = $context->getAttribute(ContextInterface::PROCESSED_RULES_ATTRIBUTE, []);
-            $processedRules = [...$previousRules, $target->rule->name];
-            /** @var iterable<array-key, string> $previousFields */
-            $previousFields = $context->getAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE, []);
-            $processedFields = [...$previousFields, $target->path];
-            // Carry the completed field into the next snapshot with its current path.
-            $nextAttributes = [
-                ContextInterface::PROCESSED_RULES_ATTRIBUTE => $processedRules,
-                ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE => $target->rule->name,
-                ContextInterface::PROCESSED_FIELDS_ATTRIBUTE => $processedFields,
-                ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE => $target->path,
-            ];
+            $history = $history->withProcessed($target->path, $target->rule->name);
+            $context = $context->withHistory($history);
         }
 
         if ($errors === null) {

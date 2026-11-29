@@ -10,19 +10,58 @@ namespace Componenta\Validation;
 final class Context implements ContextInterface
 {
     /** @var array<string, mixed> */
-    private(set) array $attributes;
+    private array $storedAttributes;
+    private ?History $historySnapshot = null;
+    private readonly bool $initialized;
+
+    /** @var array<string, mixed> */
+    public array $attributes {
+        get => $this->historySnapshot === null
+            ? $this->storedAttributes
+            : $this->storedAttributes + [
+                self::PROCESSED_RULES_ATTRIBUTE => $this->historySnapshot->rules,
+                self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->historySnapshot->lastRule,
+                self::PROCESSED_FIELDS_ATTRIBUTE => $this->historySnapshot->fields,
+                self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->historySnapshot->lastField,
+            ];
+    }
+
+    public History $history {
+        get => $this->historySnapshot ?? new History(
+            rules: self::historyValues($this->storedAttributes[self::PROCESSED_RULES_ATTRIBUTE] ?? []),
+            fields: self::historyValues($this->storedAttributes[self::PROCESSED_FIELDS_ATTRIBUTE] ?? []),
+        );
+    }
 
     /** @param array<string, mixed> $attributes */
     public function __construct(array $attributes = [])
     {
-        $this->attributes = self::copyAttributes($attributes);
+        if (isset($this->initialized)) {
+            throw new \LogicException('Context is already initialized.');
+        }
+        $this->storedAttributes = self::copyAttributes($attributes);
+        $this->initialized = true;
+    }
+
+    /** @internal Runtime snapshot; legacy history attributes are projected only on demand. */
+    public function withHistory(History $history): self
+    {
+        $new = clone $this;
+        foreach (self::historyKeys() as $key) {
+            unset($new->storedAttributes[$key]);
+        }
+        $new->historySnapshot = $history;
+        return $new;
     }
 
     public function withAttributes(array $attributes): ContextInterface
     {
         $new = clone $this;
-        $new->attributes = array_merge($this->attributes, self::copyAttributes($attributes));
-
+        if ($this->historySnapshot !== null && array_intersect(array_keys($attributes), self::historyKeys()) !== []) {
+            $new->storedAttributes = $this->attributes;
+            $new->historySnapshot = null;
+        }
+        $new->storedAttributes = array_merge($new->storedAttributes, self::copyAttributes($attributes));
         return $new;
     }
 
@@ -34,21 +73,53 @@ final class Context implements ContextInterface
     public function withoutAttribute(string $name): ContextInterface
     {
         $new = clone $this;
-        $attributes = $this->attributes;
-        unset($attributes[$name]);
-        $new->attributes = $attributes;
-
+        if ($this->historySnapshot !== null && in_array($name, self::historyKeys(), true)) {
+            $new->storedAttributes = $this->attributes;
+            $new->historySnapshot = null;
+        }
+        unset($new->storedAttributes[$name]);
         return $new;
     }
 
     public function hasAttribute(string $name): bool
     {
-        return array_key_exists($name, $this->attributes);
+        return ($this->historySnapshot !== null && in_array($name, self::historyKeys(), true))
+            || array_key_exists($name, $this->storedAttributes);
     }
 
     public function getAttribute(string $name, mixed $default = null): mixed
     {
-        return $this->attributes[$name] ?? $default;
+        if ($this->historySnapshot !== null) {
+            return match ($name) {
+                self::PROCESSED_RULES_ATTRIBUTE => $this->historySnapshot->rules,
+                self::PROCESSED_FIELDS_ATTRIBUTE => $this->historySnapshot->fields,
+                self::LAST_PROCESSED_RULE_ATTRIBUTE => $this->historySnapshot->lastRule ?? $default,
+                self::LAST_PROCESSED_FIELD_ATTRIBUTE => $this->historySnapshot->lastField ?? $default,
+                default => $this->storedAttributes[$name] ?? $default,
+            };
+        }
+        return $this->storedAttributes[$name] ?? $default;
+    }
+
+    /** @return list<string> */
+    private static function historyKeys(): array
+    {
+        return [
+            self::PROCESSED_RULES_ATTRIBUTE,
+            self::LAST_PROCESSED_RULE_ATTRIBUTE,
+            self::PROCESSED_FIELDS_ATTRIBUTE,
+            self::LAST_PROCESSED_FIELD_ATTRIBUTE,
+        ];
+    }
+
+    /** @return list<string> */
+    private static function historyValues(iterable $values): array
+    {
+        $result = [];
+        foreach ($values as $value) {
+            $result[] = $value;
+        }
+        return $result;
     }
 
     /**
