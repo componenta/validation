@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Walker;
 
 use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\RulePathMatcher;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\Internal\ValidationData;
@@ -88,7 +89,7 @@ final class Walker implements WalkerInterface
                 || !is_array($value)
                 || !($matcher ??= new RulePathMatcher($rules))->hasDescendant($path)
             ) {
-                yield new Target($field, $path, $rule, $value);
+                yield new Target(FieldValue::fromSnapshot($concrete, $value), $rule);
             }
 
             if (is_array($value)) {
@@ -174,11 +175,8 @@ final class Walker implements WalkerInterface
 
         $yieldedPaths[$missingPath] = true;
         yield new Target(
-            $segments[array_key_last($segments)],
-            $missingPath,
+            FieldValue::missing(FieldPath::fromString($missingPath)),
             $this->resolveRule($missingPath, $rules, $ruleCache, $matcher),
-            null,
-            false,
         );
     }
 

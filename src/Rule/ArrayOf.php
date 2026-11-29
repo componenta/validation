@@ -36,7 +36,7 @@ final class ArrayOf implements RuleInterface
 
         $violations = null;
         foreach ($value as $index => $item) {
-            $result = $this->rule->validate(FieldValue::present($field->path->child($index), $item), $context);
+            $result = $this->rule->validate(FieldValue::fromSnapshot($field->path->child($index), $item), $context);
             if ($result === true) {
                 continue;
             }

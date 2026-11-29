@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Field;
 
+use Componenta\Validation\Internal\ValidationData;
+
 /** A field observation; objects and resources in the value remain borrowed. */
 final readonly class FieldValue
 {
@@ -14,6 +16,12 @@ final readonly class FieldValue
     ) {}
 
     public static function present(FieldPath $path, #[\SensitiveParameter] mixed $value): self
+    {
+        return new self($path, true, is_array($value) ? ValidationData::snapshotArray($value) : $value);
+    }
+
+    /** @internal Only for values taken from a reference-free validation snapshot. */
+    public static function fromSnapshot(FieldPath $path, #[\SensitiveParameter] mixed $value): self
     {
         return new self($path, true, $value);
     }
