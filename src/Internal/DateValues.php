@@ -24,4 +24,26 @@ final class DateValues
         return self::absolute($value, $now->getTimezone(), $timestamps)
             ?? ($relative && is_string($value) ? DateTimeParser::tryParseRelative($value, $now) : null);
     }
+
+    /**
+     * Compare an instant with a reference shifted by exact elapsed seconds.
+     * Compare the mathematical bound rather than constructing a DateTime:
+     * PHP's interval arithmetic can wrap at native timestamp boundaries.
+     */
+    public static function compareShifted(DateTimeImmutable $value, DateTimeImmutable $reference, int $seconds): int
+    {
+        if ($seconds === 0) {
+            return $value <=> $reference;
+        }
+        $base = $reference->getTimestamp();
+        if ($seconds > 0 && $base > PHP_INT_MAX - $seconds) {
+            return -1;
+        }
+        if ($seconds < 0 && $base < PHP_INT_MIN - $seconds) {
+            return 1;
+        }
+        $order = $value->getTimestamp() <=> ($base + $seconds);
+
+        return $order !== 0 ? $order : ((int) $value->format('u') <=> (int) $reference->format('u'));
+    }
 }

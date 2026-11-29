@@ -11,7 +11,6 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\DateReference;
 use Componenta\Validation\Internal\DateValues;
 use Componenta\Validation\RuleContext;
-use DateInterval;
 use DateTimeImmutable;
 use DateTimeInterface;
 use InvalidArgumentException;
@@ -68,10 +67,8 @@ final class Before implements RuleInterface
 
     private function matches(DateTimeImmutable $value, DateTimeImmutable $reference): bool
     {
-        if ($this->graceMinutes > 0) {
-            $reference = $reference->add(new DateInterval('PT' . $this->graceMinutes . 'M'));
-        }
-        return $this->orEqual ? $value <= $reference : $value < $reference;
+        $order = DateValues::compareShifted($value, $reference, $this->graceMinutes * 60);
+        return $this->orEqual ? $order <= 0 : $order < 0;
     }
 
     public static function getMessages(): array
