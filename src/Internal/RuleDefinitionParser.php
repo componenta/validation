@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Internal;
 
-use Componenta\Number\NumberParser;
-use Componenta\Number\NumericComparator;
 use InvalidArgumentException;
 use JsonException;
 
@@ -83,11 +81,11 @@ final class RuleDefinitionParser
                 throw $this->syntaxError('Invalid number literal.');
             }
             $this->offset += strlen($match[0]);
-            $number = NumberParser::tryParse($match[0]);
-            if ($number === null || NumericComparator::compare($number, $match[0]) !== 0) {
+            try {
+                return RuleArguments::nativeNumber($match[0]);
+            } catch (InvalidArgumentException) {
                 throw $this->syntaxError('Number cannot be represented exactly; quote exact decimal bounds.');
             }
-            return $number;
         }
 
         $start = $this->offset;

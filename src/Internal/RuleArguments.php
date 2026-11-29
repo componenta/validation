@@ -172,9 +172,19 @@ final class RuleArguments
             'false' => false,
             'null' => null,
             default => is_numeric($value)
-                ? (NumberParser::tryParse($value) ?? throw new InvalidArgumentException('Condition number is outside the native range.'))
+                ? self::nativeNumber($value)
                 : $value,
         };
+    }
+
+    /** Parse a native numeric literal without losing its decimal value. */
+    public static function nativeNumber(string $value): int|float
+    {
+        $number = NumberParser::tryParse($value);
+        if ($number === null || NumericComparator::compare($number, $value) !== 0) {
+            throw new InvalidArgumentException('Number cannot be represented exactly as a native value; quote exact decimal strings.');
+        }
+        return $number;
     }
 
     private static function integer(string $value): int

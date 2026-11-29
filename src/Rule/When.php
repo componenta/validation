@@ -42,7 +42,7 @@ final class When implements RuleInterface
     ) {
         if (is_string($condition)) {
             if (!str_contains($condition, ':')) {
-                throw new \InvalidArgumentException('When condition must be in "field:value" format, got: "' . $condition . '"');
+                throw new \InvalidArgumentException('When condition must be in "field:value" format.');
             }
 
             [$field, $expected] = explode(':', $condition, 2);
