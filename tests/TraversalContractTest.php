@@ -1,0 +1,192 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Validation\Tests;
+
+use Componenta\Validation\Context;
+use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Internal\RulePathMatcher;
+use Componenta\Validation\Rule\Email;
+use Componenta\Validation\Rule\IsArray;
+use Componenta\Validation\Rule\Required;
+use Componenta\Validation\Rule\RuleCollectorInterface;
+use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Rule\Rules;
+use Componenta\Validation\Validator;
+use Componenta\Validation\Walker\Walker;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Traversable;
+
+final class TraversalContractTest extends TestCase
+{
+    #[DataProvider('collectorModes')]
+    public function testActualAndMissingTargetsRespectSpecificityAndInputOrder(bool $external): void
+    {
+        $general = new Required();
+        $specific = new Email();
+        $exact = new IsArray();
+        $root = new IsArray();
+        $patterns = [
+            '*.*.value' => $general,
+            'items.*.value' => $specific,
+            'items.0.value' => $exact,
+            'items' => $root,
+            'profile.contact.email' => $general,
+            'missing.*.value' => $general,
+        ];
+        $data = [
+            'items' => [0 => ['value' => []], 1 => [], 2 => ['value' => null]],
+            'profile' => ['contact' => []],
+            'other' => ['raw' => ['value' => 42]],
+        ];
+        $targets = iterator_to_array((new Walker())->walk($data, self::collector($patterns, $external)), false);
+        $observed = array_map(static fn ($target): array => [
+            $target->path,
+            $target->present,
+            $target->value,
+            $target->rule,
+        ], $targets);
+
+        self::assertSame([
+            ['items', true, $data['items'], $root],
+            ['items.0.value', true, [], $exact],
+            ['items.2.value', true, null, $specific],
+            ['other.raw.value', true, 42, $general],
+            ['items.1.value', false, null, $specific],
+            ['profile.contact.value', false, null, $general],
+            ['profile.contact.email', false, null, $general],
+        ], $observed);
+    }
+
+    #[DataProvider('collectorModes')]
+    public function testWildcardAtFinalPositionDoesNotInventKeys(bool $external): void
+    {
+        $rule = new Required();
+        $targets = iterator_to_array((new Walker())->walk(
+            ['items' => [], 'scalar' => 'x'],
+            self::collector(['items.*' => $rule, 'absent.*' => $rule, 'scalar.child.name' => $rule], $external),
+        ), false);
+        self::assertSame(['scalar', 'scalar.child.name'], array_map(static fn ($target): string => $target->path, $targets));
+        self::assertNull($targets[0]->rule);
+        self::assertFalse($targets[1]->present);
+        self::assertSame($rule, $targets[1]->rule);
+    }
+
+    #[DataProvider('collectorModes')]
+    public function testExactLiteralStarDoesNotMatchOtherKeys(bool $external): void
+    {
+        $literal = new Required();
+        $wildcard = new Email();
+        $targets = iterator_to_array((new Walker())->walk(
+            ['items' => ['*' => ['a.b' => 'literal'], 'other' => ['a.b' => 'other']]],
+            self::collector([
+                'items.\\*.a\\.b' => $literal,
+                'items.*.a\\.b' => $wildcard,
+            ], $external),
+        ), false);
+        self::assertSame(['items.\\*.a\\.b', 'items.other.a\\.b'], array_map(static fn ($target): string => $target->path, $targets));
+        self::assertSame($literal, $targets[0]->rule);
+        self::assertSame($wildcard, $targets[1]->rule);
+    }
+
+    public static function collectorModes(): iterable
+    {
+        yield 'stable' => [false];
+        yield 'external' => [true];
+    }
+
+    public function testPrefixIndexMatchesAnIndependentSegmentOracle(): void
+    {
+        // Exercise literal stars, dots, empty and integer-looking segments
+        // without deriving the expected answer from the production parser.
+        $alphabet = ['a', 'b', '*', 'a.b', '', '0', '01'];
+        $patterns = [
+            ['a', 'b'],
+            ['a', null, 'a.b'],
+            [null, 'a', '*'],
+            ['a.b', '', '0'],
+            ['*', '01'],
+            ['0', null],
+            ['b'],
+        ];
+        $rules = [];
+        foreach ($patterns as $pattern) {
+            $encoded = implode('.', array_map(
+                static fn (?string $segment): string => $segment === null ? '*' : FieldPath::fromSegments([$segment])->value,
+                $pattern,
+            ));
+            $rules[$encoded] = new Required();
+        }
+        $stable = new RulePathMatcher(new Rules($rules));
+        $external = new RulePathMatcher(self::collector($rules, true));
+        foreach ($alphabet as $first) {
+            foreach ([[$first], ...array_map(static fn (string $second): array => [$first, $second], $alphabet)] as $prefix) {
+                $expected = false;
+                foreach ($patterns as $pattern) {
+                    if (count($pattern) <= count($prefix)) {
+                        continue;
+                    }
+                    $matches = true;
+                    foreach ($prefix as $position => $segment) {
+                        if ($pattern[$position] !== null && $pattern[$position] !== $segment) {
+                            $matches = false;
+                            break;
+                        }
+                    }
+                    if ($matches) {
+                        $expected = true;
+                        break;
+                    }
+                }
+                $path = FieldPath::fromSegments($prefix)->value;
+                self::assertSame($expected, $stable->hasDescendant($path), $path);
+                self::assertSame($expected, $external->hasDescendant($path), $path);
+            }
+        }
+    }
+
+    public function testExternalCollectorValidatesAllPathsBeforeYieldingAnyTarget(): void
+    {
+        $collector = $this->createStub(RuleCollectorInterface::class);
+        $collector->method('toArray')->willReturn(['name' => new Required(), 'bad*path' => new Required()]);
+        $this->expectException(InvalidArgumentException::class);
+        (new Walker())->walk(['name' => 'ok'], $collector)->current();
+    }
+
+    public function testManyExactBranchesRemainTraversalOnlyContainersInStrictMode(): void
+    {
+        $data = [];
+        $rules = [];
+        for ($i = 0; $i < 200; ++$i) {
+            $data['section' . $i] = ['name' => 'ok'];
+            $rules['section' . $i . '.name'] = new Required();
+        }
+        $validator = new Validator($rules);
+        self::assertTrue($validator->validate($data, Context::skipMissingRules(false)));
+        $data['section73'] = [];
+        $result = $validator->validate($data, Context::skipMissingRules(false));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertSame(['section73.name'], array_keys($result->toArray()));
+    }
+
+    /** @param array<array-key, RuleInterface> $patterns */
+    private static function collector(array $patterns, bool $external): RuleCollectorInterface
+    {
+        $rules = new Rules($patterns);
+        if (!$external) {
+            return $rules;
+        }
+        return new class($rules) implements RuleCollectorInterface {
+            public function __construct(private Rules $rules) {}
+            public function has(string $name): bool { return $this->rules->has($name); }
+            public function get(string $name): RuleInterface { return $this->rules->get($name); }
+            public function toArray(): array { return $this->rules->toArray(); }
+            public function count(): int { return $this->rules->count(); }
+            public function getIterator(): Traversable { return $this->rules->getIterator(); }
+        };
+    }
+}

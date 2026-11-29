@@ -20,6 +20,8 @@ final class RulePathMatcher
     /** @var array<int, array<array-key, RuleInterface>>|null */
     private ?array $wildcardsByDepth = null;
 
+    private ?RulePathPrefixIndex $descendants = null;
+
     /** @param RuleCollectorInterface<RuleInterface> $rules */
     public function __construct(private readonly RuleCollectorInterface $rules) {}
 
@@ -71,8 +73,12 @@ final class RulePathMatcher
     public function hasDescendant(string $path): bool
     {
         $pathSegments = PathSyntax::parse($path);
+        if ($this->rules instanceof Rules) {
+            return ($this->descendants ??= $this->indexDescendants())->hasDescendant($pathSegments);
+        }
         $depth = count($pathSegments);
 
+        // External collectors may change their membership between yields.
         foreach (array_keys($this->rules->toArray()) as $pattern) {
             $patternSegments = $this->segments((string) $pattern);
             if (count($patternSegments) <= $depth) {
@@ -89,6 +95,15 @@ final class RulePathMatcher
         }
 
         return false;
+    }
+
+    private function indexDescendants(): RulePathPrefixIndex
+    {
+        $index = new RulePathPrefixIndex();
+        foreach (array_keys($this->rules->toArray()) as $pattern) {
+            $index->insert($this->segments((string) $pattern));
+        }
+        return $index;
     }
 
     /** @return array<int, array<array-key, RuleInterface>> */

@@ -66,6 +66,25 @@ foreach ([100, 1000, 10000] as $size) {
     $nested = new Validator(['items.*.sku' => new IsInt(true), 'items.*.email' => new Email()]);
     measure('nested wildcard', $size, static fn () => requireSuccess($nested->validate(['items' => $items])));
 
+    // Many independently configured nested fields must not scan every
+    // rule again for every parent container.
+    $branches = [];
+    $branchRules = [];
+    for ($i = 0; $i < $size; ++$i) {
+        $key = 'branch_' . $i;
+        $branches[$key] = ['value' => $i];
+        $branchRules[$key . '.value'] = $required;
+    }
+    $branchValidator = new Validator($branchRules);
+    $strictOptions = Context::skipMissingRules(false);
+    $incomplete = $branches;
+    $incomplete['branch_0'] = [];
+    $result = $branchValidator->validate($incomplete, $strictOptions);
+    if (!$result instanceof ErrorMessageCollectorInterface || array_keys($result->toArray()) !== ['branch_0.value']) {
+        throw new RuntimeException('Exact branch benchmark did not enforce the rule.');
+    }
+    measure('many exact branches', $size, static fn () => requireSuccess($branchValidator->validate($branches, $strictOptions)));
+
     $observer = new class implements RuleInterface {
         public string $name { get => 'history_observer'; }
         public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
