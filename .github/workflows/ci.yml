@@ -91,3 +91,16 @@ jobs:
       - name: Measure mutation score
         if: matrix.php == '8.5' && matrix.pair.detector == '3'
         run: composer mutation
+      - name: List remaining mutation locations
+        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3' && hashFiles('infection-report.json') != ''
+        run: php tools/mutation-report.php infection-report.json
+      - name: Preserve mutation evidence
+        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3' && hashFiles('infection-report.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validation-mutation-report
+          path: |
+            infection-report.json
+            infection-summary.json
+          if-no-files-found: error
+          retention-days: 14

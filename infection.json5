@@ -6,7 +6,9 @@
         ]
     },
     "logs": {
-        "text": "php://stdout"
+        "text": "php://stdout",
+        "json": "infection-report.json",
+        "summaryJson": "infection-summary.json"
     },
     "mutators": {
         "@default": true
