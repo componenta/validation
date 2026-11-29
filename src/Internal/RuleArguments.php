@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Validation\Internal;
+
+use Componenta\Number\NumberParser;
+use Componenta\Number\NumericComparator;
+use Componenta\Validation\Rule\RuleInterface;
+use DateTimeInterface;
+use InvalidArgumentException;
+
+/** @internal Built-in argument contracts; custom factories own their own contracts. */
+final class RuleArguments
+{
+    /**
+     * Each signature contains the minimum arity, fixed parameter types and
+     * optionally the variadic parameter type. A question mark admits null.
+     */
+    private const array SIGNATURES = [
+        'allof' => [1, [], 'rule'],
+        'oneof' => [1, [], 'rule'],
+        'sequential' => [1, [], 'rule'],
+        'arrayof' => [1, ['rule']],
+        'nullable' => [1, ['rule']],
+        'sometimes' => [1, ['rule']],
+        'required' => [0, []],
+        'present' => [0, []],
+        'missing' => [0, []],
+        'is_null' => [0, []],
+        'not_null' => [0, []],
+        'filled' => [0, []],
+        'accepted' => [0, []],
+        'in' => [1, [], 'value'],
+        'not_in' => [1, [], 'value'],
+        'string' => [0, []],
+        'int' => [0, ['bool']],
+        'array' => [0, ['bool']],
+        'numeric' => [0, []],
+        'boolean' => [0, ['bool']],
+        'email' => [0, []],
+        'url' => [0, [], 'text'],
+        'regex' => [1, ['text']],
+        'uuid' => [0, ['?int']],
+        'alpha' => [0, ['bool']],
+        'alpha_num' => [0, ['bool']],
+        'alpha_dash' => [0, ['bool']],
+        'length' => [1, ['?int', '?int', '?int']],
+        'phone' => [0, ['?text']],
+        'range' => [1, ['?number', '?number']],
+        'min' => [1, ['number']],
+        'max' => [1, ['number']],
+        'positive' => [0, ['bool']],
+        'negative' => [0, ['bool']],
+        'equals' => [1, ['field', 'bool']],
+        'not_equals' => [1, ['field', 'bool']],
+        'gt' => [1, ['field', 'bool']],
+        'gte' => [1, ['field']],
+        'lt' => [1, ['field', 'bool']],
+        'lte' => [1, ['field']],
+        'confirmed' => [0, ['field']],
+        'date' => [0, []],
+        'date_format' => [1, ['text']],
+        'before' => [1, ['date', 'bool', 'int']],
+        'before_or_equal' => [1, ['date', 'int']],
+        'after' => [1, ['date', 'bool', 'int']],
+        'after_or_equal' => [1, ['date', 'int']],
+        'count' => [1, ['?int', '?int', '?int']],
+        'distinct' => [0, ['?field']],
+        'required_if' => [2, ['field', 'value']],
+        'required_with' => [1, [], 'field'],
+        'required_without' => [1, [], 'field'],
+        'prohibited_if' => [2, ['field', 'value']],
+        'exclude_if' => [3, ['field', 'value', 'rule']],
+        'when' => [3, ['field', 'value', 'rule', '?rule']],
+        'password' => [0, []],
+        'uploaded_file' => [0, []],
+        'file_size' => [1, ['size', '?size']],
+        'mime_type' => [1, [], 'text'],
+        'file' => [0, ['?size'], 'text'],
+        'exists' => [1, ['text', 'text']],
+        'unique' => [1, ['text', 'text']],
+    ];
+
+    public static function normalize(string $name, array $arguments, bool $legacy = false): array
+    {
+        [$min, $types, $variadic] = array_pad(self::SIGNATURES[$name], 3, null);
+        $count = count($arguments);
+        if ($count < $min || ($variadic === null && $count > count($types))) {
+            throw new InvalidArgumentException('Invalid number of arguments for ' . $name . '.');
+        }
+
+        foreach ($arguments as $index => $value) {
+            $type = $types[$index] ?? $variadic;
+            $nullable = str_starts_with($type, '?');
+            $type = ltrim($type, '?');
+            if ($legacy && $nullable && $value === '') {
+                $value = null;
+            }
+            // Historically file:0,MIME meant no size bound. Call syntax and
+            // named construction distinguish null (unbounded) from zero.
+            if ($legacy && $name === 'file' && $index === 0 && $value === '0') {
+                $value = null;
+            }
+            if ($nullable && $value === null) {
+                $arguments[$index] = null;
+                continue;
+            }
+
+            if ($legacy && is_string($value)) {
+                $value = match ($type) {
+                    'int' => self::integer($value),
+                    'bool' => self::boolean($name, $value),
+                    'value' => in_array($name, ['required_if', 'prohibited_if', 'exclude_if', 'when'], true)
+                        ? self::conditionValue($value) : $value,
+                    default => $value,
+                };
+            }
+
+            $valid = match ($type) {
+                'rule' => $value instanceof RuleInterface,
+                'bool' => is_bool($value),
+                'int' => is_int($value),
+                'text', 'field' => is_string($value) && $value !== '',
+                'date' => (is_string($value) && $value !== '') || $value instanceof DateTimeInterface,
+                'number' => NumericComparator::isNumeric($value),
+                'size' => is_int($value) || (is_string($value) && $value !== ''),
+                'value' => $value === null || is_string($value) || is_int($value) || is_bool($value)
+                    || (is_float($value) && is_finite($value)),
+            };
+
+            if (!$valid) {
+                throw new InvalidArgumentException('Invalid argument ' . ($index + 1) . ' for ' . $name . '.');
+            }
+            if ($type === 'field') {
+                PathSyntax::parse($value, true);
+            }
+            $arguments[$index] = $value;
+        }
+
+        return $arguments;
+    }
+
+    public static function conditionValue(string $value): mixed
+    {
+        return match (strtolower($value)) {
+            'true' => true,
+            'false' => false,
+            'null' => null,
+            default => is_numeric($value)
+                ? (NumberParser::tryParse($value) ?? throw new InvalidArgumentException('Condition number is outside the native range.'))
+                : $value,
+        };
+    }
+
+    private static function integer(string $value): int
+    {
+        if (preg_match('/\A[+-]?[0-9]+\z/', $value) !== 1) {
+            throw new InvalidArgumentException('Expected an integer argument.');
+        }
+        return NumberParser::tryParseInt($value) ?? throw new InvalidArgumentException('Integer argument is outside the native range.');
+    }
+
+    private static function boolean(string $name, string $value): bool
+    {
+        $true = match ($name) {
+            'int', 'boolean' => ['true', '1', 'strict'],
+            'array' => ['true', '1', 'list'],
+            'alpha', 'alpha_num', 'alpha_dash' => ['true', '1', 'ascii'],
+            default => ['true', '1'],
+        };
+        $value = strtolower($value);
+        if (in_array($value, $true, true)) {
+            return true;
+        }
+        if (in_array($value, ['false', '0'], true)) {
+            return false;
+        }
+        throw new InvalidArgumentException('Expected a boolean argument for ' . $name . '.');
+    }
+}

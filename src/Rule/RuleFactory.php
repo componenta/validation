@@ -8,6 +8,8 @@ use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Stdlib\PasswordValidatorInterface;
+use Componenta\Validation\Internal\RuleArguments;
+use Componenta\Validation\Internal\RuleDefinitionParser;
 use Cycle\Database\DatabaseInterface;
 use InvalidArgumentException;
 
@@ -42,6 +44,10 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException('Rule definition cannot be empty.');
         }
 
+        if (RuleDefinitionParser::supports($definition)) {
+            return $this->buildSequence(RuleDefinitionParser::parse($definition));
+        }
+
         $colon = strpos($definition, ':');
         $name = strtolower($colon === false ? $definition : substr($definition, 0, $colon));
         if ($colon !== false && $this->isComposite($name)) {
@@ -49,6 +55,20 @@ final class RuleFactory implements RuleFactoryInterface
         }
 
         return $this->composeLegacy($this->splitByPipe($definition));
+    }
+
+    /** @param non-empty-list<array{name: string, arguments: list<mixed>}> $sequence */
+    private function buildSequence(array $sequence): RuleInterface
+    {
+        $rules = [];
+        foreach ($sequence as $node) {
+            $arguments = [];
+            foreach ($node['arguments'] as $argument) {
+                $arguments[] = is_array($argument) ? $this->buildSequence($argument['rules']) : $argument;
+            }
+            $rules[] = $this->createNamed($node['name'], $arguments);
+        }
+        return RuleComposer::all(...$rules);
     }
 
     /**
@@ -73,7 +93,7 @@ final class RuleFactory implements RuleFactoryInterface
                 if (count($arguments) !== 2 || $arguments[0] === '') {
                     throw new InvalidArgumentException('exclude_if requires a field, expected value and a wrapped rule.');
                 }
-                $guards[] = [$arguments[0], $this->castValue($arguments[1])];
+                $guards[] = [$arguments[0], RuleArguments::conditionValue($arguments[1])];
             } else {
                 $children[] = $part;
             }
@@ -110,7 +130,7 @@ final class RuleFactory implements RuleFactoryInterface
         }
 
         foreach (array_reverse($guards) as [$field, $expected]) {
-            $result = new ExcludeIf($field, $expected, $result);
+            $result = $this->createNamed('exclude_if', [$field, $expected, $result]);
         }
 
         return $result;
@@ -221,6 +241,22 @@ final class RuleFactory implements RuleFactoryInterface
             ? []
             : $this->parseParams(substr($definition, $colon + 1), $name);
 
+        if ($this->usesDefault($name)) {
+            if ($canonical === 'when') {
+                if (count($params) < 2 || count($params) > 3 || !str_contains($params[0], ':')) {
+                    throw new InvalidArgumentException('when requires a condition and one or two branches.');
+                }
+                [$field, $expected] = explode(':', $params[0], 2);
+                $params = [
+                    $field,
+                    RuleArguments::conditionValue($expected),
+                    $this->createRule($params[1]),
+                    isset($params[2]) && $params[2] !== '' ? $this->createRule($params[2]) : null,
+                ];
+            } else {
+                $params = RuleArguments::normalize($canonical, $params, legacy: true);
+            }
+        }
         return $this->createNamed($name, $params);
     }
 
@@ -230,6 +266,9 @@ final class RuleFactory implements RuleFactoryInterface
         $factory = $this->resolveFactory($name) ?? throw new InvalidArgumentException('Unknown rule: ' . $name);
         if (!array_is_list($arguments)) {
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
+        }
+        if ($this->usesDefault($name)) {
+            $arguments = RuleArguments::normalize($this->resolveName($name), $arguments);
         }
         return $factory($arguments);
     }
@@ -295,10 +334,7 @@ final class RuleFactory implements RuleFactoryInterface
             return [$content];
         }
 
-        $children = array_values(array_filter(
-            array_map('trim', explode(',', $content)),
-            static fn (string $child): bool => $child !== '',
-        ));
+        $children = array_map('trim', explode(',', $content));
 
         if (count($children) > 1 && array_all(
             $children,
@@ -343,11 +379,14 @@ final class RuleFactory implements RuleFactoryInterface
             }
 
             $part = trim(substr($content, 0, $separator));
-            if ($part !== '') {
-                $parts[] = $part;
+            if ($part === '') {
+                throw new InvalidArgumentException('Empty rule in pipe sequence.');
             }
-
+            $parts[] = $part;
             $content = substr($content, $separator + 1);
+            if (trim($content) === '') {
+                throw new InvalidArgumentException('A pipe must be followed by a rule.');
+            }
         }
 
         return $parts === [] ? [''] : $parts;
@@ -436,14 +475,14 @@ final class RuleFactory implements RuleFactoryInterface
 
         $this->factories['string'] = static fn (): RuleInterface => new IsString();
         $this->factories['int'] = static fn (array $params): RuleInterface => new IsInt(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1', 'strict'], true),
+            $params[0] ?? false,
         );
         $this->factories['array'] = static fn (array $params): RuleInterface => new IsArray(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1', 'list'], true),
+            $params[0] ?? false,
         );
         $this->factories['numeric'] = static fn (): RuleInterface => new Numeric();
         $this->factories['boolean'] = static fn (array $params): RuleInterface => new IsBoolean(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1', 'strict'], true),
+            $params[0] ?? false,
         );
         $this->alias('integer', 'int');
         $this->alias('is_int', 'int');
@@ -456,53 +495,54 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['url'] = static fn (array $params): RuleInterface => $params === [] ? new Url() : new Url($params);
         $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex((string) ($params[0] ?? throw new InvalidArgumentException('regex requires a pattern.')));
         $this->factories['uuid'] = static fn (array $params): RuleInterface => new Uuid(
-            isset($params[0]) && $params[0] !== '' ? (int) $params[0] : null,
+            $params[0] ?? null,
         );
         $this->factories['alpha'] = static fn (array $params): RuleInterface => new Alpha(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1', 'ascii'], true),
+            $params[0] ?? false,
         );
         $this->factories['alpha_num'] = static fn (array $params): RuleInterface => new AlphaNumeric(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1', 'ascii'], true),
+            $params[0] ?? false,
         );
         $this->factories['alpha_dash'] = static fn (array $params): RuleInterface => new AlphaDash(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1', 'ascii'], true),
+            $params[0] ?? false,
         );
         $this->factories['length'] = static fn (array $params): RuleInterface => new Length(
-            min: isset($params[0]) && $params[0] !== '' ? (int) $params[0] : null,
-            max: isset($params[1]) && $params[1] !== '' ? (int) $params[1] : null,
+            min: $params[0] ?? null,
+            max: $params[1] ?? null,
+            exact: $params[2] ?? null,
         );
         $this->factories['phone'] = static fn (array $params): RuleInterface => new Phone(
-            isset($params[0]) && $params[0] !== '' ? (string) $params[0] : null,
+            $params[0] ?? null,
         );
 
         $this->factories['range'] = fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) && $params[0] !== '' ? $this->numericBound((string) $params[0]) : null,
-            max: isset($params[1]) && $params[1] !== '' ? $this->numericBound((string) $params[1]) : null,
+            min: isset($params[0]) ? $this->numericBound($params[0]) : null,
+            max: isset($params[1]) ? $this->numericBound($params[1]) : null,
         );
         $this->factories['min'] = fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) && $params[0] !== '' ? $this->numericBound((string) $params[0]) : null,
+            min: isset($params[0]) ? $this->numericBound($params[0]) : null,
         );
         $this->factories['max'] = fn (array $params): RuleInterface => new Range(
-            max: isset($params[0]) && $params[0] !== '' ? $this->numericBound((string) $params[0]) : null,
+            max: isset($params[0]) ? $this->numericBound($params[0]) : null,
         );
         $this->factories['positive'] = static fn (array $params): RuleInterface => new Positive(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1'], true),
+            $params[0] ?? false,
         );
         $this->factories['negative'] = static fn (array $params): RuleInterface => new Negative(
-            isset($params[0]) && in_array(strtolower((string) $params[0]), ['true', '1'], true),
+            $params[0] ?? false,
         );
 
         $this->factories['equals'] = static fn (array $params): RuleInterface => new Equals(
             (string) ($params[0] ?? throw new InvalidArgumentException('equals requires field.')),
-            !isset($params[1]) || !in_array(strtolower((string) $params[1]), ['false', '0'], true),
+            $params[1] ?? true,
         );
         $this->factories['not_equals'] = static fn (array $params): RuleInterface => new NotEquals(
             (string) ($params[0] ?? throw new InvalidArgumentException('not_equals requires field.')),
-            !isset($params[1]) || !in_array(strtolower((string) $params[1]), ['false', '0'], true),
+            $params[1] ?? true,
         );
         $this->factories['gt'] = static fn (array $params): RuleInterface => new GreaterThan(
             (string) ($params[0] ?? throw new InvalidArgumentException('gt requires field.')),
-            isset($params[1]) && in_array(strtolower((string) $params[1]), ['true', '1'], true),
+            $params[1] ?? false,
         );
         $this->factories['gte'] = static fn (array $params): RuleInterface => new GreaterThan(
             (string) ($params[0] ?? throw new InvalidArgumentException('gte requires field.')),
@@ -510,7 +550,7 @@ final class RuleFactory implements RuleFactoryInterface
         );
         $this->factories['lt'] = static fn (array $params): RuleInterface => new LessThan(
             (string) ($params[0] ?? throw new InvalidArgumentException('lt requires field.')),
-            isset($params[1]) && in_array(strtolower((string) $params[1]), ['true', '1'], true),
+            $params[1] ?? false,
         );
         $this->factories['lte'] = static fn (array $params): RuleInterface => new LessThan(
             (string) ($params[0] ?? throw new InvalidArgumentException('lte requires field.')),
@@ -524,36 +564,37 @@ final class RuleFactory implements RuleFactoryInterface
         );
         $this->factories['before'] = static fn (array $params): RuleInterface => new Before(
             $params[0] ?? throw new InvalidArgumentException('before requires date.'),
-            isset($params[1]) && in_array(strtolower((string) $params[1]), ['true', '1'], true),
-            isset($params[2]) && $params[2] !== '' ? (int) $params[2] : 0,
+            $params[1] ?? false,
+            $params[2] ?? 0,
         );
         $this->factories['before_or_equal'] = static fn (array $params): RuleInterface => new Before(
             $params[0] ?? throw new InvalidArgumentException('before_or_equal requires date.'),
             orEqual: true,
-            graceMinutes: isset($params[1]) && $params[1] !== '' ? (int) $params[1] : 0,
+            graceMinutes: $params[1] ?? 0,
         );
         $this->factories['after'] = static fn (array $params): RuleInterface => new After(
             $params[0] ?? throw new InvalidArgumentException('after requires date.'),
-            isset($params[1]) && in_array(strtolower((string) $params[1]), ['true', '1'], true),
-            isset($params[2]) && $params[2] !== '' ? (int) $params[2] : 0,
+            $params[1] ?? false,
+            $params[2] ?? 0,
         );
         $this->factories['after_or_equal'] = static fn (array $params): RuleInterface => new After(
             $params[0] ?? throw new InvalidArgumentException('after_or_equal requires date.'),
             orEqual: true,
-            graceMinutes: isset($params[1]) && $params[1] !== '' ? (int) $params[1] : 0,
+            graceMinutes: $params[1] ?? 0,
         );
 
         $this->factories['count'] = static fn (array $params): RuleInterface => new Count(
-            min: isset($params[0]) && $params[0] !== '' ? (int) $params[0] : null,
-            max: isset($params[1]) && $params[1] !== '' ? (int) $params[1] : null,
+            min: $params[0] ?? null,
+            max: $params[1] ?? null,
+            exact: $params[2] ?? null,
         );
         $this->factories['distinct'] = static fn (array $params): RuleInterface => new Distinct(
-            isset($params[0]) && $params[0] !== '' ? (string) $params[0] : null,
+            $params[0] ?? null,
         );
 
         $this->factories['required_if'] = fn (array $params): RuleInterface => new RequiredIf(
             (string) ($params[0] ?? throw new InvalidArgumentException('required_if requires field.')),
-            $this->castValue((string) ($params[1] ?? throw new InvalidArgumentException('required_if requires value.'))),
+            $params[1],
         );
         $this->factories['required_with'] = static fn (array $params): RuleInterface => $params === []
             ? throw new InvalidArgumentException('required_with requires fields.')
@@ -563,7 +604,7 @@ final class RuleFactory implements RuleFactoryInterface
             : new RequiredWithout(array_map('strval', $params));
         $this->factories['prohibited_if'] = fn (array $params): RuleInterface => new ProhibitedIf(
             (string) ($params[0] ?? throw new InvalidArgumentException('prohibited_if requires field.')),
-            $this->castValue((string) ($params[1] ?? throw new InvalidArgumentException('prohibited_if requires value.'))),
+            $params[1],
         );
         $this->factories['exclude_if'] = static fn (array $params): RuleInterface => count($params) === 3 && is_string($params[0]) && $params[2] instanceof RuleInterface
             ? new ExcludeIf($params[0], $params[1], $params[2])
@@ -590,7 +631,7 @@ final class RuleFactory implements RuleFactoryInterface
 
         $this->factories['file'] = function (array $params): RuleInterface {
             $rules = [new UploadedFile()];
-            if (isset($params[0]) && $params[0] !== '' && $params[0] !== '0') {
+            if (isset($params[0])) {
                 $rules[] = new FileSize(max: FileSize::parseSize((string) $params[0]));
             }
 
@@ -621,10 +662,13 @@ final class RuleFactory implements RuleFactoryInterface
     }
 
     /** Retain exact decimal bounds when native representation would change their value. */
-    private function numericBound(string $value): int|float|string
+    private function numericBound(int|float|string $value): int|float|string
     {
         if (!NumericComparator::isNumeric($value)) {
             throw new InvalidArgumentException('Invalid numeric bound.');
+        }
+        if (!is_string($value)) {
+            return $value;
         }
         $parsed = NumberParser::tryParse($value);
         return $parsed !== null && NumericComparator::compare($parsed, $value) === 0
@@ -632,39 +676,10 @@ final class RuleFactory implements RuleFactoryInterface
             : $value;
     }
 
-    private function toNumber(string $value): int|float
-    {
-        if (!is_numeric($value)) {
-            throw new InvalidArgumentException(sprintf('Invalid numeric bound: "%s".', $value));
-        }
-
-        return $value + 0;
-    }
-
-    private function castValue(string $value): mixed
-    {
-        $lower = strtolower($value);
-
-        return match (true) {
-            $lower === 'true' => true,
-            $lower === 'false' => false,
-            $lower === 'null' => null,
-            is_numeric($value) => $this->toNumber($value),
-            default => $value,
-        };
-    }
-
-    /** @param list<RuleInterface|string> $params */
+    /** @param list<mixed> $params */
     private function createWhenRule(array $params): When
     {
-        $condition = (string) ($params[0] ?? throw new InvalidArgumentException('when requires condition (field:value).'));
-        $then = (string) ($params[1] ?? throw new InvalidArgumentException('when requires then rules.'));
-        $else = isset($params[2]) && $params[2] !== '' ? (string) $params[2] : null;
-
-        return new When(
-            $condition,
-            $this->createRule($then),
-            $else === null ? null : $this->createRule($else),
-        );
+        [$field, $expected, $then] = $params;
+        return When::forField($field, $expected, $then, $params[3] ?? null);
     }
 }

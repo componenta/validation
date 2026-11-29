@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Componenta\Validation\Tests;
+
+use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Rule\AllOf;
+use Componenta\Validation\Rule\Email;
+use Componenta\Validation\Rule\In;
+use Componenta\Validation\Rule\Length;
+use Componenta\Validation\Rule\Nullable;
+use Componenta\Validation\Rule\Required;
+use Componenta\Validation\Rule\RuleFactory;
+use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Rule\When;
+use Componenta\Validation\Validator;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class RuleDefinitionParserTest extends TestCase
+{
+    #[DataProvider('definitions')]
+    public function testCallGrammarMatchesProgrammaticRules(string $definition, RuleInterface $rule, array $cases): void
+    {
+        $factory = new RuleFactory();
+        $actual = new Validator(['value' => $factory->createRule($definition)]);
+        $control = new Validator(['value' => $rule]);
+        foreach ($cases as $data) {
+            $expected = $control->validate($data);
+            $result = $actual->validate($data);
+            if ($expected === true) {
+                self::assertTrue($result);
+            } else {
+                self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+                self::assertSame($expected->toArray(), $result->toArray());
+            }
+        }
+    }
+
+    public static function definitions(): iterable
+    {
+        yield 'typed literals' => ['in("001",1,true,null)', new In(['001', 1, true, null]), [
+            ['value' => '001'], ['value' => 1], ['value' => true], ['value' => null], ['value' => '1'], ['value' => false], [],
+        ]];
+        yield 'scoped wrapper' => ['required|nullable(email)', new AllOf(new Required(), new Nullable(new Email())), [
+            [], ['value' => null], ['value' => 'a@example.com'], ['value' => 'bad'],
+        ]];
+        yield 'nested pipe and parameters' => ['nullable(allof(email,length(1,255)))', new Nullable(new AllOf(new Email(), new Length(1, 255))), [
+            ['value' => null], ['value' => 'a@example.com'], ['value' => 'bad'], [],
+        ]];
+        yield 'typed condition string' => ['when("mode","001",required,email)', When::forField('mode', '001', new Required(), new Email()), [
+            ['mode' => '001'], ['mode' => '001', 'value' => 'x'], ['mode' => 1, 'value' => 'x'], ['mode' => 1, 'value' => 'a@example.com'],
+        ]];
+        yield 'exact length' => ['length(null,null,3)', new Length(exact: 3), [['value' => 'abc'], ['value' => 'a'], []]];
+    }
+
+    public function testNestedGroupsAndQuotedDelimiters(): void
+    {
+        $factory = new RuleFactory();
+        $validator = new Validator(['value' => $factory->createRule('arrayof(oneof(in("a,b|c","a(b)","a\"b"),regex("~^(red|blue){1,3}$~"))|length(1,20))')]);
+        self::assertTrue($validator->validate(['value' => ['a,b|c', 'a(b)', 'a"b', 'redblue']]));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => ['a,b|c', 'green']]));
+    }
+
+    public function testCustomFactoryReceivesTypedArgumentsAndNestedRules(): void
+    {
+        $factory = new RuleFactory();
+        $factory->register(['capture', 'example'], static function (array $args): RuleInterface {
+            self::assertSame(['001', 1, false, null], array_slice($args, 0, 4));
+            self::assertInstanceOf(Email::class, $args[4]);
+            return $args[4];
+        });
+        self::assertInstanceOf(Email::class, $factory->createRule('example("001",1,false,null,email)'));
+        self::assertInstanceOf(Email::class, $factory->createNamed('capture', ['001', 1, false, null, new Email()]));
+    }
+
+    #[DataProvider('invalidDefinitions')]
+    public function testInvalidDefinitionsFailInsteadOfDroppingConstraints(string $definition): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new RuleFactory())->createRule($definition);
+    }
+
+    public static function invalidDefinitions(): iterable
+    {
+        foreach ([
+            'required|', '|required', 'required||email', 'required:ignored',
+            'length:garbage,3', 'length:1,2,3,4', 'length:1.5,3', 'int:maybe',
+            'oneof:email,,url', 'arrayof()', 'nullable()', 'sometimes()',
+            'arrayof(email,required)', 'oneof()', 'required(1)', 'length(true,3)',
+            'length(1,2,3,4)', 'length(1,2,)', 'length(1,2', 'length(1,2))',
+            'length(1,2)|', 'length(1,2)||email', 'in("unterminated)',
+            'in("bad\q")', 'in(1e999)', 'in(1e-999)', 'in(92233720368547758080)',
+            'in(0.100000000000000000001)', 'in(email)', 'required_if("mode")',
+            'exclude_if("mode",true)', 'when("mode",true)', 'when("mode",true,"required")',
+            'nullable(email)|required:ignored',
+        ] as $definition) {
+            yield [$definition];
+        }
+    }
+
+    public function testConditionValuesAreNotReinterpreted(): void
+    {
+        $factory = new RuleFactory();
+        $validator = new Validator(['value' => $factory->createRule('required_if("mode","true")')]);
+        self::assertTrue($validator->validate(['mode' => true]));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['mode' => 'true']));
+
+        $validator = new Validator(['value' => $factory->createRule('required_if("mode",null)')]);
+        self::assertTrue($validator->validate([]));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['mode' => null]));
+    }
+
+    public function testSyntaxIsValidatedBeforeCallingCustomFactories(): void
+    {
+        $factory = new RuleFactory();
+        $calls = 0;
+        $factory->register('observe', static function () use (&$calls): RuleInterface {
+            ++$calls;
+            return new Required();
+        });
+        try {
+            $factory->createRule('observe()|oneof(email,)');
+            self::fail('Invalid trailing syntax was accepted.');
+        } catch (InvalidArgumentException) {
+            self::assertSame(0, $calls);
+        }
+    }
+}
