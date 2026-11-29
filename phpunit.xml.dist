@@ -4,6 +4,7 @@
          bootstrap="tests/bootstrap.php"
          cacheDirectory=".phpunit.cache"
          displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnPhpunitNotices="true"
          colors="true">
     <testsuites>
         <testsuite name="validation">

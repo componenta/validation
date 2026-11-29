@@ -69,7 +69,7 @@ final class ImageRuleContractTest extends TestCase
         $stream->method('isReadable')->willReturn(true);
         $stream->method('isSeekable')->willReturn(false);
         $stream->expects(self::never())->method('read');
-        $upload = $this->createMock(UploadedFileInterface::class);
+        $upload = $this->createStub(UploadedFileInterface::class);
         $upload->method('getError')->willReturn(UPLOAD_ERR_OK);
         $upload->method('getStream')->willReturn($stream);
         $this->expectException(RuntimeException::class);
@@ -123,7 +123,7 @@ final class ImageRuleContractTest extends TestCase
     {
         $position = (object) ['value' => $offset];
         $read = (object) ['value' => 0];
-        $stream = $this->createMock(StreamInterface::class);
+        $stream = $this->createStub(StreamInterface::class);
         $stream->method('isReadable')->willReturn(true);
         $stream->method('isSeekable')->willReturn(true);
         $stream->method('tell')->willReturnCallback(static fn (): int => $position->value);
