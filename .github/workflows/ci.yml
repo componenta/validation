@@ -11,6 +11,8 @@ jobs:
   test:
     name: PHP ${{ matrix.php }} / Config ${{ matrix.pair.config }} / Detector ${{ matrix.pair.detector }}
     runs-on: ubuntu-latest
+    env:
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
     strategy:
       fail-fast: false
       matrix:
@@ -28,7 +30,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring
-          coverage: none
+          coverage: ${{ matrix.php == '8.5' && matrix.pair.detector == '3' && 'pcov' || 'none' }}
           tools: composer:v2
 
       - run: composer validate --strict
@@ -66,3 +68,13 @@ jobs:
       - run: composer show componenta/mimetype-detector
       - run: composer test
       - run: composer audit --no-dev
+
+      - name: Benchmark validation workloads
+        if: matrix.php == '8.5' && matrix.pair.detector == '3'
+        run: php -d pcov.enabled=0 tools/benchmark.php
+      - name: Measure line coverage
+        if: matrix.php == '8.5' && matrix.pair.detector == '3'
+        run: composer coverage
+      - name: Measure mutation score
+        if: matrix.php == '8.5' && matrix.pair.detector == '3'
+        run: composer mutation

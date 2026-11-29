@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+use Componenta\Validation\Context;
+use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\History;
+use Componenta\Validation\Rule\AllOf;
+use Componenta\Validation\Rule\Distinct;
+use Componenta\Validation\Rule\Email;
+use Componenta\Validation\Rule\IsInt;
+use Componenta\Validation\Rule\Required;
+use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Validator;
+
+function measure(string $name, int $size, Closure $operation): void
+{
+    // Setup is outside the measured operation. Warm-up and all samples verify
+    // the expected result; timing an unexpectedly skipped validation is invalid.
+    $operation();
+    $samples = [];
+    $peak = 0;
+    for ($i = 0; $i < 7; ++$i) {
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $baseline = memory_get_usage();
+        $start = hrtime(true);
+        $operation();
+        $samples[] = (hrtime(true) - $start) / 1_000_000;
+        $peak = max($peak, memory_get_peak_usage() - $baseline);
+    }
+    sort($samples);
+    printf("%-24s %6d %10.3f ms %10.1f KiB\n", $name, $size, $samples[3], $peak / 1024);
+}
+
+function requireSuccess(mixed $value): void
+{
+    if ($value !== true) {
+        throw new RuntimeException('Benchmark workload did not validate successfully.');
+    }
+}
+
+printf("PHP %s; median of 7 samples; peak extra allocated memory\n", PHP_VERSION);
+foreach ([100, 1000, 10000] as $size) {
+    $data = [];
+    $rules = [];
+    $required = new Required();
+    for ($i = 0; $i < $size; ++$i) {
+        $key = 'field_' . $i;
+        $data[$key] = $i;
+        $rules[$key] = $required;
+    }
+    $flat = new Validator($rules);
+    measure('flat exact', $size, static fn () => requireSuccess($flat->validate($data)));
+
+    $items = [];
+    for ($i = 0; $i < $size; ++$i) {
+        $items[] = ['sku' => $i, 'email' => 'a@example.com'];
+    }
+    $nested = new Validator(['items.*.sku' => new IsInt(true), 'items.*.email' => new Email()]);
+    measure('nested wildcard', $size, static fn () => requireSuccess($nested->validate(['items' => $items])));
+
+    $observer = new class implements RuleInterface {
+        public string $name { get => 'history_observer'; }
+        public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
+        {
+            if ($field->value > 0 && $context->history->lastField !== 'field_' . ($field->value - 1)) {
+                throw new RuntimeException('History was not preserved.');
+            }
+            return true;
+        }
+    };
+    $historyValidator = new Validator(array_fill_keys(array_keys($data), $observer));
+    measure('history last field', $size, static fn () => requireSuccess($historyValidator->validate($data)));
+
+    $values = range(0, $size - 1);
+    $distinct = new Distinct();
+    measure('distinct integers', $size, static fn () => requireSuccess($distinct($values)));
+
+    $errors = new Validator(['value' => new AllOf(...array_fill(0, $size, $required))]);
+    measure('same-path failures', $size, static function () use ($errors, $size): void {
+        $result = $errors->validate([]);
+        if (!$result instanceof ErrorMessageCollectorInterface || count($result) !== $size) {
+            throw new RuntimeException('Incorrect failure count.');
+        }
+    });
+}
