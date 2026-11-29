@@ -483,6 +483,12 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['hostname'] = static fn (array $params): RuleInterface => new Hostname();
         $this->factories['mac_address'] = static fn (array $params): RuleInterface => new MacAddress();
         $this->factories['hex_color'] = static fn (array $params): RuleInterface => new HexColor();
+        $this->factories['semver'] = static fn (): RuleInterface => new SemVer();
+        $this->factories['ulid'] = static fn (): RuleInterface => new Ulid();
+        $this->factories['luhn'] = static fn (): RuleInterface => new Luhn();
+        $this->factories['isbn'] = static fn (): RuleInterface => new Isbn();
+        $this->factories['bic'] = static fn (): RuleInterface => new Bic();
+        $this->factories['file_extension'] = static fn (array $params): RuleInterface => new FileExtension(...$params);
         $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
         $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
         $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal($params[0]);

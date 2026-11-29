@@ -61,6 +61,11 @@ final class AdditionalRuleContractTest extends TestCase
         yield ['hex_color', 'hex_color', ['#abc', '#abcd', '#00ff00', '#AABBCCDD'], ['abc', '#ab', '#abcde', '#abcdefg', '#abcdz', '#aabbccdde', "#abc\n", null]];
         yield ['declined', 'declined', [false, 0, '0', 'false', 'OFF', 'No'], [true, 1, '1', 'yes', ' false', 0.0, '', null]];
         yield ['prohibited', 'prohibited', [null, '', ' ', []], [false, 0, '0', [null], 'x']];
+        yield ['semver', 'semver', ['0.0.0', '1.2.3', '1.0.0-0.3.7', '1.0.0-x-y-z.--', '1.0.0-alpha.1+001', '9999999999999999999999999.1.0', '1.0.0-01a'], ['v1.2.3', '1.2', '01.2.3', '1.02.3', '1.2.03', '1.0.0-01', '1.0.0-', '1.0.0+', '1.0.0-a..b', '1.0.0+a+b', '1.0.0-ä', "1.0.0\n", 123, null]];
+        yield ['ulid', 'ulid', ['01ARZ3NDEKTSV4RRFFQ69G5FAV', '01arz3ndektsv4rrffq69g5fav', str_repeat('0', 26), '7' . str_repeat('Z', 25)], ['8' . str_repeat('0', 25), str_repeat('0', 25), str_repeat('0', 27), '0' . str_repeat('I', 25), '0' . str_repeat('L', 25), '0' . str_repeat('O', 25), '0' . str_repeat('U', 25), "0" . str_repeat('0', 24) . "\n", 0, null]];
+        yield ['luhn', 'luhn', ['79927398713', '059', '00', '18'], ['79927398714', '0', '', '7992 7398713', '7992739871x', '１２３', 79927398713, null]];
+        yield ['isbn', 'isbn', ['0306406152', '097522980X', '9780306406157', '9791090636071'], ['0306406153', '097522980x', '9780306406158', '9790000000001', '978-0-306-40615-7', '1234567890128', '123X567890', '030640615', null, 306406152]];
+        yield ['bic', 'bic', ['DEUTDEFF', 'DEUTDEFF500', 'A1B2SE2XABC'], ['DEUTDE', 'DEUTDEFF50', 'deutdeff', 'DEUT12FF', 'DEUTDE-F', 'DEUTDEFF5000', "DEUTDEFF\n", null]];
         yield ['literal("001")', 'literal', ['001'], [1, '1', 1.0, true, '01', null]];
     }
 

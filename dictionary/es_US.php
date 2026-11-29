@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.semver' => 'El valor debe ser una versión SemVer válida.',
+    'validation.ulid' => 'El valor debe ser un ULID válido.',
+    'validation.luhn' => 'La suma de control de Luhn debe ser válida.',
+    'validation.isbn' => 'El valor debe ser un ISBN válido sin separadores.',
+    'validation.bic' => 'El valor debe tener un formato BIC válido.',
+    'validation.file_extension' => 'El nombre del archivo debe tener una extensión permitida.',
     'validation.starts_with' => 'El valor debe comenzar con un prefijo permitido.',
     'validation.ends_with' => 'El valor debe terminar con un sufijo permitido.',
     'validation.contains' => 'El valor debe contener una subcadena permitida.',

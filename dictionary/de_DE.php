@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.semver' => 'Der Wert muss eine gültige SemVer-Version sein.',
+    'validation.ulid' => 'Der Wert muss eine gültige ULID sein.',
+    'validation.luhn' => 'Die Luhn-Prüfsumme muss gültig sein.',
+    'validation.isbn' => 'Der Wert muss eine gültige ISBN ohne Trennzeichen sein.',
+    'validation.bic' => 'Der Wert muss ein gültiges BIC-Format haben.',
+    'validation.file_extension' => 'Der Client-Dateiname muss eine erlaubte Erweiterung haben.',
     'validation.starts_with' => 'Der Wert muss mit einem erlaubten Präfix beginnen.',
     'validation.ends_with' => 'Der Wert muss mit einem erlaubten Suffix enden.',
     'validation.contains' => 'Der Wert muss eine erlaubte Teilzeichenfolge enthalten.',

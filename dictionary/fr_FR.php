@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.semver' => 'La valeur doit être une version SemVer valide.',
+    'validation.ulid' => 'La valeur doit être un ULID valide.',
+    'validation.luhn' => 'La somme de contrôle de Luhn doit être valide.',
+    'validation.isbn' => 'La valeur doit être un ISBN valide sans séparateurs.',
+    'validation.bic' => 'La valeur doit respecter le format BIC.',
+    'validation.file_extension' => 'Le nom du fichier client doit avoir une extension autorisée.',
     'validation.starts_with' => 'La valeur doit commencer par un préfixe autorisé.',
     'validation.ends_with' => 'La valeur doit se terminer par un suffixe autorisé.',
     'validation.contains' => 'La valeur doit contenir une sous-chaîne autorisée.',

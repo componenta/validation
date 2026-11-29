@@ -1,6 +1,12 @@
 <?php
 
 return [
+    'validation.semver' => 'The value must be a valid semantic version.',
+    'validation.ulid' => 'The value must be a valid ULID.',
+    'validation.luhn' => 'The value must have a valid Luhn checksum.',
+    'validation.isbn' => 'The value must be a valid compact ISBN.',
+    'validation.bic' => 'The value must have a valid BIC format.',
+    'validation.file_extension' => 'The client filename must have an allowed extension.',
     'validation.starts_with' => 'The value must start with an allowed prefix.',
     'validation.ends_with' => 'The value must end with an allowed suffix.',
     'validation.contains' => 'The value must contain an allowed substring.',
