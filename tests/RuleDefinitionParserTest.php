@@ -128,4 +128,41 @@ final class RuleDefinitionParserTest extends TestCase
             self::assertSame(0, $calls);
         }
     }
+
+    #[DataProvider('nestedDefinitions')]
+    public function testBothDialectsEnforceTheSameNestingBoundary(string $accepted, string $rejected): void
+    {
+        $factory = new RuleFactory();
+        $rule = $factory->createRule($accepted);
+        self::assertInstanceOf(RuleInterface::class, $rule);
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Rule nesting limit exceeded.');
+        $factory->createRule($rejected);
+    }
+
+    public static function nestedDefinitions(): iterable
+    {
+        yield 'call syntax' => [
+            str_repeat('arrayof(', 64) . 'required' . str_repeat(')', 64),
+            str_repeat('arrayof(', 65) . 'required' . str_repeat(')', 65),
+        ];
+        yield 'legacy colon syntax' => [
+            str_repeat('arrayof:', 64) . 'required',
+            str_repeat('arrayof:', 65) . 'required',
+        ];
+        yield 'legacy suffix modifiers' => [
+            str_repeat('nullable|', 64) . 'email',
+            str_repeat('nullable|', 65) . 'email',
+        ];
+        yield 'mixed nested dialects' => [
+            str_repeat('arrayof:', 32) . str_repeat('arrayof(', 32) . 'required' . str_repeat(')', 32),
+            str_repeat('arrayof:', 32) . str_repeat('arrayof(', 33) . 'required' . str_repeat(')', 33),
+        ];
+    }
+
+    public function testExplicitEmptyLegacyElseBranchIsRejected(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new RuleFactory())->createRule('when:enabled:true,required,');
+    }
 }

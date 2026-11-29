@@ -41,22 +41,35 @@ final class RuleFactory implements RuleFactoryInterface
 
     public function createRule(string $definition): RuleInterface
     {
+        return $this->createDefinition($definition, 0);
+    }
+
+    private function createDefinition(string $definition, int $depth): RuleInterface
+    {
+        self::assertDepth($depth);
         $definition = trim($definition);
         if ($definition === '') {
             throw new InvalidArgumentException('Rule definition cannot be empty.');
         }
 
         if (RuleDefinitionParser::supports($definition)) {
-            return $this->buildSequence(RuleDefinitionParser::parse($definition));
+            return $this->buildSequence(RuleDefinitionParser::parse($definition, $depth));
         }
 
         $colon = strpos($definition, ':');
         $name = strtolower($colon === false ? $definition : substr($definition, 0, $colon));
         if ($colon !== false && $this->isComposite($name)) {
-            return $this->createSingleRule($definition);
+            return $this->createSingleRule($definition, $depth);
         }
 
-        return $this->composeLegacy($this->splitByPipe($definition));
+        return $this->composeLegacy($this->splitByPipe($definition), $depth);
+    }
+
+    private static function assertDepth(int $depth): void
+    {
+        if ($depth > RuleDefinitionParser::MAX_DEPTH) {
+            throw new InvalidArgumentException('Rule nesting limit exceeded.');
+        }
     }
 
     /** @param non-empty-list<array{name: string, arguments: list<mixed>}> $sequence */
@@ -80,7 +93,7 @@ final class RuleFactory implements RuleFactoryInterface
      *
      * @param non-empty-list<string> $parts
      */
-    private function composeLegacy(array $parts, ?string $group = null): RuleInterface
+    private function composeLegacy(array $parts, int $depth, ?string $group = null): RuleInterface
     {
         $guards = [];
         $children = [];
@@ -104,14 +117,22 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException('A modifier requires a wrapped rule.');
         }
 
+        // Prefix guards and suffix modifiers also create nested runtime
+        // rules, even though the legacy pipe syntax has no parentheses.
+        $guardDepth = $depth + count($guards);
+        self::assertDepth($guardDepth);
         if ($group === null || $group === 'allof') {
+            $childDepth = $guardDepth;
             $prepared = [];
             foreach ($children as $part) {
                 $name = strtolower($part);
                 $canonical = $this->resolveName($name);
-                $prepared[] = in_array($canonical, ['nullable', 'sometimes'], true) && $this->usesDefault($name)
-                    ? $canonical
-                    : $this->createSingleRule($part);
+                if (in_array($canonical, ['nullable', 'sometimes'], true) && $this->usesDefault($name)) {
+                    self::assertDepth(++$childDepth);
+                    $prepared[] = $canonical;
+                } else {
+                    $prepared[] = $this->createSingleRule($part, $childDepth);
+                }
             }
             $rules = [];
             foreach (array_reverse($prepared) as $part) {
@@ -119,15 +140,15 @@ final class RuleFactory implements RuleFactoryInterface
                     if ($rules === []) {
                         throw new InvalidArgumentException($part . ' requires a following rule.');
                     }
-                    $inner = RuleComposer::all(...$rules);
+                    $inner = RuleComposer::all(...array_reverse($rules));
                     $rules = [$part === 'nullable' ? new Nullable($inner) : new Sometimes($inner)];
                 } else {
-                    array_unshift($rules, $part);
+                    $rules[] = $part;
                 }
             }
-            $result = RuleComposer::all(...$rules);
+            $result = RuleComposer::all(...array_reverse($rules));
         } else {
-            $rules = array_map($this->createRule(...), $children);
+            $rules = array_map(fn (string $child): RuleInterface => $this->createDefinition($child, $guardDepth), $children);
             $result = $this->createNamed($group, $rules);
         }
 
@@ -221,8 +242,9 @@ final class RuleFactory implements RuleFactoryInterface
         return $rules;
     }
 
-    private function createSingleRule(string $definition): RuleInterface
+    private function createSingleRule(string $definition, int $depth): RuleInterface
     {
+        self::assertDepth($depth);
         $definition = trim($definition);
 
         $colon = strpos($definition, ':');
@@ -236,24 +258,26 @@ final class RuleFactory implements RuleFactoryInterface
         if ($colon !== false && $this->usesDefault($name)
             && in_array($canonical, ['allof', 'oneof', 'sequential'], true)
         ) {
-            return $this->composeLegacy($this->splitCompositeRules(substr($definition, $colon + 1)), $canonical);
+            return $this->composeLegacy($this->splitCompositeRules(substr($definition, $colon + 1)), $depth + 1, $canonical);
         }
 
         $params = $colon === false
             ? []
-            : $this->parseParams(substr($definition, $colon + 1), $name);
+            : $this->parseParams(substr($definition, $colon + 1), $name, $depth);
 
         if ($this->usesDefault($name)) {
             if ($canonical === 'when') {
-                if (count($params) < 2 || count($params) > 3 || !str_contains($params[0], ':')) {
+                if (count($params) < 2 || count($params) > 3 || !str_contains($params[0], ':')
+                    || (count($params) === 3 && $params[2] === '')
+                ) {
                     throw new InvalidArgumentException('when requires a condition and one or two branches.');
                 }
                 [$field, $expected] = explode(':', $params[0], 2);
                 $params = [
                     $field,
                     RuleArguments::conditionValue($expected),
-                    $this->createRule($params[1]),
-                    isset($params[2]) && $params[2] !== '' ? $this->createRule($params[2]) : null,
+                    $this->createDefinition($params[1], $depth + 1),
+                    isset($params[2]) ? $this->createDefinition($params[2], $depth + 1) : null,
                 ];
             } else {
                 $params = RuleArguments::normalize($canonical, $params, legacy: true);
@@ -302,7 +326,7 @@ final class RuleFactory implements RuleFactoryInterface
     }
 
     /** @return list<RuleInterface|string> */
-    private function parseParams(string $content, string $parentRule): array
+    private function parseParams(string $content, string $parentRule, int $depth): array
     {
         $name = $this->resolveName($parentRule);
         if (in_array($name, ['regex', 'not_regex'], true)) {
@@ -311,10 +335,10 @@ final class RuleFactory implements RuleFactoryInterface
 
         $nested = $this->isComposite($parentRule);
         if ($nested && in_array($name, ['arrayof', 'array_of', 'nullable', 'sometimes'], true)) {
-            return [$this->createRule($content)];
+            return [$this->createDefinition($content, $depth + 1)];
         }
         if ($nested) {
-            return array_map($this->createRule(...), $this->splitCompositeRules($content));
+            return array_map(fn (string $child): RuleInterface => $this->createDefinition($child, $depth + 1), $this->splitCompositeRules($content));
         }
 
         return $this->splitByComma($content);

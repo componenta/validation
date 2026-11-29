@@ -44,7 +44,7 @@ Nullable only skips an explicitly present null. Sometimes only skips a missing f
 
 ## Declarative syntax and strict parameters
 
-Prefer explicit call syntax: `required|nullable(email)`, `length(5,255)`, `in("001",1,true,null)`, `when("status","published",required,email)`. Legacy colon syntax is parsed separately. Invalid arity, invalid types, incomplete modifiers and empty pipe members now fail instead of being ignored or coerced. Strings in call syntax are double-quoted JSON strings; use quoted exact decimal bounds when a number does not fit native numeric representation.
+Prefer explicit call syntax: `required|nullable(email)`, `length(5,255)`, `in("001",1,true,null)`, `when("status","published",required,email)`. Legacy colon syntax is parsed separately. Invalid arity, invalid types, incomplete modifiers and empty pipe members now fail instead of being ignored or coerced. Both declarative dialects reject nesting beyond 64 levels, including legacy nested modifiers. An explicitly supplied empty legacy else branch is invalid. Strings in call syntax are double-quoted JSON strings; use quoted exact decimal bounds when a number does not fit native numeric representation.
 
 For a file rule, an explicit null maximum means no size limit; an explicit zero in call syntax means a zero-byte maximum. The legacy colon form retains its historical zero sentinel.
 

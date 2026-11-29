@@ -13,6 +13,8 @@ use JsonException;
  */
 final class RuleDefinitionParser
 {
+    public const int MAX_DEPTH = 64;
+
     private int $offset = 0;
 
     private function __construct(private readonly string $source) {}
@@ -25,10 +27,10 @@ final class RuleDefinitionParser
     }
 
     /** @return non-empty-list<array{name: string, arguments: list<mixed>}> */
-    public static function parse(string $definition): array
+    public static function parse(string $definition, int $depth = 0): array
     {
         $parser = new self($definition);
-        $rules = $parser->sequence(0);
+        $rules = $parser->sequence($depth);
         if ($parser->peek() !== null) {
             throw $parser->syntaxError('Unexpected token.');
         }
@@ -38,7 +40,7 @@ final class RuleDefinitionParser
     /** @return non-empty-list<array{name: string, arguments: list<mixed>}> */
     private function sequence(int $depth): array
     {
-        if ($depth > 64) {
+        if ($depth > self::MAX_DEPTH) {
             throw $this->syntaxError('Rule nesting limit exceeded.');
         }
 
