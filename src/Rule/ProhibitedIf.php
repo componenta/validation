@@ -3,12 +3,10 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * ProhibitedIf rule: field must be empty/missing if another field has a specific value.
@@ -52,9 +50,10 @@ final class ProhibitedIf implements RuleInterface
         return !ValuePresence::isFilled($value);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $other = FieldResolver::fromContext($context, $this->otherField);
+        $value = $field->value;
+        $other = $context->resolve($this->otherField, $field->path);
 
         // If condition not met, field is allowed
         if (!$other->present || $other->value !== $this->value) {
@@ -68,14 +67,14 @@ final class ProhibitedIf implements RuleInterface
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-        $collector->add($path, new ErrorMessage($context, self::PROHIBITED_MESSAGE_ID, [
+        $violations = [];
+        $path = $field->path;
+        $violations[] = new Violation($path, self::PROHIBITED_MESSAGE_ID, [
             'field' => $this->otherField,
             'value' => is_scalar($this->value) ? (string) $this->value : gettype($this->value),
-        ]));
+        ]);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

@@ -6,11 +6,9 @@ use Attribute;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateInterval;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * After rule: date must be after a given date.
@@ -73,21 +71,22 @@ final class After implements RuleInterface
         return $this->orEqual ? $valueDate >= $refDate : $valueDate > $refDate;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         $valueDate = $this->toDateTime($value);
         if ($valueDate === null) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_DATE_MESSAGE_ID));
-            return $collector;
+            $violations[] = new Violation($path, self::INVALID_DATE_MESSAGE_ID);
+            return new RuleFailure(...$violations);
         }
 
-        $referenceDate = $this->getReferenceDate($context);
+        $referenceDate = $this->getReferenceDate($field, $context);
         if ($referenceDate === null) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_DATE_MESSAGE_ID));
-            return $collector;
+            $violations[] = new Violation($path, self::INVALID_DATE_MESSAGE_ID);
+            return new RuleFailure(...$violations);
         }
 
         $referenceDate = $this->applyGraceWindow($referenceDate);
@@ -100,15 +99,15 @@ final class After implements RuleInterface
             return true;
         }
 
-        $collector->add($path, new ErrorMessage($context, self::NOT_AFTER_MESSAGE_ID, [
+        $violations[] = new Violation($path, self::NOT_AFTER_MESSAGE_ID, [
             'date' => $this->formatReference($referenceDate),
             'or_equal' => $this->orEqual ? ' or equal to' : '',
-        ]));
+        ]);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
-    private function getReferenceDate(ContextInterface $context): ?DateTimeImmutable
+    private function getReferenceDate(FieldValue $field, RuleContext $context): ?DateTimeImmutable
     {
         if ($this->date instanceof DateTimeInterface) {
             return $this->date instanceof DateTimeImmutable
@@ -119,7 +118,7 @@ final class After implements RuleInterface
         // Check for field reference
         if (str_starts_with($this->date, 'field:')) {
             $fieldName = substr($this->date, 6);
-            $fieldValue = FieldResolver::fromContext($context, $fieldName)->value;
+            $fieldValue = $context->resolve($fieldName, $field->path)->value;
             return $this->toDateTime($fieldValue);
         }
 

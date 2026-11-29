@@ -24,17 +24,17 @@ final class ProviderRegressionTest extends TestCase
     public function testNestedNullableCompositionRetainsTheNullBypass(): void
     {
         $rule = new AllOf(new AllOf(new Nullable(), new Email()), new Length(max: 255));
-        self::assertTrue($rule->validate(null, new Context()));
-        self::assertTrue($rule->validate('user@example.com', new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate('invalid', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, null, new Context()));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'invalid', new Context()));
     }
 
     public function testOneOfTreatsNullableAsANullAlternativeOnly(): void
     {
         $rule = new OneOf(new Nullable(), new Email());
-        self::assertTrue($rule->validate(null, new Context()));
-        self::assertTrue($rule->validate('user@example.com', new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate('invalid', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, null, new Context()));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'invalid', new Context()));
     }
 
     public function testNullableAcrossSeparateAttributesRetainsTheNullBypass(): void

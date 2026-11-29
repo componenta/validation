@@ -13,9 +13,9 @@ use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\IsInt;
 use Componenta\Validation\Rule\Required;
 
-function validatePublishedEmail(mixed $value, ContextInterface $context): bool
+function validatePublishedEmail(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): bool
 {
-    $data = $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
+    $data = $context->data;
 
     return ($data['publish'] ?? false) === true;
 }
@@ -23,8 +23,8 @@ function validatePublishedEmail(mixed $value, ContextInterface $context): bool
 final class NativeWhenCallbackDto
 {
     #[Field('summary')]
-    #[WhenCallback(static function (mixed $value, ContextInterface $context): bool {
-        $data = $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []);
+    #[WhenCallback(static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): bool {
+        $data = $context->data;
 
         return ($data['publish'] ?? false) === true;
     }, then: 'required')]
@@ -41,14 +41,14 @@ final class NativeWhenRuleCallbackDto
     #[WhenCallback(
         validatePublishedEmail(...),
         then: self::validatePublishedValue(...),
-        else: static function (mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface {
-            return (new IsInt(strict: true))->validate($value, $context);
+        else: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure {
+            return (new IsInt(strict: true))->validate($field, $context);
         },
     )]
     public mixed $value = null;
 
-    private static function validatePublishedValue(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    private static function validatePublishedValue(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
     {
-        return (new AllOf(new Required(), new Email()))->validate($value, $context);
+        return (new AllOf(new Required(), new Email()))->validate($field, $context);
     }
 }

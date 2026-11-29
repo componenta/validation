@@ -3,12 +3,10 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Filled rule: if present, the field must not be empty.
@@ -26,21 +24,22 @@ final class Filled implements RuleInterface
         get => 'filled';
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return ValuePresence::isFilled($value);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        if (($context instanceof RuleContext && !$context->field->present) || $this($value)) {
+        $value = $field->value;
+        if (!$field->present || $this($value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-        $collector->add($path, new ErrorMessage($context, self::FILLED_MESSAGE_ID));
-        return $collector;
+        $violations = [];
+        $path = $field->path;
+        $violations[] = new Violation($path, self::FILLED_MESSAGE_ID);
+        return new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

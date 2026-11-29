@@ -3,10 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Url rule: value must be a valid URL.
@@ -38,7 +37,7 @@ final class Url implements RuleInterface
         private readonly ?array $protocols = null,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!is_string($value)) {
             return false;
@@ -55,30 +54,31 @@ final class Url implements RuleInterface
         return true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!is_string($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         if (filter_var($value, FILTER_VALIDATE_URL) === false) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_URL_MESSAGE_ID));
-            return $collector;
+            $violations[] = new Violation($path, self::INVALID_URL_MESSAGE_ID);
+            return new RuleFailure(...$violations);
         }
 
         if ($this->protocols !== null) {
             $scheme = parse_url($value, PHP_URL_SCHEME);
             if ($scheme === null || !in_array(strtolower($scheme), array_map('strtolower', $this->protocols), true)) {
-                $collector->add($path, new ErrorMessage($context, self::INVALID_PROTOCOL_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::INVALID_PROTOCOL_MESSAGE_ID, [
                     'protocols' => implode(', ', $this->protocols),
-                ]));
-                return $collector;
+                ]);
+                return new RuleFailure(...$violations);
             }
         }
 

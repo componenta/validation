@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Componenta\Validation\Internal;
 
 use Closure;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 
 /** @internal */
@@ -16,11 +17,11 @@ final class CallbackRule implements RuleInterface
         get => 'callback';
     }
 
-    /** @param Closure(mixed, ContextInterface): (true|ErrorMessageCollectorInterface) $callback */
+    /** @param Closure(FieldValue, RuleContext): (true|RuleFailure) $callback */
     public function __construct(private readonly Closure $callback) {}
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        return ($this->callback)($value, $context);
+        return ($this->callback)($field, $context);
     }
 }

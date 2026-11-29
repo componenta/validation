@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 
 /** Applies one rule to every array item. */
 final class ArrayOf implements RuleInterface
@@ -24,51 +22,33 @@ final class ArrayOf implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        return $this->validate($value, new Context()) === true;
+        return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-
+        $value = $field->value;
         if (!is_array($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_ARRAY_MESSAGE_ID, [
+            return new RuleFailure(new Violation($field->path, self::NOT_ARRAY_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]));
-
-            return $collector;
         }
 
-        $hasErrors = false;
-        $stopFirst = (bool) $context->getAttribute(
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
-            false,
-        );
-
+        $violations = null;
         foreach ($value as $index => $item) {
-            $itemPath = (string) ($context->hasAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE)
-                ? FieldPath::fromString($path)->child($index)
-                : FieldPath::fromSegments([$index]));
-            $itemContext = $context->withAttributes([
-                ContextInterface::CURRENT_PATH_ATTRIBUTE => $itemPath,
-                ContextInterface::CURRENT_FIELD_ATTRIBUTE => (string) $index,
-            ]);
-            $result = $this->rule->validate($item, $itemContext);
-
+            $result = $this->rule->validate(FieldValue::present($field->path->child($index), $item), $context);
             if ($result === true) {
                 continue;
             }
 
-            $hasErrors = true;
-            $collector->merge($result);
-
-            if ($stopFirst) {
+            $violations ??= [];
+            array_push($violations, ...$result->violations);
+            if ($context->stopOnFirstFailure) {
                 break;
             }
         }
 
-        return $hasErrors ? $collector : true;
+        return $violations === null ? true : new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

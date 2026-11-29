@@ -71,7 +71,7 @@ final class DetachedErrorContractTest extends TestCase
             }
         };
         $context = Context::messageFormatter($formatter)->withAttribute('secret', 'unrelated');
-        $message = new ErrorMessage($context->withAttribute('CURRENT_PATH', 'field'), 'example.failure');
+        $message = new ErrorMessage(new Violation(FieldPath::fromString('field'), 'example.failure'), formatter: $formatter);
         self::assertSame(0, $formatter->calls);
         self::assertSame('en_US:field:example.failure', $message->toString());
         self::assertSame('en_US:field:example.failure', $message->toString());

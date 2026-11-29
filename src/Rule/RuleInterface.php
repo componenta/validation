@@ -4,27 +4,13 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 
-/**
- * Validation rule interface.
- *
- * Defines contract for validation rules that check values against specific constraints.
- */
+/** An input check; infrastructure/configuration failures are exceptions. */
 interface RuleInterface
 {
-    /**
-     * Unique identifier of the rule.
-     */
     public string $name { get; }
 
-    /**
-     * Validate value against rule constraints.
-     *
-     * @param mixed $value Value to validate
-     * @param ContextInterface $context Validation context
-     * @return true|ErrorMessageCollectorInterface True if valid, error collector otherwise
-     */
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface;
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure;
 }

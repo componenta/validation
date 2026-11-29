@@ -4,10 +4,9 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Number\NumberParser;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * IsInt rule: value must be an integer.
@@ -40,19 +39,20 @@ final class IsInt implements RuleInterface
             : NumberParser::tryParseInt($value) !== null;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
+        $value = $field->value;
         if ($this($value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-        $collector->add($path, new ErrorMessage($context, self::NOT_INT_MESSAGE_ID, [
+        $violations = [];
+        $path = $field->path;
+        $violations[] = new Violation($path, self::NOT_INT_MESSAGE_ID, [
             'type' => get_debug_type($value),
-        ]));
+        ]);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

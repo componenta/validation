@@ -77,7 +77,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
     {
         $rule = new Phone($region);
         $context = Context::currentPath('contact.phone');
-        $result = $rule->validate($value, $context);
+        $result = RuleHarness::validate($rule, $value, $context);
 
         self::assertFalse($rule($value));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
@@ -110,7 +110,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
 
         foreach ([new Email(), new Phone()] as $rule) {
             self::assertFalse($rule($value));
-            $result = $rule->validate($value, new Context());
+            $result = RuleHarness::validate($rule, $value, new Context());
             self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
             $error = $result->get($rule->name);
             self::assertInstanceOf(ErrorMessage::class, $error);
@@ -133,7 +133,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
         self::assertTrue($email('user@example.com'));
         self::assertFalse($phone('+14155552671'));
 
-        $result = $phone->validate('+14155552671', new Context());
+        $result = RuleHarness::validate($phone, '+14155552671', new Context());
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         self::assertSame([
             'phone' => 'Phone number must be from GB region, but US was detected.',
@@ -149,7 +149,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
         $context = Context::currentPath('contact.value');
         self::assertSame($messageId === null, $rule($value));
 
-        $result = $rule->validate($value, $context);
+        $result = RuleHarness::validate($rule, $value, $context);
         if ($messageId === null) {
             self::assertTrue($result);
 

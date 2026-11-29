@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 
 /**
  * IfElse: conditional validation with two branches.
@@ -30,7 +30,7 @@ final class IfElse implements RuleInterface
     private $callback;
 
     /**
-     * @param callable(mixed, ContextInterface): bool $callback Condition callback
+     * @param callable(FieldValue, RuleContext): bool $callback Condition callback
      * @param RuleInterface $ifTrue Rule to apply if condition is true
      * @param RuleInterface $ifFalse Rule to apply if condition is false
      * @param string|null $name Optional custom name
@@ -49,12 +49,16 @@ final class IfElse implements RuleInterface
         );
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        if (($this->callback)($value, $context)) {
-            return $this->ifTrue->validate($value, $context);
+        $condition = ($this->callback)($field, $context);
+        if (!is_bool($condition)) {
+            throw new \UnexpectedValueException('Validation condition must return bool.');
+        }
+        if ($condition) {
+            return $this->ifTrue->validate($field, $context);
         }
 
-        return $this->ifFalse->validate($value, $context);
+        return $this->ifFalse->validate($field, $context);
     }
 }

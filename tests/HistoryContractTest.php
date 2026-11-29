@@ -86,7 +86,7 @@ final class HistoryContractTest extends TestCase
         $observer = new class implements RuleInterface {
             public string $name { get => 'observe'; }
             public array $contexts = [];
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
                 $this->contexts[] = $context;
                 return true;

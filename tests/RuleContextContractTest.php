@@ -28,12 +28,14 @@ final class RuleContextContractTest extends TestCase
         $observer = new class implements RuleInterface {
             public string $name { get => 'observe'; }
             public array $contexts = [];
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public array $fields = [];
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
                 if (!$context instanceof RuleContext) {
                     throw new \LogicException('Expected runtime context.');
                 }
                 $this->contexts[] = $context;
+                $this->fields[] = $field;
                 $time = $context->now;
                 $time->__construct('2040-01-01T00:00:00Z');
                 return true;
@@ -43,8 +45,8 @@ final class RuleContextContractTest extends TestCase
         self::assertTrue($validator->validate(['first' => null], Context::stopOnFirstFailure()));
         [$first, $second] = $observer->contexts;
         self::assertSame(1, $clock->calls);
-        self::assertTrue($first->field->present);
-        self::assertFalse($second->field->present);
+        self::assertTrue($observer->fields[0]->present);
+        self::assertFalse($observer->fields[1]->present);
         self::assertSame(['first' => null], $second->data);
         self::assertTrue($second->resolve('first')->present);
         self::assertNull($second->resolve('first')->value);
@@ -68,7 +70,7 @@ final class RuleContextContractTest extends TestCase
             public string $name { get => 'observe'; }
             public ?RuleContext $observed = null;
             public function __construct(private object $expected) {}
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
                 if (!$context instanceof RuleContext || $context->data['object'] !== $this->expected) {
                     throw new \LogicException('Borrowed identity was not retained.');

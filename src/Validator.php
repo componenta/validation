@@ -5,18 +5,17 @@ declare(strict_types=1);
 namespace Componenta\Validation;
 
 use Componenta\Clock\Clock;
+use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Exception\ValidationException;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Formatter\MessageFormatterInterface;
-use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Rule\RuleCollectorInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\Walker\Walker;
 use Componenta\Validation\Walker\WalkerInterface;
-use DateTimeImmutable;
 use LogicException;
 use Psr\Clock\ClockInterface;
 
@@ -62,7 +61,6 @@ final readonly class Validator implements ValidatorInterface
 
     public function validate(#[\SensitiveParameter] iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface
     {
-        $data = ValidationData::materialize($data);
         $default = [
             ContextInterface::VALIDATION_RULES_ATTRIBUTE => $this->rules,
             ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE => false,
@@ -92,45 +90,63 @@ final readonly class Validator implements ValidatorInterface
         $throwOnFailure = (bool) $context->getAttribute(ContextInterface::THROW_ON_FAILURE_ATTRIBUTE, false);
         $stopOnFirstFailure = (bool) $context->getAttribute(ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE, false);
 
-        $targets = $this->walker instanceof Walker
-            ? $this->walker->walkMaterialized($data, $rules)
-            : $this->walker->walk($data, $rules);
+        $formatter = $context->getAttribute(ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE);
+        if (!$formatter instanceof MessageFormatterInterface) {
+            throw new \InvalidArgumentException('Invalid message formatter.');
+        }
+        $locale = (string) $context->getAttribute(ContextInterface::LOCALE_ATTRIBUTE, $this->locale);
         $history = $context->history;
-        $referenceTime = DateTimeImmutable::createFromInterface($this->clock->now());
-        $nextAttributes = [ContextInterface::VALIDATION_DATA_ATTRIBUTE => $data];
+        $attributes = array_diff_key($context->attributes, array_fill_keys([
+            ContextInterface::VALIDATION_RULES_ATTRIBUTE,
+            ContextInterface::VALIDATION_DATA_ATTRIBUTE,
+            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
+            ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE,
+            ContextInterface::THROW_ON_FAILURE_ATTRIBUTE,
+            ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE,
+            ContextInterface::LOCALE_ATTRIBUTE,
+            ContextInterface::CURRENT_PATH_ATTRIBUTE,
+            ContextInterface::CURRENT_FIELD_ATTRIBUTE,
+            ContextInterface::CURRENT_RULE_ATTRIBUTE,
+            ContextInterface::PROCESSED_RULES_ATTRIBUTE,
+            ContextInterface::PROCESSED_FIELDS_ATTRIBUTE,
+            ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE,
+            ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE,
+        ], true));
+        $baseContext = new RuleContext(
+            $data,
+            $history,
+            $stopOnFirstFailure,
+            attributes: $attributes,
+            rules: $rules->toArray(),
+            now: $this->clock->now(),
+        );
+        $targets = $this->walker instanceof Walker
+            ? $this->walker->walkMaterialized($baseContext->data, $rules)
+            : $this->walker->walk($baseContext->data, $rules);
+
         foreach ($targets as $target) {
             if ($target->rule === null) {
                 if ($skipMissing) {
                     continue;
                 }
-
                 throw new LogicException("No rule defined for field '$target->path'");
             }
 
-            $context = $context->withAttributes([
-                ContextInterface::CURRENT_PATH_ATTRIBUTE => $target->path,
-                ContextInterface::CURRENT_FIELD_ATTRIBUTE => $target->field,
-                ContextInterface::CURRENT_RULE_ATTRIBUTE => $target->rule->name,
-            ] + $nextAttributes);
-            $nextAttributes = [];
-            $ruleContext = new RuleContext($context, $target->fieldValue, $referenceTime);
-            $result = $target->rule->validate($target->value, $ruleContext);
+            $ruleName = $target->rule->name;
+            $ruleContext = $baseContext->forRule($history, $ruleName);
+            $result = $target->rule->validate($target->fieldValue, $ruleContext);
+            $history = $history->withProcessed($target->path, $ruleName);
 
-            if ($result !== true) {
-                if ($stopOnFirstFailure) {
-                    if ($throwOnFailure) {
-                        throw new ValidationException($result);
-                    }
-
-                    return $result;
-                }
-
-                $errors ??= new ErrorMessageCollector();
-                $errors->merge($result);
+            if ($result === true) {
+                continue;
             }
-
-            $history = $history->withProcessed($target->path, $target->rule->name);
-            $context = $context->withHistory($history);
+            $errors ??= new ErrorMessageCollector();
+            foreach ($result->violations as $violation) {
+                $errors->add((string) $violation->path, new ErrorMessage($violation, $locale, $formatter));
+            }
+            if ($stopOnFirstFailure) {
+                break;
+            }
         }
 
         if ($errors === null) {

@@ -3,12 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Confirms that the field value matches another field (usually *_confirmation).
@@ -35,21 +32,22 @@ final class Confirmed implements RuleInterface
         return $value === $confirmation;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $path = $field->path;
 
-        $other = FieldResolver::fromContext($context, $this->confirmationField);
+        $other = $context->resolve($this->confirmationField, $field->path);
 
-        if ($other->present && (!($context instanceof RuleContext) || $context->field->present) && $this($value, $other->value)) {
+        if ($other->present && $field->present && $this($value, $other->value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $collector->add($path, new ErrorMessage($context, self::NOT_MATCH_MESSAGE_ID, [
+        $violations = [];
+        $violations[] = new Violation($path, self::NOT_MATCH_MESSAGE_ID, [
             'confirmation' => $this->confirmationField,
-        ]));
-        return $collector;
+        ]);
+        return new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

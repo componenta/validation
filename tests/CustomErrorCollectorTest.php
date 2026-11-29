@@ -33,7 +33,7 @@ final class CustomErrorCollectorTest extends TestCase
 {
     private function message(string $text): ErrorMessage {
         $context = new Context([ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE => new MessageFormatter(['en_US' => ['required' => 'required', 'first error' => 'first error', 'second error' => 'second error']])]);
-        return new ErrorMessage($context, $text);
+        return new ErrorMessage(new \Componenta\Validation\Error\Violation(\Componenta\Validation\Field\FieldPath::fromString('field'), $text), formatter: $context->getAttribute(ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE));
     }
 
     public function testReadsNestedCollectorsThroughTheirPublicInterface(): void {

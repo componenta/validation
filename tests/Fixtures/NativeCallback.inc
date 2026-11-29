@@ -17,13 +17,13 @@ final class NativeCallbackDto
     #[Field('invite_code')]
     #[Validate('required')]
     #[Callback(self::validateLength(...))]
-    #[Callback(static function (mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface {
-        return (new Regex('/\A[A-Z0-9]+\z/'))->validate($value, $context);
+    #[Callback(static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure {
+        return (new Regex('/\A[A-Z0-9]+\z/'))->validate($field, $context);
     })]
     public ?string $inviteCode = null;
 
-    private static function validateLength(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    private static function validateLength(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
     {
-        return (new Length(min: 6, max: 6))->validate($value, $context);
+        return (new Length(min: 6, max: 6))->validate($field, $context);
     }
 }

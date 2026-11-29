@@ -4,10 +4,9 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 
 use Countable;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Count rule: array/countable must have element count within bounds.
@@ -85,16 +84,17 @@ final class Count implements RuleInterface
         return true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!is_array($value) && !$value instanceof Countable) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_COUNTABLE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_COUNTABLE_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         $count = count($value);
@@ -104,28 +104,28 @@ final class Count implements RuleInterface
         if ($tooFew || $tooMany) {
             // Exact count case
             if ($this->min !== null && $this->max !== null && $this->min === $this->max) {
-                $collector->add($path, new ErrorMessage($context, self::EXACT_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::EXACT_MESSAGE_ID, [
                     'expected' => $this->min,
                     'actual' => $count,
-                ]));
+                ]);
             } elseif ($this->min !== null && $this->max !== null) {
-                $collector->add($path, new ErrorMessage($context, self::OUT_OF_RANGE_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::OUT_OF_RANGE_MESSAGE_ID, [
                     'min' => $this->min,
                     'max' => $this->max,
                     'actual' => $count,
-                ]));
+                ]);
             } elseif ($tooFew) {
-                $collector->add($path, new ErrorMessage($context, self::TOO_FEW_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_FEW_MESSAGE_ID, [
                     'min' => $this->min,
                     'actual' => $count,
-                ]));
+                ]);
             } else {
-                $collector->add($path, new ErrorMessage($context, self::TOO_MANY_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_MANY_MESSAGE_ID, [
                     'max' => $this->max,
                     'actual' => $count,
-                ]));
+                ]);
             }
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;

@@ -7,10 +7,9 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Stdlib\EmailValidator;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Validates that a value is a valid email address.
@@ -47,7 +46,7 @@ final class Email implements RuleInterface
      *
      * Can be used as a callable: `($rule)($value)`.
      */
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return is_string($value) && EmailValidator::isValid($value);
     }
@@ -55,38 +54,35 @@ final class Email implements RuleInterface
     /**
      * Validates the value within a context.
      *
-     * Returns `true` if valid, otherwise an ErrorMessageCollectorInterface
+     * Returns `true` if valid, otherwise an RuleFailure
      * containing validation errors.
      *
      * @param mixed $value The value to validate
-     * @param ContextInterface $context Validation context
+     * @param RuleContext $context Validation context
      *
-     * @return true|ErrorMessageCollectorInterface
+     * @return true|RuleFailure
      */
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, $this->name);
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         // Check that value is a string
         if (!is_string($value)) {
-            $collector->add($path, new ErrorMessage(
-                $context,
-                self::NOT_STRING_MESSAGE_ID,
+            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID,
                 ['type' => get_debug_type($value)],
-            ));
+            );
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         // Check email format
         if (!EmailValidator::isValid($value)) {
-            $collector->add($path, new ErrorMessage(
-                $context,
-                self::INVALID_EMAIL_MESSAGE_ID,
-            ));
+            $violations[] = new Violation($path, self::INVALID_EMAIL_MESSAGE_ID,
+            );
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;

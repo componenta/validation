@@ -3,10 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Length rule: string length must be within bounds.
@@ -86,16 +85,17 @@ final class Length implements RuleInterface
         return true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!is_string($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         $length = mb_strlen($value);
@@ -105,28 +105,28 @@ final class Length implements RuleInterface
         if ($tooShort || $tooLong) {
             // Exact length case
             if ($this->min !== null && $this->max !== null && $this->min === $this->max) {
-                $collector->add($path, new ErrorMessage($context, self::EXACT_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::EXACT_MESSAGE_ID, [
                     'expected' => $this->min,
                     'actual' => $length,
-                ]));
+                ]);
             } elseif ($this->min !== null && $this->max !== null) {
-                $collector->add($path, new ErrorMessage($context, self::OUT_OF_RANGE_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::OUT_OF_RANGE_MESSAGE_ID, [
                     'min' => $this->min,
                     'max' => $this->max,
                     'actual' => $length,
-                ]));
+                ]);
             } elseif ($tooShort) {
-                $collector->add($path, new ErrorMessage($context, self::TOO_SHORT_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_SHORT_MESSAGE_ID, [
                     'min' => $this->min,
                     'actual' => $length,
-                ]));
+                ]);
             } else {
-                $collector->add($path, new ErrorMessage($context, self::TOO_LONG_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_LONG_MESSAGE_ID, [
                     'max' => $this->max,
                     'actual' => $length,
-                ]));
+                ]);
             }
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;

@@ -7,10 +7,10 @@ use Componenta\Number\NumericRange;
 
 use DateTimeInterface;
 use DateTimeImmutable;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Range rule: numeric or date value must be within bounds.
@@ -102,29 +102,28 @@ final class Range implements RuleInterface
             && ($this->max === null || NumericComparator::compare($value, $this->max) <= 0);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $path = $field->path;
 
         if ($this->isDateRange) {
-            return $this->validateDate($value, $context, $collector, $path);
+            return $this->validateDate($value, $path);
         }
 
-        return $this->validateNumeric($value, $context, $collector, $path);
+        return $this->validateNumeric($value, $path);
     }
 
     private function validateNumeric(
         mixed $value,
-        ContextInterface $context,
-        ErrorMessageCollector $collector,
-        string $path
-    ): true|ErrorMessageCollectorInterface {
+        FieldPath $path,
+    ): true|RuleFailure {
+        $violations = [];
         if (!self::isOrderedNumber($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_NUMERIC_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_NUMERIC_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         $tooSmall = $this->min !== null && NumericComparator::compare($value, $this->min) < 0;
@@ -132,20 +131,20 @@ final class Range implements RuleInterface
 
         if ($tooSmall || $tooLarge) {
             if ($this->min !== null && $this->max !== null) {
-                $collector->add($path, new ErrorMessage($context, self::OUT_OF_RANGE_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::OUT_OF_RANGE_MESSAGE_ID, [
                     'min' => $this->min,
                     'max' => $this->max,
-                ]));
+                ]);
             } elseif ($tooSmall) {
-                $collector->add($path, new ErrorMessage($context, self::TOO_SMALL_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_SMALL_MESSAGE_ID, [
                     'min' => $this->min,
-                ]));
+                ]);
             } else {
-                $collector->add($path, new ErrorMessage($context, self::TOO_LARGE_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_LARGE_MESSAGE_ID, [
                     'max' => $this->max,
-                ]));
+                ]);
             }
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;
@@ -153,17 +152,16 @@ final class Range implements RuleInterface
 
     private function validateDate(
         mixed $value,
-        ContextInterface $context,
-        ErrorMessageCollector $collector,
-        string $path
-    ): true|ErrorMessageCollectorInterface {
+        FieldPath $path,
+    ): true|RuleFailure {
+        $violations = [];
         $dateValue = $this->toDateTime($value);
 
         if ($dateValue === null) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_DATE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::INVALID_DATE_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         $tooSmall = $this->minDate !== null && $dateValue < $this->minDate;
@@ -171,20 +169,20 @@ final class Range implements RuleInterface
 
         if ($tooSmall || $tooLarge) {
             if ($this->minDate !== null && $this->maxDate !== null) {
-                $collector->add($path, new ErrorMessage($context, self::OUT_OF_RANGE_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::OUT_OF_RANGE_MESSAGE_ID, [
                     'min' => $this->formatDate($this->minDate),
                     'max' => $this->formatDate($this->maxDate),
-                ]));
+                ]);
             } elseif ($tooSmall) {
-                $collector->add($path, new ErrorMessage($context, self::TOO_SMALL_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_SMALL_MESSAGE_ID, [
                     'min' => $this->formatDate($this->minDate),
-                ]));
+                ]);
             } else {
-                $collector->add($path, new ErrorMessage($context, self::TOO_LARGE_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::TOO_LARGE_MESSAGE_ID, [
                     'max' => $this->formatDate($this->maxDate),
-                ]));
+                ]);
             }
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;

@@ -64,9 +64,9 @@ final class NativeStateRule implements RuleInterface
     public static int $constructions = 0;
     public string $name { get => 'native-state'; }
     public function __construct(private NativeRuleState $state) { ++self::$constructions; }
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
     {
-        if ($value !== ++$this->state->calls) {
+        if ($field->value !== ++$this->state->calls) {
             throw new \RuntimeException('Rule state leaked between provided validators.');
         }
         return true;

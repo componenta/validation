@@ -2,8 +2,8 @@
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 
 /**
  * Conditional rule: applies the inner rule only if a given condition is true.
@@ -18,7 +18,7 @@ final class IfThen implements RuleInterface
     private $callback;
 
     /**
-     * @param callable(mixed, ContextInterface): bool $callback A callback returning true if rule should be applied
+     * @param callable(FieldValue, RuleContext): bool $callback A callback returning true if rule should be applied
      * @param RuleInterface $rule Inner rule to apply
      * @param string|null $name Optional custom name, defaults to inner rule's name
      */
@@ -31,10 +31,14 @@ final class IfThen implements RuleInterface
         $this->name = $name ?? $rule->name;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        if (($this->callback)($value, $context)) {
-            return $this->rule->validate($value, $context);
+        $condition = ($this->callback)($field, $context);
+        if (!is_bool($condition)) {
+            throw new \UnexpectedValueException('Validation condition must return bool.');
+        }
+        if ($condition) {
+            return $this->rule->validate($field, $context);
         }
 
         return true;

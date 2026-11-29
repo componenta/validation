@@ -25,7 +25,7 @@ final class ExactNumericRuleTest extends TestCase
     public function testStandaloneAndContextualChecksAgree(RuleInterface $rule, mixed $value, bool $expected): void
     {
         self::assertSame($expected, $rule($value));
-        $result = $rule->validate($value, Context::currentPath('value'));
+        $result = RuleHarness::validate($rule, $value, Context::currentPath('value'));
         if ($expected) {
             self::assertTrue($result);
         } else {
@@ -62,11 +62,11 @@ final class ExactNumericRuleTest extends TestCase
     {
         $factory = new RuleFactory();
         $rule = $factory->createRule('range:0.10000000000000000001,0.10000000000000000003');
-        self::assertTrue($rule->validate('0.10000000000000000002', new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate('0.10000000000000000004', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, '0.10000000000000000002', new Context()));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, '0.10000000000000000004', new Context()));
         $large = $factory->createRule('max:9223372036854775809');
-        self::assertTrue($large->validate('9223372036854775809', new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $large->validate('9223372036854775810', new Context()));
+        self::assertTrue(RuleHarness::validate($large, '9223372036854775809', new Context()));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($large, '9223372036854775810', new Context()));
     }
 
     public function testCrossFieldComparisonUsesExactDecimalValues(): void

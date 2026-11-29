@@ -3,12 +3,10 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * RequiredWithout rule: field is required if any of the specified fields are missing/empty.
@@ -55,17 +53,18 @@ final class RequiredWithout implements RuleInterface
         return ValuePresence::isFilled($value);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
+        $value = $field->value;
 
         // Check if any of the specified fields are missing
         $anyMissing = false;
         $missingFields = [];
 
-        foreach ($this->fields as $field) {
-            if (!ValuePresence::isFilled(FieldResolver::fromContext($context, $field)->value)) {
+        foreach ($this->fields as $reference) {
+            if (!ValuePresence::isFilled($context->resolve($reference, $field->path)->value)) {
                 $anyMissing = true;
-                $missingFields[] = $field;
+                $missingFields[] = $reference;
             }
         }
 
@@ -78,12 +77,12 @@ final class RequiredWithout implements RuleInterface
         $isEmpty = !ValuePresence::isFilled($value);
 
         if ($isEmpty) {
-            $collector = new ErrorMessageCollector();
-            $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-            $collector->add($path, new ErrorMessage($context, self::REQUIRED_WITHOUT_MESSAGE_ID, [
+            $violations = [];
+            $path = $field->path;
+            $violations[] = new Violation($path, self::REQUIRED_WITHOUT_MESSAGE_ID, [
                 'fields' => implode(', ', $missingFields),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         return true;

@@ -7,10 +7,9 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Detector\MimeType as DetectedMimeType;
 use Componenta\Detector\MimeTypeDetectorInterface;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 use Psr\Http\Message\UploadedFileInterface;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
@@ -50,7 +49,7 @@ final class MimeType implements RuleInterface
     /** @var non-empty-list<string> */
     private readonly array $allowed;
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!$value instanceof UploadedFileInterface || $value->getError() !== UPLOAD_ERR_OK) {
             return false;
@@ -61,35 +60,36 @@ final class MimeType implements RuleInterface
         return $mimeType !== null && in_array($mimeType, $this->allowed, true);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!$value instanceof UploadedFileInterface) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         if ($value->getError() !== UPLOAD_ERR_OK) {
-            $collector->add($path, new ErrorMessage($context, self::UPLOAD_ERROR_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::UPLOAD_ERROR_MESSAGE_ID, [
                 'code' => $value->getError(),
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         $mimeType = $this->detect($value);
         if ($mimeType === null || !in_array($mimeType, $this->allowed, true)) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_MIME_TYPE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::INVALID_MIME_TYPE_MESSAGE_ID, [
                 'allowed' => implode(', ', $this->allowed),
                 'actual' => $mimeType ?? 'unknown',
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;

@@ -6,10 +6,9 @@ namespace Componenta\Validation\Rule;
 
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Stdlib\PasswordViolation;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 use SensitiveParameter;
 
 /** Adapts an explicitly configured modern password policy without changing the password. */
@@ -36,19 +35,18 @@ final class Password implements RuleInterface
         return is_string($value) && $this->validator->validate($value)->isValid();
     }
 
-    public function validate(
-        #[SensitiveParameter] mixed $value,
-        ContextInterface $context,
-    ): true|ErrorMessageCollectorInterface {
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, $this->name);
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    {
+        $value = $field->value;
+        $path = $field->path;
 
         if (!is_string($value)) {
-            $collector = new ErrorMessageCollector();
-            $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
+            $violations = [];
+            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         // No other form values are forwarded implicitly to the password validator.
@@ -58,12 +56,12 @@ final class Password implements RuleInterface
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
+        $violations = [];
         foreach ($result->violations as $violation) {
-            $collector->add($path, new ErrorMessage($context, self::messageId($violation)));
+            $violations[] = new Violation($path, self::messageId($violation));
         }
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     private static function messageId(PasswordViolation $violation): string

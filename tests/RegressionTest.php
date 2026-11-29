@@ -39,7 +39,7 @@ final class RegressionTest extends TestCase
     {
         $rule = new OneOf(new Email(), new Url());
 
-        self::assertTrue($rule->validate(
+        self::assertTrue(RuleHarness::validate($rule, 
             'https://example.com',
             Context::stopOnFirstFailure(),
         ));
@@ -52,9 +52,9 @@ final class RegressionTest extends TestCase
                 get => 'validate_only';
             }
 
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
-                return $value === 'ok' ? true : new ErrorMessageCollector();
+                return $field->value === 'ok' ? true : new \Componenta\Validation\Rule\RuleFailure();
             }
         };
 
@@ -133,7 +133,7 @@ final class RegressionTest extends TestCase
 
     public function testProgrammaticNullableAllOfAcceptsNull(): void
     {
-        self::assertTrue((new AllOf(new Nullable(), new Email()))->validate(null, new Context()));
+        self::assertTrue(RuleHarness::validate(new AllOf(new Nullable(), new Email()), null, new Context()));
     }
 
     public function testIfThenStringAliasIsNotExposed(): void
@@ -155,7 +155,7 @@ final class RegressionTest extends TestCase
         $detector->expects(self::never())->method('detectMimeType');
         $upload = new FailingUploadedFile();
 
-        $result = (new MimeType($detector, ['text/plain']))->validate($upload, new Context());
+        $result = RuleHarness::validate(new MimeType($detector, ['text/plain']), $upload, new Context());
 
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         self::assertFalse($upload->streamRequested);
@@ -179,7 +179,7 @@ final class RegressionTest extends TestCase
 
                 $rule = new MimeType($detector, [$allowed]);
                 if ($useValidate) {
-                    $result = $rule->validate($upload, new Context());
+                    $result = RuleHarness::validate($rule, $upload, new Context());
                     if ($expected) {
                         self::assertTrue($result);
                     } else {

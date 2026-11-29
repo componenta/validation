@@ -4,10 +4,9 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Number\NumericComparator;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Negative rule: value must be a negative number.
@@ -38,26 +37,27 @@ final class Negative implements RuleInterface
         return $order !== null && ($this->allowZero ? $order <= 0 : $order < 0);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         $order = NumericComparator::tryCompare($value, 0);
         if ($order === null) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_NUMERIC_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_NUMERIC_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         $isValid = $this->allowZero ? $order <= 0 : $order < 0;
 
         if (!$isValid) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_NEGATIVE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_NEGATIVE_MESSAGE_ID, [
                 'allow_zero' => $this->allowZero ? 'yes' : 'no',
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         return true;

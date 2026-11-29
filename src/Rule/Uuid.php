@@ -3,10 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Uuid rule: value must be a valid UUID.
@@ -40,7 +39,7 @@ final class Uuid implements RuleInterface
         private readonly ?int $version = null,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!is_string($value)) {
             return false;
@@ -57,31 +56,32 @@ final class Uuid implements RuleInterface
         return true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!is_string($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         if (!preg_match(self::PATTERN, $value)) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_UUID_MESSAGE_ID));
-            return $collector;
+            $violations[] = new Violation($path, self::INVALID_UUID_MESSAGE_ID);
+            return new RuleFailure(...$violations);
         }
 
         if ($this->version !== null && strtolower($value) !== self::NIL_UUID) {
             $actualVersion = (int) $value[14]; // Version is at position 14
             if ($actualVersion !== $this->version) {
-                $collector->add($path, new ErrorMessage($context, self::INVALID_VERSION_MESSAGE_ID, [
+                $violations[] = new Violation($path, self::INVALID_VERSION_MESSAGE_ID, [
                     'expected' => $this->version,
                     'actual' => $actualVersion,
-                ]));
-                return $collector;
+                ]);
+                return new RuleFailure(...$violations);
             }
         }
 

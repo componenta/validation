@@ -26,7 +26,7 @@ final class MimeRuleContractTest extends TestCase
 
         // A seekable upload is not required by the detector. Use a fresh stream
         // for each call because the detector consumes non-seekable streams.
-        $result = $rule->validate($this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
         if ($expected) {
             self::assertTrue($result);
         } else {
@@ -55,7 +55,7 @@ final class MimeRuleContractTest extends TestCase
         $rule = new MimeType($detector, ['text/plain']);
 
         self::assertFalse($rule($this->plainTextUpload()));
-        $result = $rule->validate($this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         $message = $result->get('attachment');
         self::assertInstanceOf(ErrorMessage::class, $message);
@@ -70,7 +70,7 @@ final class MimeRuleContractTest extends TestCase
         $rule = new MimeType($detector, ['image/png']);
 
         self::assertFalse($rule($this->plainTextUpload()));
-        $result = $rule->validate($this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         $message = $result->get('attachment');
         self::assertInstanceOf(ErrorMessage::class, $message);

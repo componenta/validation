@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 use Cycle\Database\DatabaseInterface;
 
 final class Exists implements RuleInterface
@@ -24,7 +23,7 @@ final class Exists implements RuleInterface
         private readonly string $column = 'id',
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if ($value === null || $value === '') {
             return true;
@@ -39,20 +38,21 @@ final class Exists implements RuleInterface
             ->fetch() !== false;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
+        $value = $field->value;
         if ($this($value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-        $collector->add($path, new ErrorMessage($context, self::NOT_EXISTS_MESSAGE_ID, [
+        $violations = [];
+        $path = $field->path;
+        $violations[] = new Violation($path, self::NOT_EXISTS_MESSAGE_ID, [
             'table' => $this->table,
             'column' => $this->column,
-        ]));
+        ]);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

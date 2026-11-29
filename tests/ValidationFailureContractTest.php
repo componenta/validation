@@ -30,9 +30,9 @@ final class ValidationFailureContractTest extends TestCase
         $rule = new class implements RuleInterface {
             public string $name { get => 'reject'; }
 
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
-                return new ErrorMessageCollector();
+                return new \Componenta\Validation\Rule\RuleFailure();
             }
         };
         $validator = new Validator(['field' => $rule]);
@@ -56,7 +56,7 @@ final class ValidationFailureContractTest extends TestCase
     {
         $rule = new Required();
 
-        $errors = $rule->validate('', Context::currentPath('name'));
+        $errors = RuleHarness::validate($rule, '', Context::currentPath('name'));
 
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
         self::assertSame(['name' => 'This field is required.'], $errors->toArray());
@@ -66,7 +66,7 @@ final class ValidationFailureContractTest extends TestCase
     {
         $formatter = new MessageFormatter(['en_US' => ['test.message' => ':min / :minimum']]);
         $context = Context::messageFormatter($formatter);
-        $message = new ErrorMessage($context, 'test.message', ['min' => ':minimum', 'minimum' => '10']);
+        $message = new ErrorMessage(new \Componenta\Validation\Error\Violation(\Componenta\Validation\Field\FieldPath::fromString('field'), 'test.message', ['min' => ':minimum', 'minimum' => '10']), formatter: $formatter);
 
         self::assertSame(':minimum / 10', $message->toString());
     }

@@ -3,12 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Equals rule: value must equal another field's value.
@@ -45,21 +42,22 @@ final class Equals implements RuleInterface
         return $this->strict ? $value === $other : $value == $other;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $other = FieldResolver::fromContext($context, $this->otherField);
+        $value = $field->value;
+        $other = $context->resolve($this->otherField, $field->path);
 
-        if ($other->present && (!($context instanceof RuleContext) || $context->field->present) && $this($value, $other->value)) {
+        if ($other->present && $field->present && $this($value, $other->value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-        $collector->add($path, new ErrorMessage($context, self::NOT_EQUAL_MESSAGE_ID, [
+        $violations = [];
+        $path = $field->path;
+        $violations[] = new Violation($path, self::NOT_EQUAL_MESSAGE_ID, [
             'other' => $this->otherField,
-        ]));
+        ]);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     /**

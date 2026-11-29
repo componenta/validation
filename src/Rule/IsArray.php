@@ -3,10 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * IsArray rule: value must be an array.
@@ -42,21 +41,22 @@ final class IsArray implements RuleInterface
         return true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!is_array($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_ARRAY_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_ARRAY_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         if ($this->list && !array_is_list($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_LIST_MESSAGE_ID));
-            return $collector;
+            $violations[] = new Violation($path, self::NOT_LIST_MESSAGE_ID);
+            return new RuleFailure(...$violations);
         }
 
         return true;

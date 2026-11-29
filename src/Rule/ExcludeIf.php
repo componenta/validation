@@ -3,9 +3,8 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 
 /**
  * ExcludeIf rule: skip validation entirely if another field has a specific value.
@@ -40,14 +39,14 @@ final class ExcludeIf implements RuleInterface
         return true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
         return true;
     }
 
-    public function shouldExclude(ContextInterface $context): bool
+    public function shouldExclude(FieldValue $field, RuleContext $context): bool
     {
-        $other = FieldResolver::fromContext($context, $this->otherField);
+        $other = $context->resolve($this->otherField, $field->path);
 
         return $other->present && $other->value === $this->value;
     }

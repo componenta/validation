@@ -3,12 +3,10 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * RequiredIf rule: field is required if another field has a specific value.
@@ -49,26 +47,25 @@ final class RequiredIf implements RuleInterface
         return ValuePresence::isFilled($value);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $path = $field->path;
 
-        $other = FieldResolver::fromContext($context, $this->otherField);
+        $other = $context->resolve($this->otherField, $field->path);
 
         if (!$other->present || $this($value, $other->value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $collector->add($path, new ErrorMessage(
-            $context,
-            self::REQUIRED_IF_MESSAGE_ID,
+        $violations = [];
+        $violations[] = new Violation($path, self::REQUIRED_IF_MESSAGE_ID,
             [
                 'field' => $this->otherField,
                 'value' => is_scalar($this->expectedValue) ? (string) $this->expectedValue : gettype($this->expectedValue),
             ]
-        ));
-        return $collector;
+        );
+        return new RuleFailure(...$violations);
     }
 
     /**

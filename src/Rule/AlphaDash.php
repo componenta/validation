@@ -3,10 +3,9 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * AlphaDash rule: value must contain only letters, numbers, dashes and underscores.
@@ -41,23 +40,24 @@ final class AlphaDash implements RuleInterface
         return preg_match($pattern, $value) === 1;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!is_string($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         $pattern = $this->ascii ? '/^[a-zA-Z0-9_-]+$/D' : '/^[\p{L}\p{N}_-]+$/uD';
 
         if (!preg_match($pattern, $value)) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_MESSAGE_ID));
-            return $collector;
+            $violations[] = new Violation($path, self::INVALID_MESSAGE_ID);
+            return new RuleFailure(...$violations);
         }
 
         return true;

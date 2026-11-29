@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 
 /**
  * Conditional validation with two branches based on field value or callback.
@@ -26,11 +25,11 @@ final class When implements RuleInterface
         get => 'when';
     }
 
-    /** @var callable(mixed, ContextInterface): bool */
+    /** @var callable(FieldValue, RuleContext): bool */
     private $callback;
 
     /**
-     * @param string|callable(mixed, ContextInterface): bool $condition "field:value" or callable
+     * @param string|callable(FieldValue, RuleContext): bool $condition "field:value" or callable
      * @param RuleInterface $then Rule to apply when condition is true
      * @param RuleInterface $else Rule to apply when condition is false
      */
@@ -52,8 +51,8 @@ final class When implements RuleInterface
                 default => is_numeric($expected) ? $expected + 0 : $expected,
             };
 
-            $condition = static function (mixed $value, ContextInterface $context) use ($field, $expected): bool {
-                $other = FieldResolver::fromContext($context, $field);
+            $condition = static function (FieldValue $current, RuleContext $context) use ($field, $expected): bool {
+                $other = $context->resolve($field, $current->path);
                 return $other->present && $other->value === $expected;
             };
         }
@@ -61,12 +60,16 @@ final class When implements RuleInterface
         $this->callback = $condition;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        if (($this->callback)($value, $context)) {
-            return $this->then->validate($value, $context);
+        $condition = ($this->callback)($field, $context);
+        if (!is_bool($condition)) {
+            throw new \UnexpectedValueException('Validation condition must return bool.');
+        }
+        if ($condition) {
+            return $this->then->validate($field, $context);
         }
 
-        return $this->else->validate($value, $context);
+        return $this->else->validate($field, $context);
     }
 }

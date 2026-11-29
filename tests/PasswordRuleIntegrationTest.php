@@ -39,7 +39,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         $rule = new Password($validator);
         $context = Context::currentPath('account.password');
         self::assertTrue($rule('abcdefghijklmnop'));
-        self::assertTrue($rule->validate('abcdefghijklmnop', $context));
+        self::assertTrue(RuleHarness::validate($rule, 'abcdefghijklmnop', $context));
         foreach ([
             [$blocked, PasswordViolation::Blocklisted],
             ['short', PasswordViolation::TooShort],
@@ -50,7 +50,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         ] as [$value, $reason]) {
             self::assertFalse($rule($value));
             self::assertSame([['validation.password.' . $reason->value, []]],
-                $this->messages($rule->validate($value, $context), 'account.password', $context));
+                $this->messages(RuleHarness::validate($rule, $value, $context), 'account.password', $context));
         }
     }
 
@@ -70,7 +70,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         $context = Context::currentPath('password');
         self::assertFalse($rule('long-enough-password'));
         self::assertSame([['validation.password.insufficient_strength', []]],
-            $this->messages($rule->validate('long-enough-password', $context), 'password', $context));
+            $this->messages(RuleHarness::validate($rule, 'long-enough-password', $context), 'password', $context));
     }
 
     public function testModernPolicyNeverPassesOtherFieldsOrCoercesNonStrings(): void
@@ -85,8 +85,8 @@ final class PasswordRuleIntegrationTest extends TestCase
         self::assertFalse($rule(null));
         self::assertFalse($rule([]));
         self::assertSame([[Password::NOT_STRING_MESSAGE_ID, ['type' => 'int']]],
-            $this->messages($rule->validate(123, $context), 'password', $context));
-        self::assertTrue($rule->validate('exact value ', $context));
+            $this->messages(RuleHarness::validate($rule, 123, $context), 'password', $context));
+        self::assertTrue(RuleHarness::validate($rule, 'exact value ', $context));
     }
 
     public function testModernPolicyPreservesOrderedViolationsAndLocalizesEveryCase(): void
@@ -103,7 +103,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         foreach (array_keys($dictionary) as $locale) {
             self::assertSame(count(Password::getMessages()), count(array_filter(array_keys($dictionary[$locale]), static fn (string $id): bool => str_starts_with($id, 'validation.password.'))));
             $context = Context::locale($locale)->withCurrentPath('password')->withMessageFormatter($formatter);
-            $result = $rule->validate('secret', $context);
+            $result = RuleHarness::validate($rule, 'secret', $context);
             $expected = array_map(static fn (PasswordViolation $v): array => ['validation.password.' . $v->value, []], $violations);
             self::assertSame($expected, $this->messages($result, 'password', $context));
             $formatted = $result->toArray()['password'];
@@ -126,7 +126,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         $rule = new Password(new PasswordValidator($blocklist));
 
         $this->expectException(PasswordBlocklistException::class);
-        $rule->validate('long-enough-password', new Context());
+        RuleHarness::validate($rule, 'long-enough-password', new Context());
     }
 
     public function testModernPolicyIsNotRegisteredWithoutAnExplicitValidator(): void

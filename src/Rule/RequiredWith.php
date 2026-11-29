@@ -3,12 +3,10 @@
 namespace Componenta\Validation\Rule;
 use Attribute;
 
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
 use Componenta\Validation\Internal\ValuePresence;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
 
 /**
  * RequiredWith rule: field is required if any of the specified fields are present.
@@ -53,17 +51,18 @@ final class RequiredWith implements RuleInterface
         return ValuePresence::isFilled($value);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
+        $value = $field->value;
 
         // Check if any of the specified fields are present
         $anyPresent = false;
         $presentFields = [];
 
-        foreach ($this->fields as $field) {
-            if (ValuePresence::isFilled(FieldResolver::fromContext($context, $field)->value)) {
+        foreach ($this->fields as $reference) {
+            if (ValuePresence::isFilled($context->resolve($reference, $field->path)->value)) {
                 $anyPresent = true;
-                $presentFields[] = $field;
+                $presentFields[] = $reference;
             }
         }
 
@@ -76,12 +75,12 @@ final class RequiredWith implements RuleInterface
         $isEmpty = !ValuePresence::isFilled($value);
 
         if ($isEmpty) {
-            $collector = new ErrorMessageCollector();
-            $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
-            $collector->add($path, new ErrorMessage($context, self::REQUIRED_WITH_MESSAGE_ID, [
+            $violations = [];
+            $path = $field->path;
+            $violations[] = new Violation($path, self::REQUIRED_WITH_MESSAGE_ID, [
                 'fields' => implode(', ', $presentFields),
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         return true;

@@ -6,11 +6,9 @@ use Componenta\Number\NumericComparator;
 
 use DateTimeInterface;
 use DateTimeImmutable;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * GreaterThan rule: value must be greater than another field's value.
@@ -60,12 +58,13 @@ final class GreaterThan implements RuleInterface
         return $order !== null && ($this->orEqual ? $order >= 0 : $order > 0);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
-        $otherValue = FieldResolver::fromContext($context, $this->otherField)->value;
+        $otherValue = $context->resolve($this->otherField, $field->path)->value;
 
         // Try date comparison first
         $valueDate = $this->toDateTime($value);
@@ -76,32 +75,32 @@ final class GreaterThan implements RuleInterface
                 return true;
             }
 
-            $collector->add($path, new ErrorMessage($context, self::NOT_GREATER_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_GREATER_MESSAGE_ID, [
                 'other' => $this->otherField,
                 'or_equal' => $this->orEqual ? 'or equal to' : '',
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         // Numeric comparison
         $order = NumericComparator::tryCompare($value, $otherValue);
         if ($order === null) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_COMPARABLE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_COMPARABLE_MESSAGE_ID, [
                 'other' => $this->otherField,
-            ]));
-            return $collector;
+            ]);
+            return new RuleFailure(...$violations);
         }
 
         if ($this->orEqual ? $order >= 0 : $order > 0) {
             return true;
         }
 
-        $collector->add($path, new ErrorMessage($context, self::NOT_GREATER_MESSAGE_ID, [
+        $violations[] = new Violation($path, self::NOT_GREATER_MESSAGE_ID, [
             'other' => $this->otherField,
             'or_equal' => $this->orEqual ? 'or equal to' : '',
-        ]));
+        ]);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     private function toDateTime(mixed $value): ?DateTimeImmutable

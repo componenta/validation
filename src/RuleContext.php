@@ -7,101 +7,102 @@ namespace Componenta\Validation;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\FieldResolver;
-use Componenta\Validation\Rule\RuleCollectorInterface;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Rule\RuleInterface;
 use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
+use InvalidArgumentException;
 
-/**
- * Immutable snapshot of a single field execution.
- *
- * ContextInterface is implemented during the v4 rule-contract migration.
- * Legacy attribute operations return independent snapshots; rules should use
- * the typed properties and resolve() rather than editing execution state.
- */
-final class RuleContext implements ContextInterface
+/** Read-only execution snapshot. Input object/resource identities remain borrowed. */
+final class RuleContext
 {
-    /** @var array<array-key, mixed> Materialized input; object values are borrowed. */
+    /** @var array<array-key, mixed> */
     public readonly array $data;
-    public readonly History $history;
-    public readonly bool $stopOnFirstFailure;
-    public readonly string $ruleName;
+
+    /** @var array<string, mixed> Application-provided attributes only. */
+    public readonly array $attributes;
+
     /** @var array<array-key, RuleInterface> */
     public readonly array $rules;
 
+    public readonly bool $stopOnFirstFailure;
+
+    private History $historyValue;
+    private string $ruleNameValue;
     private readonly DateTimeImmutable $referenceTime;
 
-    /** Legacy attribute projection, including the typed execution metadata. */
-    public array $attributes {
-        get => $this->snapshot->attributes;
+    public History $history {
+        get => $this->historyValue;
+    }
+
+    public string $ruleName {
+        get => $this->ruleNameValue;
     }
 
     public DateTimeImmutable $now {
         get => DateTimeImmutable::createFromInterface($this->referenceTime);
     }
 
-    /** @internal Constructed by Validator from its prepared execution snapshot. */
+    /**
+     * Construct a standalone context or the initial snapshot of one validation.
+     * Iterables are materialized once; subsequent field snapshots share this data.
+     *
+     * @param iterable<array-key, mixed> $data
+     * @param array<string, mixed> $attributes
+     * @param array<array-key, RuleInterface> $rules
+     */
     public function __construct(
-        #[\SensitiveParameter] private readonly Context $snapshot,
-        public readonly FieldValue $field,
-        DateTimeInterface $referenceTime,
+        #[\SensitiveParameter] iterable $data = [],
+        History $history = new History(),
+        bool $stopOnFirstFailure = false,
+        string $ruleName = '',
+        #[\SensitiveParameter] array $attributes = [],
+        array $rules = [],
+        ?DateTimeInterface $now = null,
     ) {
-        $this->data = (array) $snapshot->getAttribute(self::VALIDATION_DATA_ATTRIBUTE, []);
-        $this->history = $snapshot->history;
-        $this->stopOnFirstFailure = (bool) $snapshot->getAttribute(self::STOP_ON_FIRST_FAILURE_ATTRIBUTE, false);
-        $this->ruleName = (string) $snapshot->getAttribute(self::CURRENT_RULE_ATTRIBUTE, '');
-        $rules = $snapshot->getAttribute(self::VALIDATION_RULES_ATTRIBUTE, []);
-        $this->rules = $rules instanceof RuleCollectorInterface ? $rules->toArray() : (array) $rules;
-        $this->referenceTime = DateTimeImmutable::createFromInterface($referenceTime);
+        $ownedAttributes = [];
+        foreach ($attributes as $key => $value) {
+            if (!is_string($key)) {
+                throw new InvalidArgumentException('Context attribute names must be strings.');
+            }
+            $ownedAttributes[$key] = $value;
+        }
+        $ownedRules = [];
+        foreach ($rules as $key => $rule) {
+            if (!$rule instanceof RuleInterface) {
+                throw new InvalidArgumentException('Invalid context rule.');
+            }
+            $ownedRules[$key] = $rule;
+        }
+        $this->data = ValidationData::materialize($data);
+        $this->attributes = $ownedAttributes;
+        $this->rules = $ownedRules;
+        $this->stopOnFirstFailure = $stopOnFirstFailure;
+        $this->historyValue = $history;
+        $this->ruleNameValue = $ruleName;
+        $this->referenceTime = $now === null
+            ? new DateTimeImmutable('now', new DateTimeZone('UTC'))
+            : DateTimeImmutable::createFromInterface($now);
+    }
+
+    /** @internal Validator alone selects the next top-level rule and history. */
+    public function forRule(History $history, string $ruleName): self
+    {
+        $next = clone $this;
+        $next->historyValue = $history;
+        $next->ruleNameValue = $ruleName;
+        return $next;
     }
 
     public function resolve(string|FieldPath $path, ?FieldPath $relativeTo = null): FieldValue
     {
-        return FieldResolver::resolve($this->data, $path, $relativeTo ?? $this->field->path);
-    }
-
-    public function withAttributes(#[\SensitiveParameter] array $attributes): ContextInterface
-    {
-        /** @var Context $snapshot */
-        $snapshot = $this->snapshot->withAttributes($attributes);
-        return $this->withSnapshot($snapshot);
-    }
-
-    public function withAttribute(string $name, #[\SensitiveParameter] mixed $value): ContextInterface
-    {
-        return $this->withAttributes([$name => $value]);
-    }
-
-    public function withoutAttribute(string $name): ContextInterface
-    {
-        /** @var Context $snapshot */
-        $snapshot = $this->snapshot->withoutAttribute($name);
-        return $this->withSnapshot($snapshot);
-    }
-
-    private function withSnapshot(Context $snapshot): self
-    {
-        $path = (string) $snapshot->getAttribute(self::CURRENT_PATH_ATTRIBUTE, (string) $this->field->path);
-        $data = (array) $snapshot->getAttribute(self::VALIDATION_DATA_ATTRIBUTE, []);
-        $field = $path === (string) $this->field->path && $data === $this->data
-            ? $this->field
-            : FieldResolver::resolve($data, FieldPath::fromString($path));
-        return new self($snapshot, $field, $this->referenceTime);
-    }
-
-    public function hasAttribute(string $name): bool
-    {
-        return $this->snapshot->hasAttribute($name);
-    }
-
-    public function getAttribute(string $name, mixed $default = null): mixed
-    {
-        return $this->snapshot->getAttribute($name, $default);
+        return FieldResolver::resolve($this->data, $path, $relativeTo);
     }
 
     public function __debugInfo(): array
     {
-        return ['field' => $this->field, 'ruleName' => $this->ruleName, 'history' => $this->history];
+        return ['ruleName' => $this->ruleName, 'history' => $this->history];
     }
 
     public function __serialize(): array

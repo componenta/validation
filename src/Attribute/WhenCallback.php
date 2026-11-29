@@ -6,8 +6,9 @@ namespace Componenta\Validation\Attribute;
 
 use Attribute;
 use Closure;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Internal\CallbackRule;
 use Componenta\Validation\Rule\Nullable;
 use Componenta\Validation\Rule\RuleFactoryInterface;
@@ -19,9 +20,9 @@ use Componenta\Validation\Rule\When;
 final class WhenCallback extends RuleAttribute
 {
     /**
-     * @param Closure(mixed, ContextInterface): bool $condition
-     * @param string|(Closure(mixed, ContextInterface): (true|ErrorMessageCollectorInterface)) $then
-     * @param string|(Closure(mixed, ContextInterface): (true|ErrorMessageCollectorInterface)) $else
+     * @param Closure(FieldValue, RuleContext): bool $condition
+     * @param string|(Closure(FieldValue, RuleContext): (true|RuleFailure)) $then
+     * @param string|(Closure(FieldValue, RuleContext): (true|RuleFailure)) $else
      */
     public function __construct(
         private readonly Closure $condition,
@@ -41,7 +42,7 @@ final class WhenCallback extends RuleAttribute
         );
     }
 
-    /** @param string|(Closure(mixed, ContextInterface): (true|ErrorMessageCollectorInterface)) $branch */
+    /** @param string|(Closure(FieldValue, RuleContext): (true|RuleFailure)) $branch */
     private static function buildBranch(RuleFactoryInterface $factory, string|Closure $branch): RuleInterface
     {
         return $branch instanceof Closure ? new CallbackRule($branch) : $factory->createRule($branch);

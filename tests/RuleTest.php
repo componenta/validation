@@ -18,7 +18,7 @@ final class RuleTest extends TestCase
 
         self::assertTrue($rule('value'));
         self::assertFalse($rule('   '));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate('', Context::currentPath('name')));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, '', Context::currentPath('name')));
     }
 
     public function testEmailRuleValidatesEmailValues(): void
@@ -27,7 +27,7 @@ final class RuleTest extends TestCase
 
         self::assertTrue($rule('user@example.com'));
         self::assertFalse($rule('not-an-email'));
-        self::assertTrue($rule->validate('user@example.com', Context::currentPath('email')));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $rule->validate('bad', Context::currentPath('email')));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', Context::currentPath('email')));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'bad', Context::currentPath('email')));
     }
 }

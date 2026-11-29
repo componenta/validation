@@ -27,9 +27,13 @@ final class NestedValidationTest extends TestCase
         $nested = new class($inner) implements RuleInterface {
             public function __construct(private ValidatorInterface $inner) {}
             public string $name { get => 'nested'; }
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
-                return $this->inner->validate(['email' => null]);
+                $result = $this->inner->validate(['email' => null]);
+                if ($result !== true) {
+                    throw new \LogicException('Nested validation unexpectedly failed.');
+                }
+                return true;
             }
         };
         $outer = $factory->createFrom(['nested' => $nested, 'email' => new Required()]);
@@ -52,7 +56,7 @@ final class NestedValidationTest extends TestCase
         $factory = $this->factory();
         $pause = new class implements RuleInterface {
             public string $name { get => 'pause'; }
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
                 \Fiber::suspend();
                 return true;
@@ -77,13 +81,15 @@ final class NestedValidationTest extends TestCase
     public function testRuleContextsKeepTheHistoryAvailableAtTheirOwnField(): void
     {
         $rule = new class implements RuleInterface {
-            /** @var list<ContextInterface> */
+            /** @var list<\Componenta\Validation\RuleContext> */
             public array $observed = [];
+            public array $fields = [];
             public string $name { get => 'observe'; }
 
-            public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
             {
                 $this->observed[] = $context;
+                $this->fields[] = $field;
 
                 return true;
             }
@@ -97,21 +103,15 @@ final class NestedValidationTest extends TestCase
         self::assertTrue($validator->validate(['first' => 1, 'second' => 2], $initial));
 
         [$first, $second] = $rule->observed;
-        $fieldAttributes = [
-            ContextInterface::CURRENT_PATH_ATTRIBUTE,
-            ContextInterface::CURRENT_FIELD_ATTRIBUTE,
-            ContextInterface::CURRENT_RULE_ATTRIBUTE,
-            ContextInterface::VALIDATION_DATA_ATTRIBUTE,
-        ];
-        self::assertSame($fieldAttributes, array_values(array_intersect(array_keys($first->attributes), $fieldAttributes)));
-        self::assertSame('first', $first->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE));
-        self::assertSame(['seed'], $first->getAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE));
-        self::assertSame(['previous'], $first->getAttribute(ContextInterface::PROCESSED_RULES_ATTRIBUTE));
-        self::assertSame('second', $second->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE));
-        self::assertSame(['seed', 'first'], $second->getAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE));
-        self::assertSame(['previous', 'observe'], $second->getAttribute(ContextInterface::PROCESSED_RULES_ATTRIBUTE));
-        self::assertSame('first', $second->getAttribute(ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE));
-        self::assertSame('observe', $second->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
+        self::assertSame([], $first->attributes);
+        self::assertSame('first', (string) $rule->fields[0]->path);
+        self::assertSame(['seed'], $first->history->fields);
+        self::assertSame(['previous'], $first->history->rules);
+        self::assertSame('second', (string) $rule->fields[1]->path);
+        self::assertSame(['seed', 'first'], $second->history->fields);
+        self::assertSame(['previous', 'observe'], $second->history->rules);
+        self::assertSame('first', $second->history->lastField);
+        self::assertSame('observe', $second->history->lastRule);
     }
 
     private function factory(): ValidatorFactory

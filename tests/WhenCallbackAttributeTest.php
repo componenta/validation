@@ -24,10 +24,10 @@ final class WhenCallbackAttributeTest extends TestCase
     {
         $calls = [];
         $attribute = new WhenCallback(
-            static function (mixed $value, ContextInterface $context) use (&$calls): bool {
-                $calls[] = [$value, $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE)];
+            static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): bool {
+                $calls[] = [$field->value, (string) $field->path];
 
-                return $value === null;
+                return $field->value === null;
             },
             then: 'required',
             else: 'string',
@@ -46,16 +46,16 @@ final class WhenCallbackAttributeTest extends TestCase
     {
         $calls = [];
         $attribute = new WhenCallback(
-            static fn (mixed $value): bool => is_string($value),
-            then: static function (mixed $value, ContextInterface $context) use (&$calls): true|ErrorMessageCollectorInterface {
-                $calls[] = ['then', $value, $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE)];
+            static fn (\Componenta\Validation\Field\FieldValue $field): bool => is_string($field->value),
+            then: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Rule\RuleFailure {
+                $calls[] = ['then', $field->value, (string) $field->path];
 
-                return (new Email())->validate($value, $context);
+                return (new Email())->validate($field, $context);
             },
-            else: static function (mixed $value, ContextInterface $context) use (&$calls): true|ErrorMessageCollectorInterface {
-                $calls[] = ['else', $value, $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE)];
+            else: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Rule\RuleFailure {
+                $calls[] = ['else', $field->value, (string) $field->path];
 
-                return (new IsInt(strict: true))->validate($value, $context);
+                return (new IsInt(strict: true))->validate($field, $context);
             },
         );
         $validator = new Validator(['value' => $attribute->buildRule(new RuleFactory())]);

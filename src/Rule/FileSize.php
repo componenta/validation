@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 use Psr\Http\Message\UploadedFileInterface;
 
 /**
@@ -44,7 +43,7 @@ final class FileSize implements RuleInterface
         }
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!$value instanceof UploadedFileInterface) {
             return false;
@@ -55,43 +54,44 @@ final class FileSize implements RuleInterface
         return $size !== null && $size >= $this->min && $size <= $this->max;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $value = $field->value;
+        $violations = [];
+        $path = $field->path;
 
         if (!$value instanceof UploadedFileInterface) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
                 'type' => get_debug_type($value),
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         $size = $value->getSize();
 
         if ($size === null) {
-            $collector->add($path, new ErrorMessage($context, self::UNKNOWN_SIZE_MESSAGE_ID));
+            $violations[] = new Violation($path, self::UNKNOWN_SIZE_MESSAGE_ID);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         if ($size > $this->max) {
-            $collector->add($path, new ErrorMessage($context, self::TOO_LARGE_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::TOO_LARGE_MESSAGE_ID, [
                 'max' => self::formatSize($this->max),
                 'actual' => self::formatSize($size),
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         if ($size < $this->min) {
-            $collector->add($path, new ErrorMessage($context, self::TOO_SMALL_MESSAGE_ID, [
+            $violations[] = new Violation($path, self::TOO_SMALL_MESSAGE_ID, [
                 'min' => self::formatSize($this->min),
                 'actual' => self::formatSize($size),
-            ]));
+            ]);
 
-            return $collector;
+            return new RuleFailure(...$violations);
         }
 
         return true;

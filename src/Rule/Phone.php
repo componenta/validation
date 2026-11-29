@@ -7,10 +7,9 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Stdlib\PhoneValidationError;
 use Componenta\Stdlib\PhoneValidator;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /** Validates raw phone input through componenta/phone. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
@@ -32,10 +31,11 @@ final class Phone implements RuleInterface
         return is_string($value) && PhoneValidator::validate($value, $this->region) === null;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
+        $value = $field->value;
         if (!is_string($value)) {
-            return $this->failure($context, self::NOT_STRING_MESSAGE_ID, [
+            return $this->failure($field, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]);
         }
@@ -46,11 +46,11 @@ final class Phone implements RuleInterface
         }
 
         return match ($failure->reason) {
-            PhoneValidationError::InvalidRegion => $this->failure($context, self::INVALID_REGION_MESSAGE_ID, [
+            PhoneValidationError::InvalidRegion => $this->failure($field, self::INVALID_REGION_MESSAGE_ID, [
                 'region' => $this->region,
                 'actual_region' => $failure->actualRegion,
             ]),
-            PhoneValidationError::InvalidNumber => $this->failure($context, self::INVALID_PHONE_MESSAGE_ID, [
+            PhoneValidationError::InvalidNumber => $this->failure($field, self::INVALID_PHONE_MESSAGE_ID, [
                 'region' => $this->region ?? 'international',
                 ...($failure->parseError === null ? [] : ['error' => $failure->parseError]),
             ]),
@@ -58,13 +58,13 @@ final class Phone implements RuleInterface
     }
 
     /** @param array<string, mixed> $placeholders */
-    private function failure(ContextInterface $context, string $messageId, array $placeholders): ErrorMessageCollectorInterface
+    private function failure(FieldValue $field, string $messageId, array $placeholders): RuleFailure
     {
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, $this->name);
-        $collector = new ErrorMessageCollector();
-        $collector->add($path, new ErrorMessage($context, $messageId, $placeholders));
+        $path = $field->path;
+        $violations = [];
+        $violations[] = new Violation($path, $messageId, $placeholders);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     public static function getMessages(): array

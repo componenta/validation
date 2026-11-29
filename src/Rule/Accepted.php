@@ -3,10 +3,9 @@
 namespace Componenta\Validation\Rule;
 
 use Attribute;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\Error\Violation;
 
 /**
  * Accepted rule: value must be accepted.
@@ -43,21 +42,19 @@ final class Accepted implements RuleInterface
         return $this->isAccepted($value);
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
+        $value = $field->value;
         if ($this->isAccepted($value)) {
             return true;
         }
 
-        $collector = new ErrorMessageCollector();
-        $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, '');
+        $violations = [];
+        $path = $field->path;
 
-        $collector->add(
-            $path,
-            new ErrorMessage($context, self::NOT_ACCEPTED_MESSAGE_ID)
-        );
+        $violations[] = new Violation($path, self::NOT_ACCEPTED_MESSAGE_ID);
 
-        return $collector;
+        return new RuleFailure(...$violations);
     }
 
     private function isAccepted(mixed $value): bool

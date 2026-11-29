@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\RuleContext;
 
 /** Validates every constraint unless Nullable or ExcludeIf bypasses the group. */
 final class AllOf implements RuleInterface
@@ -52,45 +51,42 @@ final class AllOf implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        return $this->validate($value, new Context()) === true;
+        return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        if ($value === null && $this->nullable) {
+        if ($field->value === null && $this->nullable) {
             return true;
         }
 
         foreach ($this->rules as $rule) {
-            if ($rule instanceof ExcludeIf && $rule->shouldExclude($context)) {
+            if ($rule instanceof ExcludeIf && $rule->shouldExclude($field, $context)) {
                 return true;
             }
         }
 
         $errors = null;
-        $stopFirst = (bool) $context->getAttribute(
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
-            false,
-        );
+        $stopFirst = $context->stopOnFirstFailure;
 
         foreach ($this->rules as $rule) {
             if ($rule instanceof ExcludeIf) {
                 continue;
             }
 
-            $result = $rule->validate($value, $context);
+            $result = $rule->validate($field, $context);
             if ($result === true) {
                 continue;
             }
 
-            $errors ??= new ErrorMessageCollector();
-            $errors->merge($result);
+            $errors ??= [];
+            array_push($errors, ...$result->violations);
 
             if ($stopFirst) {
                 break;
             }
         }
 
-        return $errors ?? true;
+        return $errors === null ? true : new RuleFailure(...$errors);
     }
 }

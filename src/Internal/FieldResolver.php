@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Internal;
 
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\RuleContext;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use InvalidArgumentException;
@@ -47,19 +45,5 @@ final class FieldResolver
         }
 
         return FieldValue::present($path, $value);
-    }
-
-    /** Transitional entry point for rules using the existing context contract. */
-    public static function fromContext(ContextInterface $context, string|FieldPath $reference): FieldValue
-    {
-        if ($context instanceof RuleContext) {
-            return $context->resolve($reference);
-        }
-        $current = $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE);
-        return self::resolve(
-            (array) $context->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []),
-            $reference,
-            is_string($current) ? FieldPath::fromString($current) : null,
-        );
     }
 }

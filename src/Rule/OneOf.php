@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\RuleContext;
 
 /** Passes when ExcludeIf bypasses the group or at least one constraint passes. */
 final class OneOf implements RuleInterface
@@ -29,21 +28,18 @@ final class OneOf implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        return $this->validate($value, new Context()) === true;
+        return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
         foreach ($this->rules as $rule) {
-            if ($rule instanceof ExcludeIf && $rule->shouldExclude($context)) {
+            if ($rule instanceof ExcludeIf && $rule->shouldExclude($field, $context)) {
                 return true;
             }
         }
 
-        $stopFirst = (bool) $context->getAttribute(
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
-            false,
-        );
+        $stopFirst = $context->stopOnFirstFailure;
         $firstErrors = null;
         $errors = null;
         $hasConstraint = false;
@@ -54,7 +50,7 @@ final class OneOf implements RuleInterface
             }
 
             if ($rule instanceof Nullable) {
-                if ($rule($value)) {
+                if ($rule($field->value)) {
                     return true;
                 }
 
@@ -62,15 +58,15 @@ final class OneOf implements RuleInterface
             }
 
             $hasConstraint = true;
-            $result = $rule->validate($value, $context);
+            $result = $rule->validate($field, $context);
             if ($result === true) {
                 return true;
             }
 
             $firstErrors ??= $result;
             if (!$stopFirst) {
-                $errors ??= new ErrorMessageCollector();
-                $errors->merge($result);
+                $errors ??= [];
+                array_push($errors, ...$result->violations);
             }
         }
 
@@ -79,7 +75,7 @@ final class OneOf implements RuleInterface
         }
 
         return $stopFirst
-            ? $firstErrors ?? new ErrorMessageCollector()
-            : $errors ?? new ErrorMessageCollector();
+            ? $firstErrors ?? new RuleFailure()
+            : new RuleFailure(...($errors ?? []));
     }
 }

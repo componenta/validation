@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\RuleContext;
 
 /** Unless ExcludeIf bypasses the group, runs constraints in order until the first failure. */
 final class Sequential implements RuleInterface
@@ -28,13 +28,13 @@ final class Sequential implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        return $this->validate($value, new Context()) === true;
+        return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
         foreach ($this->rules as $rule) {
-            if ($rule instanceof ExcludeIf && $rule->shouldExclude($context)) {
+            if ($rule instanceof ExcludeIf && $rule->shouldExclude($field, $context)) {
                 return true;
             }
         }
@@ -44,7 +44,7 @@ final class Sequential implements RuleInterface
                 continue;
             }
 
-            $result = $rule->validate($value, $context);
+            $result = $rule->validate($field, $context);
             if ($result !== true) {
                 return $result;
             }
