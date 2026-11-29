@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Stdlib\EmailValidator;
 
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
@@ -14,8 +15,7 @@ use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 /**
  * Validates that a value is a valid email address.
  *
- * Uses PHP's `filter_var` for practical RFC-compliant validation.
- * Suitable for common real-world email addresses.
+ * Delegates raw email syntax validation to componenta/email without normalization.
  *
  * Message IDs:
  * - Email::NOT_STRING_MESSAGE_ID - when the value is not a string.
@@ -49,7 +49,7 @@ final class Email implements RuleInterface
      */
     public function __invoke(mixed $value): bool
     {
-        return is_string($value) && $this->check($value);
+        return is_string($value) && EmailValidator::isValid($value);
     }
 
     /**
@@ -80,7 +80,7 @@ final class Email implements RuleInterface
         }
 
         // Check email format
-        if (!$this->check($value)) {
+        if (!EmailValidator::isValid($value)) {
             $collector->add($path, new ErrorMessage(
                 $context,
                 self::INVALID_EMAIL_MESSAGE_ID,
@@ -90,14 +90,6 @@ final class Email implements RuleInterface
         }
 
         return true;
-    }
-
-    /**
-     * Checks if the value is a valid email using PHP's filter_var.
-     */
-    private function check(string $value): bool
-    {
-        return filter_var($value, FILTER_VALIDATE_EMAIL) !== false;
     }
 
     /**

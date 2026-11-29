@@ -32,6 +32,12 @@ jobs:
 
       - run: composer validate --strict
 
+      - name: Select unpublished Email and Phone validator revisions
+        run: |
+          composer config repositories.email vcs https://github.com/componenta/email
+          composer config repositories.phone vcs https://github.com/componenta/phone
+          composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#170689fc14e44f8adf080cd88bd7583bba8f0c6c as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#587129bf6510b6c8a32c7010c46fed63da4039e8 as 2.0.0'
+
       - name: Select unpublished Detector 3 and reader revisions
         if: matrix.pair.detector == '3'
         run: |

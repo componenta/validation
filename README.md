@@ -59,7 +59,7 @@ Database and MIME support are optional. The default DI factory uses these servic
 
 All other bundled rules remain available without either service. A manually created `RuleFactory` accepts the same dependencies as nullable constructor arguments.
 
-The `phone` rule is part of the core package. Its `giggsey/libphonenumber-for-php` runtime dependency is declared by `componenta/validation`.
+The `email` and `phone` rules delegate raw-string checks to `componenta/email` and `componenta/phone`. Validation retains mixed-input type checks, field paths and localized errors. No normalization or value-object construction is performed. For `phone`, the optional region remains both the parsing hint and the required detected region; omitting it requires parsing without a regional hint.
 
 ## Field paths and missing values
 

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Stdlib\PhoneValidationError;
+use Componenta\Stdlib\PhoneValidator;
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
-use libphonenumber\NumberParseException;
-use libphonenumber\PhoneNumberUtil;
 
-/** Validates phone numbers through the package's declared libphonenumber dependency. */
+/** Validates raw phone input through componenta/phone. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class Phone implements RuleInterface
 {
@@ -29,70 +29,42 @@ final class Phone implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        if (!is_string($value)) {
-            return false;
-        }
-
-        try {
-            $phoneUtil = PhoneNumberUtil::getInstance();
-            $phoneNumber = $phoneUtil->parse($value, $this->region);
-            if (!$phoneUtil->isValidNumber($phoneNumber)) {
-                return false;
-            }
-
-            return $this->region === null
-                || $phoneUtil->getRegionCodeForNumber($phoneNumber) === strtoupper($this->region);
-        } catch (NumberParseException) {
-            return false;
-        }
+        return is_string($value) && PhoneValidator::validate($value, $this->region) === null;
     }
 
     public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
     {
+        if (!is_string($value)) {
+            return $this->failure($context, self::NOT_STRING_MESSAGE_ID, [
+                'type' => get_debug_type($value),
+            ]);
+        }
+
+        $failure = PhoneValidator::validate($value, $this->region);
+        if ($failure === null) {
+            return true;
+        }
+
+        return match ($failure->reason) {
+            PhoneValidationError::InvalidRegion => $this->failure($context, self::INVALID_REGION_MESSAGE_ID, [
+                'region' => $this->region,
+                'actual_region' => $failure->actualRegion,
+            ]),
+            PhoneValidationError::InvalidNumber => $this->failure($context, self::INVALID_PHONE_MESSAGE_ID, [
+                'region' => $this->region ?? 'international',
+                ...($failure->parseError === null ? [] : ['error' => $failure->parseError]),
+            ]),
+        };
+    }
+
+    /** @param array<string, mixed> $placeholders */
+    private function failure(ContextInterface $context, string $messageId, array $placeholders): ErrorMessageCollectorInterface
+    {
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, $this->name);
         $collector = new ErrorMessageCollector();
+        $collector->add($path, new ErrorMessage($context, $messageId, $placeholders));
 
-        if (!is_string($value)) {
-            $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]));
-
-            return $collector;
-        }
-
-        try {
-            $phoneUtil = PhoneNumberUtil::getInstance();
-            $phoneNumber = $phoneUtil->parse($value, $this->region);
-
-            if (!$phoneUtil->isValidNumber($phoneNumber)) {
-                $collector->add($path, new ErrorMessage($context, self::INVALID_PHONE_MESSAGE_ID, [
-                    'region' => $this->region ?? 'international',
-                ]));
-
-                return $collector;
-            }
-
-            if ($this->region !== null) {
-                $actualRegion = $phoneUtil->getRegionCodeForNumber($phoneNumber);
-                if ($actualRegion !== strtoupper($this->region)) {
-                    $collector->add($path, new ErrorMessage($context, self::INVALID_REGION_MESSAGE_ID, [
-                        'region' => $this->region,
-                        'actual_region' => $actualRegion,
-                    ]));
-
-                    return $collector;
-                }
-            }
-
-            return true;
-        } catch (NumberParseException $exception) {
-            $collector->add($path, new ErrorMessage($context, self::INVALID_PHONE_MESSAGE_ID, [
-                'region' => $this->region ?? 'international',
-                'error' => $exception->getMessage(),
-            ]));
-
-            return $collector;
-        }
+        return $collector;
     }
 
     public static function getMessages(): array
