@@ -38,7 +38,11 @@ final class FileSize implements RuleInterface
     public function __construct(
         private readonly int $max,
         private readonly int $min = 0,
-    ) {}
+    ) {
+        if ($min < 0 || $max < $min) {
+            throw new \InvalidArgumentException('File size bounds must be nonnegative and ordered.');
+        }
+    }
 
     public function __invoke(mixed $value): bool
     {

@@ -85,8 +85,7 @@ final class FieldPathContractTest extends TestCase
 
     public function testMalformedPatternsFailBeforeValidation(): void
     {
-        $validator = new Validator(['items.a*b' => new Required()]);
         $this->expectException(InvalidArgumentException::class);
-        $validator->validate(['items' => ['a*b' => 'valid']]);
+        (new Validator(['items.a*b' => new Required()]))->validate(['items' => ['a*b' => 'valid']]);
     }
 }
