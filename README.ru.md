@@ -52,14 +52,21 @@ $validator = $factory->createFrom([
 
 ## Необязательные сервисы
 
-Поддержка базы данных и MIME необязательна. Стандартная DI-фабрика обращается к сервисам только при их наличии в контейнере:
+Сервисы базы данных, определения MIME-типа и современной политики паролей необязательны. Стандартная DI-фабрика обращается к сервисам только при их наличии в контейнере:
 
 - `Cycle\Database\DatabaseInterface` включает `exists` и `unique`;
-- `Componenta\Detector\MimeTypeDetectorInterface` включает `mime_type` и MIME-ограничения в `file`.
+- `Componenta\Detector\MimeTypeDetectorInterface` включает `mime_type` и MIME-ограничения в `file`;
+- `Componenta\Stdlib\PasswordValidatorInterface` включает `password_policy`.
 
-Все остальные встроенные правила работают без этих сервисов. При ручном создании `RuleFactory` обе зависимости также являются nullable-параметрами конструктора.
+Все остальные встроенные правила работают без этих сервисов. При ручном создании `RuleFactory` эти зависимости являются необязательными параметрами конструктора.
 
 Правила `email` и `phone` передают проверку исходных строк пакетам `componenta/email` и `componenta/phone`. Validation сохраняет проверку типа входных данных, пути полей и локализованные сообщения об ошибках. Нормализация и создание объектов значений не выполняются. Необязательный регион правила `phone` одновременно служит подсказкой для разбора и обязательным обнаруженным регионом; без него номер должен разбираться без региональной подсказки.
+
+## Проверка паролей
+
+Существующие правило `password:min,flags,confirmationField` и атрибут `#[Password]` сохраняют требования к составу, порядок сообщений, строгое сравнение с полем подтверждения и проверку типа. Проверки длины и классов символов переданы в `componenta/password` (`PasswordCompositionValidator`). Это режим совместимости, а не современная политика создания паролей.
+
+Для новых паролей настройте реализацию `Componenta\Stdlib\PasswordValidatorInterface` с поддерживаемым списком запрещённых паролей, ограничениями длины и числа байтов для выбранного алгоритма хеширования и, при необходимости, оценкой стойкости. Используйте `password_policy` без параметров (в том числе `#[Validate('password_policy')]`) либо создайте `Componenta\Validation\Rule\PasswordPolicy`, передав валидатор. Третий необязательный параметр `RuleFactory` — `passwordValidator`. При отсутствии сервиса политика не создаётся автоматически, запрос правила завершается ошибкой. Подтверждение можно добавить правилом `confirmed:password_confirmation`. Передаётся только исходный пароль, а не остальные поля формы; нарушения переводятся в локализованные сообщения без вывода пароля, исключения сервисов не подавляются. Для проверки с контекстными подсказками вызывайте настроенный валидатор в прикладном правиле, явно выбирая нужные значения.
 
 ## Пути полей и отсутствующие значения
 
@@ -218,7 +225,7 @@ range, min, max, positive, negative
 confirmed, equals, not_equals, gt, gte, lt, lte
 date, date_format, before, before_or_equal, after, after_or_equal
 count, distinct, required_if, required_with, required_without
-prohibited_if, exclude_if, when, password
+prohibited_if, exclude_if, when, password, password_policy
 uploaded_file, file_size, mime_type, file
 exists, unique, allof, oneof, arrayof
 ```

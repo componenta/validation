@@ -76,6 +76,13 @@ return [
     "validation.password.missing_digit" => "La contraseña debe contener al menos un dígito.",
     "validation.password.missing_special" => "La contraseña debe contener al menos un carácter especial.",
     "validation.password.not_confirmed" => "La confirmación de contraseña no coincide.",
+    "validation.password_policy.too_short" => "La contraseña es demasiado corta.",
+    "validation.password_policy.too_long" => "La contraseña es demasiado larga.",
+    "validation.password_policy.too_many_bytes" => "La contraseña supera la longitud permitida en bytes.",
+    "validation.password_policy.invalid_encoding" => "La contraseña debe tener una codificación UTF-8 válida.",
+    "validation.password_policy.contains_null_byte" => "La contraseña no debe contener un byte nulo.",
+    "validation.password_policy.blocklisted" => "Elija una contraseña que no sea común, predecible ni comprometida.",
+    "validation.password_policy.insufficient_strength" => "La contraseña no es lo suficientemente segura.",
     "validation.exists" => "El :attribute seleccionado no existe.",
     "validation.unique" => "El :attribute ya ha sido tomado.",
 

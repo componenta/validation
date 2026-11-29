@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
+use Componenta\Stdlib\PasswordValidatorInterface;
 use Cycle\Database\DatabaseInterface;
 use InvalidArgumentException;
 
@@ -23,6 +24,7 @@ final class RuleFactory implements RuleFactoryInterface
     public function __construct(
         private readonly ?DatabaseInterface $database = null,
         private readonly ?MimeTypeDetectorInterface $detector = null,
+        private readonly ?PasswordValidatorInterface $passwordValidator = null,
     ) {
         $this->registerDefaults();
     }
@@ -496,6 +498,12 @@ final class RuleFactory implements RuleFactoryInterface
                 : Password::REQUIRE_UPPER | Password::REQUIRE_LOWER | Password::REQUIRE_DIGIT | Password::REQUIRE_SPECIAL,
             confirmationField: isset($params[2]) && $params[2] !== '' ? (string) $params[2] : null,
         );
+
+        if ($this->passwordValidator !== null) {
+            $this->factories['password_policy'] = fn (array $params): RuleInterface => $params === []
+                ? new PasswordPolicy($this->passwordValidator)
+                : throw new InvalidArgumentException('password_policy does not accept parameters; configure the password validator service.');
+        }
 
         $this->factories['uploaded_file'] = static fn (): RuleInterface => new UploadedFile();
         $this->factories['file_size'] = static fn (array $params): RuleInterface => new FileSize(

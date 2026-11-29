@@ -1,36 +1,29 @@
 <?php
 
-namespace Componenta\Validation\Rule;
-use Attribute;
+declare(strict_types=1);
 
+namespace Componenta\Validation\Rule;
+
+use Attribute;
+use Componenta\Stdlib\PasswordCompositionValidator;
+use Componenta\Stdlib\PasswordCompositionViolation;
 use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use SensitiveParameter;
 
 /**
- * Password strength rule with optional confirmation.
- *
- * Uses a bitmask to configure required character classes.
- *
- * Bitmask flags:
- *  - self::REQUIRE_UPPER
- *  - self::REQUIRE_LOWER
- *  - self::REQUIRE_DIGIT
- *  - self::REQUIRE_SPECIAL
- *
- * Example:
- *   new Password(min: 8, flags: Password::REQUIRE_UPPER | Password::REQUIRE_LOWER);
- *   new Password(min: 8, confirmationField: 'password_confirmation');
+ * Compatibility rule for existing password composition requirements.
+ * For new credentials, prefer the PasswordPolicy rule with an explicit blocklist.
  */
-
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class Password implements RuleInterface
 {
-    public const int REQUIRE_UPPER   = 1 << 0; // A-Z
-    public const int REQUIRE_LOWER   = 1 << 1; // a-z
-    public const int REQUIRE_DIGIT   = 1 << 2; // 0-9
-    public const int REQUIRE_SPECIAL = 1 << 3; // symbols
+    public const int REQUIRE_UPPER = PasswordCompositionValidator::REQUIRE_UPPER;
+    public const int REQUIRE_LOWER = PasswordCompositionValidator::REQUIRE_LOWER;
+    public const int REQUIRE_DIGIT = PasswordCompositionValidator::REQUIRE_DIGIT;
+    public const int REQUIRE_SPECIAL = PasswordCompositionValidator::REQUIRE_SPECIAL;
 
     public const string NOT_STRING_MESSAGE_ID = 'validation.password.not_string';
     public const string TOO_SHORT_MESSAGE_ID = 'validation.password.too_short';
@@ -40,41 +33,30 @@ final class Password implements RuleInterface
     public const string MISSING_SPECIAL_MESSAGE_ID = 'validation.password.missing_special';
     public const string NOT_CONFIRMED_MESSAGE_ID = 'validation.password.not_confirmed';
 
+    private readonly PasswordCompositionValidator $validator;
+
     public function __construct(
-        private int $min = 8,
-        private int $flags = self::REQUIRE_UPPER | self::REQUIRE_LOWER | self::REQUIRE_DIGIT | self::REQUIRE_SPECIAL,
-        private ?string $confirmationField = null,
-    ) {}
+        private readonly int $min = 8,
+        int $flags = self::REQUIRE_UPPER | self::REQUIRE_LOWER | self::REQUIRE_DIGIT | self::REQUIRE_SPECIAL,
+        private readonly ?string $confirmationField = null,
+    ) {
+        $this->validator = new PasswordCompositionValidator($min, $flags);
+    }
 
     public string $name {
         get => 'password';
     }
 
-    public function __invoke(mixed $value): bool
+    /** Checks the value only; confirmation requires the validation context. */
+    public function __invoke(#[SensitiveParameter] mixed $value): bool
     {
-        if (!is_string($value)) {
-            return false;
-        }
-        if (mb_strlen($value) < $this->min) {
-            return false;
-        }
-        if (($this->flags & self::REQUIRE_UPPER) && !preg_match('/[A-Z]/', $value)) {
-            return false;
-        }
-        if (($this->flags & self::REQUIRE_LOWER) && !preg_match('/[a-z]/', $value)) {
-            return false;
-        }
-        if (($this->flags & self::REQUIRE_DIGIT) && !preg_match('/\d/', $value)) {
-            return false;
-        }
-        if (($this->flags & self::REQUIRE_SPECIAL) && !preg_match('/[^A-Za-z0-9]/', $value)) {
-            return false;
-        }
-        return true;
+        return is_string($value) && $this->validator->validate($value) === [];
     }
 
-    public function validate(mixed $value, ContextInterface $context): true|ErrorMessageCollectorInterface
-    {
+    public function validate(
+        #[SensitiveParameter] mixed $value,
+        ContextInterface $context,
+    ): true|ErrorMessageCollectorInterface {
         $collector = new ErrorMessageCollector();
         $path = (string) $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE, $this->name);
 
@@ -82,29 +64,20 @@ final class Password implements RuleInterface
             $collector->add($path, new ErrorMessage($context, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]));
+
             return $collector;
         }
 
-        if (mb_strlen($value) < $this->min) {
-            $collector->add($path, new ErrorMessage($context, self::TOO_SHORT_MESSAGE_ID, [
-                'min' => $this->min,
-            ]));
-        }
-
-        if (($this->flags & self::REQUIRE_UPPER) && !preg_match('/[A-Z]/', $value)) {
-            $collector->add($path, new ErrorMessage($context, self::MISSING_UPPER_MESSAGE_ID));
-        }
-
-        if (($this->flags & self::REQUIRE_LOWER) && !preg_match('/[a-z]/', $value)) {
-            $collector->add($path, new ErrorMessage($context, self::MISSING_LOWER_MESSAGE_ID));
-        }
-
-        if (($this->flags & self::REQUIRE_DIGIT) && !preg_match('/\\d/', $value)) {
-            $collector->add($path, new ErrorMessage($context, self::MISSING_DIGIT_MESSAGE_ID));
-        }
-
-        if (($this->flags & self::REQUIRE_SPECIAL) && !preg_match('/[^A-Za-z0-9]/', $value)) {
-            $collector->add($path, new ErrorMessage($context, self::MISSING_SPECIAL_MESSAGE_ID));
+        foreach ($this->validator->validate($value) as $violation) {
+            $messageId = match ($violation) {
+                PasswordCompositionViolation::TooShort => self::TOO_SHORT_MESSAGE_ID,
+                PasswordCompositionViolation::MissingUpper => self::MISSING_UPPER_MESSAGE_ID,
+                PasswordCompositionViolation::MissingLower => self::MISSING_LOWER_MESSAGE_ID,
+                PasswordCompositionViolation::MissingDigit => self::MISSING_DIGIT_MESSAGE_ID,
+                PasswordCompositionViolation::MissingSpecial => self::MISSING_SPECIAL_MESSAGE_ID,
+            };
+            $placeholders = $violation === PasswordCompositionViolation::TooShort ? ['min' => $this->min] : [];
+            $collector->add($path, new ErrorMessage($context, $messageId, $placeholders));
         }
 
         if ($this->confirmationField !== null) {

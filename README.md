@@ -52,14 +52,21 @@ The return value is `true` on success or `ErrorMessageCollectorInterface` on fai
 
 ## Optional services
 
-Database and MIME support are optional. The default DI factory uses these services only when the container has them:
+Database, MIME and modern password policy services are optional. The default DI factory uses these services only when the container has them:
 
 - `Cycle\Database\DatabaseInterface` enables `exists` and `unique`;
-- `Componenta\Detector\MimeTypeDetectorInterface` enables `mime_type` and MIME restrictions in `file`.
+- `Componenta\Detector\MimeTypeDetectorInterface` enables `mime_type` and MIME restrictions in `file`;
+- `Componenta\Stdlib\PasswordValidatorInterface` enables `password_policy`.
 
-All other bundled rules remain available without either service. A manually created `RuleFactory` accepts the same dependencies as nullable constructor arguments.
+All other bundled rules remain available without these services. A manually created `RuleFactory` accepts the same dependencies as nullable constructor arguments.
 
 The `email` and `phone` rules delegate raw-string checks to `componenta/email` and `componenta/phone`. Validation retains mixed-input type checks, field paths and localized errors. No normalization or value-object construction is performed. For `phone`, the optional region remains both the parsing hint and the required detected region; omitting it requires parsing without a regional hint.
+
+## Password validation
+
+The existing `password:min,flags,confirmationField` rule and `#[Password]` retain their composition flags, ordered messages, strict cross-field confirmation and mixed-input type checks. Length and character-class checks now delegate to `componenta/password` (`PasswordCompositionValidator`); the legacy rule is not a modern password-acceptance policy.
+
+For new credentials, configure an implementation of `Componenta\Stdlib\PasswordValidatorInterface` with a maintained blocklist, appropriate length/byte limits for the chosen hasher and, optionally, a strength estimator. Use `password_policy` with no parameters (including `#[Validate('password_policy')]`), or construct `Componenta\Validation\Rule\PasswordPolicy` directly with the validator. The optional third `RuleFactory` argument is `passwordValidator`. No policy is implicitly created if the service is absent; requesting the rule then fails. Compose with `confirmed:password_confirmation` for confirmation. The rule forwards only the original password (not other form fields), converts each typed violation to a localized message without echoing the password, and propagates provider failures. For context-aware blocklist/estimation checks, call the configured password validator with explicitly selected terms in an application-specific rule.
 
 ## Field paths and missing values
 
@@ -218,7 +225,7 @@ range, min, max, positive, negative
 confirmed, equals, not_equals, gt, gte, lt, lte
 date, date_format, before, before_or_equal, after, after_or_equal
 count, distinct, required_if, required_with, required_without
-prohibited_if, exclude_if, when, password
+prohibited_if, exclude_if, when, password, password_policy
 uploaded_file, file_size, mime_type, file
 exists, unique, allof, oneof, arrayof
 ```
