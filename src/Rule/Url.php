@@ -77,7 +77,6 @@ final class Url implements RuleInterface
             if ($scheme === null || !in_array(strtolower($scheme), array_map('strtolower', $this->protocols), true)) {
                 $collector->add($path, new ErrorMessage($context, self::INVALID_PROTOCOL_MESSAGE_ID, [
                     'protocols' => implode(', ', $this->protocols),
-                    'actual' => $scheme ?? 'none',
                 ]));
                 return $collector;
             }

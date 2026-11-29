@@ -58,7 +58,6 @@ final class Positive implements RuleInterface
 
         if (!$isValid) {
             $collector->add($path, new ErrorMessage($context, self::NOT_POSITIVE_MESSAGE_ID, [
-                'actual' => $numericValue,
                 'allow_zero' => $this->allowZero ? 'yes' : 'no',
             ]));
             return $collector;

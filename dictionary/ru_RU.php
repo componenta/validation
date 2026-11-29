@@ -76,7 +76,7 @@ return [
     'validation.count.out_of_range' => 'Должно содержать от :min до :max элементов.',
     'validation.count.exact' => 'Должно содержать ровно :expected элементов.',
     'validation.distinct.not_array' => 'Значение должно быть массивом.',
-    'validation.distinct.duplicates' => 'Обнаружены дублирующиеся значения: :duplicates.',
+    'validation.distinct.duplicates' => 'Обнаружены повторяющиеся значения.',
     'validation.array_of.not_array' => 'Значение должно быть массивом.',
 
     // Conditional

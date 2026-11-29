@@ -120,22 +120,18 @@ final class Range implements RuleInterface
         $tooLarge = $this->max !== null && $value > $this->max;
 
         if ($tooSmall || $tooLarge) {
-            $numericValue = $value + 0;
             if ($this->min !== null && $this->max !== null) {
                 $collector->add($path, new ErrorMessage($context, self::OUT_OF_RANGE_MESSAGE_ID, [
                     'min' => $this->min,
                     'max' => $this->max,
-                    'actual' => $numericValue,
                 ]));
             } elseif ($tooSmall) {
                 $collector->add($path, new ErrorMessage($context, self::TOO_SMALL_MESSAGE_ID, [
                     'min' => $this->min,
-                    'actual' => $numericValue,
                 ]));
             } else {
                 $collector->add($path, new ErrorMessage($context, self::TOO_LARGE_MESSAGE_ID, [
                     'max' => $this->max,
-                    'actual' => $numericValue,
                 ]));
             }
             return $collector;
@@ -167,17 +163,14 @@ final class Range implements RuleInterface
                 $collector->add($path, new ErrorMessage($context, self::OUT_OF_RANGE_MESSAGE_ID, [
                     'min' => $this->formatDate($this->minDate),
                     'max' => $this->formatDate($this->maxDate),
-                    'actual' => $this->formatDate($dateValue),
                 ]));
             } elseif ($tooSmall) {
                 $collector->add($path, new ErrorMessage($context, self::TOO_SMALL_MESSAGE_ID, [
                     'min' => $this->formatDate($this->minDate),
-                    'actual' => $this->formatDate($dateValue),
                 ]));
             } else {
                 $collector->add($path, new ErrorMessage($context, self::TOO_LARGE_MESSAGE_ID, [
                     'max' => $this->formatDate($this->maxDate),
-                    'actual' => $this->formatDate($dateValue),
                 ]));
             }
             return $collector;

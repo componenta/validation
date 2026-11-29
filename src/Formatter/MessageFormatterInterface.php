@@ -1,28 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Formatter;
 
-use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\MessageNotFoundException;
+use Componenta\Validation\Error\Violation;
 
-/**
- * Message formatter interface for validation errors.
- *
- * Formats error messages by resolving message templates from dictionary
- * and replacing placeholders with actual values.
- */
+/** Format detached validation metadata, not an execution context. */
 interface MessageFormatterInterface
 {
-    /**
-     * Format error message with placeholders.
-     *
-     * Resolves message template by ID from dictionary and replaces placeholders.
-     *
-     * @param string $messageId Message identifier
-     * @param array $placeholders Placeholder values for message template
-     * @param ContextInterface $context Validation context (provides locale)
-     * @return string Formatted error message
-     * @throws MessageNotFoundException When message ID not found in dictionary
-     */
-    public function format(string $messageId, array $placeholders, ContextInterface $context): string;
+    /** @throws MessageNotFoundException When the message is absent from the requested locale. */
+    public function format(Violation $violation, string $locale): string;
 }

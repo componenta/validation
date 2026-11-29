@@ -85,7 +85,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
         $error = $result->get('contact.phone');
         self::assertInstanceOf(ErrorMessage::class, $error);
         self::assertSame(Phone::INVALID_PHONE_MESSAGE_ID, $error->messageId);
-        self::assertSame($context, $error->context);
+        self::assertSame('contact.phone', (string) $error->violation->path);
         self::assertSame(['region', 'error'], array_keys($error->placeholders));
         self::assertSame($region ?? 'international', $error->placeholders['region']);
         self::assertIsString($error->placeholders['error']);
@@ -160,7 +160,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
         self::assertCount(1, $result);
         $error = $result->get('contact.value');
         self::assertInstanceOf(ErrorMessage::class, $error);
-        self::assertSame($context, $error->context);
+        self::assertSame('contact.value', (string) $error->violation->path);
         self::assertSame($messageId, $error->messageId);
         self::assertSame($placeholders, $error->placeholders);
     }

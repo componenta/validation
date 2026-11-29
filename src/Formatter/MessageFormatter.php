@@ -1,96 +1,75 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Formatter;
 
-use Componenta\Validation\ConfigKey;
-use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\MessageNotFoundException;
+use Componenta\Validation\Error\Violation;
+use InvalidArgumentException;
 
-/**
- * Default formatter: resolves messages by id and replaces placeholders.
- *
- * The translation dictionary is injected via the constructor.
- */
-final class MessageFormatter implements MessageFormatterInterface
+/** Immutable configured message dictionary with lazy formatting at the error boundary. */
+final readonly class MessageFormatter implements MessageFormatterInterface
 {
-    /**
-     * @param array<string, array<string, string>> $dictionary
-     */
-    public function __construct(
-        private array $dictionary
-    ) {
+    /** @var array<string, array<string, string>> */
+    private array $dictionary;
+
+    /** @param array<string, array<string, string>> $dictionary */
+    public function __construct(array $dictionary)
+    {
+        $owned = [];
+        foreach ($dictionary as $locale => $messages) {
+            if (!is_string($locale) || $locale === '' || !is_array($messages)) {
+                throw new InvalidArgumentException('Invalid message dictionary locale.');
+            }
+            $owned[$locale] = [];
+            foreach ($messages as $id => $template) {
+                if (!is_string($id) || $id === '' || !is_string($template)) {
+                    throw new InvalidArgumentException('Invalid message dictionary entry.');
+                }
+                $owned[$locale][$id] = $template;
+            }
+        }
+        $this->dictionary = $owned;
     }
 
     public static function fromDefaults(): self
     {
-        $dictionary = Dictionary::fromDefaults();
+        return new self(Dictionary::fromDefaults());
+    }
+
+    /** @param array<string, string> $messages */
+    public function withMessages(string $locale, array $messages): self
+    {
+        $dictionary = $this->dictionary;
+        $dictionary[$locale] = array_replace($dictionary[$locale] ?? [], $messages);
         return new self($dictionary);
     }
 
-    /**
-     * Add messages for a specific locale.
-     *
-     * @param string $locale
-     * @param array<string, string> $messages
-     */
-    public function addMessages(string $locale, array $messages): void
+    public function withMessage(string $locale, string $messageId, string $template): self
     {
-        $this->dictionary[$locale] = array_merge(
-            $this->dictionary[$locale] ?? [],
-            $messages
-        );
+        return $this->withMessages($locale, [$messageId => $template]);
     }
 
-    /**
-     * Add a single message for a specific locale.
-     *
-     * @param string $locale
-     * @param string $messageId
-     * @param string $template
-     */
-    public function addMessage(string $locale, string $messageId, string $template): void
+    public function format(Violation $violation, string $locale): string
     {
-        $this->dictionary[$locale][$messageId] = $template;
-    }
-
-    public function format(string $messageId, array $placeholders, ContextInterface $context): string
-    {
-        $locale = (string) $context->getAttribute(ContextInterface::LOCALE_ATTRIBUTE, ConfigKey::LOCALE_EN);
-
+        $messageId = $violation->messageId;
         if (!isset($this->dictionary[$locale][$messageId])) {
             throw new MessageNotFoundException(sprintf(
                 'Message "%s" not found for locale "%s"',
                 $messageId,
-                $locale
+                $locale,
             ));
         }
 
-        $placeholders += [
-            'attribute' => $this->resolveAttributeName($context),
+        $placeholders = $violation->parameters + [
+            'attribute' => $violation->path->value === '' ? 'attribute' : $violation->path->value,
         ];
-
         $replacements = [];
         foreach ($placeholders as $key => $value) {
-            $replacements[':' . $key] = is_scalar($value) ? (string) $value : gettype($value);
+            $replacements[':' . $key] = is_scalar($value) ? (string) $value : 'NULL';
         }
 
         return strtr($this->dictionary[$locale][$messageId], $replacements);
-    }
-
-    private function resolveAttributeName(ContextInterface $context): string
-    {
-        $path = $context->getAttribute(ContextInterface::CURRENT_PATH_ATTRIBUTE);
-
-        if (is_string($path) && $path !== '') {
-            return $path;
-        }
-
-        $field = $context->getAttribute(ContextInterface::CURRENT_FIELD_ATTRIBUTE);
-
-        if (is_string($field) && $field !== '') {
-            return $field;
-        }
-
-        return 'attribute';
     }
 }

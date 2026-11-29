@@ -201,7 +201,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         $messages = [];
         foreach ($entries as $error) {
             self::assertInstanceOf(ErrorMessage::class, $error);
-            self::assertSame($context, $error->context);
+            self::assertSame($path, (string) $error->violation->path);
             $messages[] = [$error->messageId, $error->placeholders];
         }
         return $messages;

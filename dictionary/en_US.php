@@ -63,7 +63,7 @@ return [
     "validation.count.out_of_range" => "Must have between :min and :max items.",
     "validation.count.exact" => "Must have exactly :expected items.",
     "validation.distinct.not_array" => "The value must be an array.",
-    "validation.distinct.duplicates" => "Duplicate values found: :duplicates.",
+    'validation.distinct.duplicates' => 'Duplicate values found.',
     "validation.array_of.not_array" => "The value must be an array.",
     "validation.required_if" => "This field is required because :field equals :value.",
     "validation.required_with" => "This field is required when :fields is present.",

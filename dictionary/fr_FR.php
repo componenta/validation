@@ -63,7 +63,7 @@ return [
     "validation.count.out_of_range" => "Doit contenir entre :min et :max éléments.",
     "validation.count.exact" => "Doit contenir exactement :expected éléments.",
     "validation.distinct.not_array" => "La valeur doit être un tableau.",
-    "validation.distinct.duplicates" => "Valeurs en double trouvées : :duplicates.",
+    'validation.distinct.duplicates' => 'Des valeurs en double ont été trouvées.',
     "validation.array_of.not_array" => "La valeur doit être un tableau.",
     "validation.required_if" => "Ce champ est obligatoire car :field est égal à :value.",
     "validation.required_with" => "Ce champ est obligatoire lorsque :fields est présent.",

@@ -67,9 +67,7 @@ final class Distinct implements RuleInterface
         $duplicates = $this->findDuplicates($values);
 
         if (!empty($duplicates)) {
-            $collector->add($path, new ErrorMessage($context, self::DUPLICATES_MESSAGE_ID, [
-                'duplicates' => implode(', ', array_map($this->stringify(...), $duplicates)),
-            ]));
+            $collector->add($path, new ErrorMessage($context, self::DUPLICATES_MESSAGE_ID));
             return $collector;
         }
 
@@ -126,19 +124,11 @@ final class Distinct implements RuleInterface
         return $this->strict ? $a === $b : $a == $b;
     }
 
-    private function stringify(mixed $value): string
-    {
-        if (is_scalar($value)) {
-            return (string) $value;
-        }
-        return gettype($value);
-    }
-
     public static function getMessages(): array
     {
         return [
             self::NOT_ARRAY_MESSAGE_ID => 'The value must be an array.',
-            self::DUPLICATES_MESSAGE_ID => 'Duplicate values found: :duplicates.',
+            self::DUPLICATES_MESSAGE_ID => 'Duplicate values found.',
         ];
     }
 }
