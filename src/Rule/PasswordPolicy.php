@@ -13,7 +13,7 @@ use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use SensitiveParameter;
 
 /** Adapts an explicitly configured modern password policy without changing the password. */
-final readonly class PasswordPolicy implements RuleInterface
+final class PasswordPolicy implements RuleInterface
 {
     public const string NOT_STRING_MESSAGE_ID = Password::NOT_STRING_MESSAGE_ID;
 
@@ -21,7 +21,7 @@ final readonly class PasswordPolicy implements RuleInterface
         get => 'password_policy';
     }
 
-    public function __construct(private PasswordValidatorInterface $validator) {}
+    public function __construct(private readonly PasswordValidatorInterface $validator) {}
 
     public function __invoke(#[SensitiveParameter] mixed $value): bool
     {
