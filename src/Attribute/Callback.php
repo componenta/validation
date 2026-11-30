@@ -9,7 +9,7 @@ use Closure;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Rule\RuleFailure;
-use Componenta\Validation\Internal\CallbackRule;
+use Componenta\Validation\Rule\Callback as CallbackRule;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Rule\RuleInterface;
 

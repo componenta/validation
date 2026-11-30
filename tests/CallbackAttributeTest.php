@@ -27,7 +27,9 @@ final class CallbackAttributeTest extends TestCase
 
             return (new IsInt(strict: true))->validate($field, $context);
         });
-        $validator = new Validator(['quantity' => $attribute->buildRule(new RuleFactory())]);
+        $rule = $attribute->buildRule(new RuleFactory());
+        self::assertInstanceOf(\Componenta\Validation\Rule\Callback::class, $rule);
+        $validator = new Validator(['quantity' => $rule]);
 
         self::assertSame([], $calls);
         self::assertTrue($validator->validate(['quantity' => 2]));

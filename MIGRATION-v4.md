@@ -27,7 +27,7 @@ The Email and Phone rules still check the raw input rather than normalize it. In
 - Seed validation with `Context::withHistory()`. Legacy processed-list and last-entry attributes are projections of one History. Supplying both must agree; a last-only string update appends it if different. Removing either legacy key removes its associated sequence.
 - Read completed top-level evaluations from `$context->history->fields` and `$context->history->rules`. The history is not a success log.
 - Return RuleFailure with zero or more Violation objects. Do not construct an error collector inside a rule. Empty RuleFailure still represents failure.
-- Migrate Callback and WhenCallback functions and condition callbacks in IfThen/IfElse/When to the new field/context arguments. Conditions must return bool.
+- Migrate Callback and WhenCallback functions and condition callbacks in IfThen/IfElse/When to the new field/context arguments. Conditions must return bool. For programmatic checks, use the public `Componenta\Validation\Rule\Callback` instead of the former internal `CallbackRule`.
 - MessageFormatterInterface now accepts a Violation and locale. ErrorMessage no longer retains the execution context. Custom dictionaries use immutable MessageFormatter::withMessage()/withMessages() instead of mutation.
 - Custom RuleFactoryInterface implementations must implement createNamed(string $name, array $arguments = []): RuleInterface. RuleAttribute passes typed arguments directly.
 - Rules::withRule() takes a field path or pattern and a rule; it no longer uses the rule name as the field key.
