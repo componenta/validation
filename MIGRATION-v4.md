@@ -7,7 +7,7 @@ Validation 4 changes rule execution, modifier scope, error representation and de
 Register a `Componenta\Stdlib\PasswordValidatorInterface` service using a maintained blocklist, a `Componenta\Stdlib\PasswordPolicy` with limits compatible with the chosen password hasher, and an optional strength estimator. The default RuleFactoryFactory resolves this service from the container; for manual construction pass it as `passwordValidator` to RuleFactory.
 
 - Replace parameterized `password:min,flags,confirmationField` declarations with `password` (no parameters). Set minimum and maximum lengths, byte limits and strength threshold in the service configuration.
-- Replace direct `#[Password(...)]` attributes with `#[Validate('password')]`. Use `#[Validate('password|confirmed:password_confirmation')]` when confirmation is required.
+- Replace direct `#[Password(...)]` attributes with `#[Validate('password')]`. Use `#[Validate('password|confirmed("password_confirmation")')]` when confirmation is required.
 - Replace programmatic `new Rule\Password(min: ..., flags: ...)` with `new Rule\Password($validator)`.
 - Remove composition flags. Character composition is no longer required; use a maintained blocklist and appropriate length limits. Do not supply an empty blocklist as a migration shortcut.
 - Remove custom messages for `validation.password.missing_upper`, `missing_lower`, `missing_digit`, `missing_special` and `not_confirmed` under the same prefix. Use `validation.confirmed.not_match` for confirmation. The `validation.password.too_short` template no longer accepts `:min`; new policy failures use the `validation.password.*` message IDs.
@@ -53,7 +53,7 @@ IfThen and IfElse are also removed: use new When($condition, $then) or new When(
 
 The selected branch of a composition consumes a separate rule-evaluation unit. Conditions validate all related references (including duplicate concrete references) even when a boolean result could otherwise short-circuit.
 
-Replace AtLeastOne, ExactlyOne and MutuallyExclusive with Rule\FilledFields using min: 1, min: 1 and max: 1, or max: 1, respectively. Their declarative names and legacy violation metadata are retained. For arbitrary inclusive bounds use FilledFields($fields, min: 2, max: 3) or filled_fields(2,3,"a","b"). The current field is always part of the group.
+Replace AtLeastOne, ExactlyOne and MutuallyExclusive with Rule\FilledFields using min: 1, min: 1 and max: 1, or max: 1, respectively. Their declarative names are retained as shortcuts; use the canonical FilledFields violation IDs and parameters. For arbitrary inclusive bounds use FilledFields($fields, min: 2, max: 3) or filled_fields(2,3,"a","b"). The current field is always part of the group.
 
 ## Declarative syntax and strict parameters
 

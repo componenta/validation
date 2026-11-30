@@ -25,8 +25,8 @@ use Componenta\Validation\Validator;
 
 $rules = new RuleFactory();
 $validator = new Validator([
-    'email' => $rules->createRule('required|email|length:5,255'),
-    'age' => $rules->createRule('int|range:18,120'),
+    'email' => $rules->createRule('required|email|length(5,255)'),
+    'age' => $rules->createRule('int|range(18,120)'),
 ]);
 
 $result = $validator->validate([
@@ -43,7 +43,7 @@ if ($result !== true) {
 
 ```php
 $validator = $factory->createFrom([
-    'email' => 'required|email|length:5,255',
+    'email' => 'required|email|length(5,255)',
 ]);
 ```
 
@@ -67,7 +67,7 @@ $validator = $factory->createFrom([
 
 Настройте реализацию `Componenta\Stdlib\PasswordValidatorInterface` с поддерживаемым списком запрещённых паролей, ограничениями длины и числа байтов для выбранного алгоритма хеширования и, при необходимости, оценкой стойкости. Правило `password` делегирует проверку этому сервису и не принимает строковых параметров. Третий необязательный параметр `RuleFactory` — `passwordValidator`. При отсутствии сервиса политика не создаётся автоматически, запрос правила завершается ошибкой.
 
-Для декларативной проверки используйте `#[Validate('password|confirmed:password_confirmation')]`, для программной — `Componenta\Validation\Rule\Password` с переданным валидатором. Передаётся только исходный пароль, а не остальные поля формы. Нарушения переводятся в локализованные сообщения, исключения сервисов не подавляются. Для проверки с контекстными подсказками используйте прикладное правило с явно выбранными значениями.
+Для декларативной проверки используйте `#[Validate('password|confirmed("password_confirmation")')]`, для программной — `Componenta\Validation\Rule\Password` с переданным валидатором. Передаётся только исходный пароль, а не остальные поля формы. Нарушения переводятся в локализованные сообщения, исключения сервисов не подавляются. Для проверки с контекстными подсказками используйте прикладное правило с явно выбранными значениями.
 
 Применяйте правило при создании или смене пароля, а не при проверке существующих паролей во время входа. Для рабочей системы требуется поддерживаемый список запрещённых паролей; не настраивайте пустой список только ради доступности правила.
 
@@ -110,7 +110,7 @@ $validator = $factory->createFrom([
 $validator = $factory->createFrom([
     'profile.email' => 'required|email',
     'items.*.sku' => 'required|string',
-    'items.*.tags.*' => 'string|length:1,50',
+    'items.*.tags.*' => 'string|length(1,50)',
 ]);
 ```
 
@@ -132,7 +132,7 @@ final class CreateUserCommand
     #[Field('user_email')]
     #[Required]
     #[Email]
-    #[Validate('length:5,255')]
+    #[Validate('length(5,255)')]
     public string $email;
 
     #[When('status', 'published', then: 'required|string', else: 'nullable(string)')]
@@ -290,7 +290,7 @@ password, uploaded_file, file_size, mime_type, file, file_extension, image, imag
 exists, unique, allof, oneof, arrayof, sequential
 ```
 
-`OneOf` всегда проверяет альтернативы до первого успеха. `STOP_ON_FIRST_FAILURE_ATTRIBUTE` определяет только состав ошибок, когда не прошла ни одна альтернатива, но не меняет логический результат. Predicate-методы композитов проверяют дочерние правила через `RuleInterface::validate()`, поэтому пользовательскому правилу достаточно реализовать опубликованный интерфейс.
+`OneOf` всегда проверяет альтернативы до первого успеха. `ValidationOptions::stopOnFirstFailure` определяет только состав ошибок, когда не прошла ни одна альтернатива, но не меняет логический результат. Predicate-методы композитов проверяют дочерние правила через `RuleInterface::validate()`, поэтому пользовательскому правилу достаточно реализовать опубликованный интерфейс.
 
 Правила изображений используют общий читатель `componenta/image-metadata` и неизменяемый объект `Dimensions`. Правила MIME используют результат `Componenta\Mime\MimeType` детектора 3.x. В программные списки разрешённых типов и `createNamed()` можно передавать строки или объекты `Componenta\Mime\MimeType` без параметров. Правила изображений принимают необязательный `ImageMetadataReaderInterface`; `RuleFactory` использует настроенный читатель или штатный читатель по умолчанию. `RuleFactoryFactory` получает явно зарегистрированный сервис и отклоняет неправильные привязки.
 

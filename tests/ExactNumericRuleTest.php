@@ -60,10 +60,10 @@ final class ExactNumericRuleTest extends TestCase
     public function testDeclarativeRangePreservesExactBounds(): void
     {
         $factory = new RuleFactory();
-        $rule = $factory->createRule('range:0.10000000000000000001,0.10000000000000000003');
+        $rule = $factory->createRule('range("0.10000000000000000001","0.10000000000000000003")');
         self::assertTrue(RuleHarness::validate($rule, '0.10000000000000000002'));
         self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '0.10000000000000000004'));
-        $large = $factory->createRule('max:9223372036854775809');
+        $large = $factory->createRule('max("9223372036854775809")');
         self::assertTrue(RuleHarness::validate($large, '9223372036854775809'));
         self::assertInstanceOf(Violations::class, RuleHarness::validate($large, '9223372036854775810'));
     }

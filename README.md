@@ -25,8 +25,8 @@ use Componenta\Validation\Validator;
 
 $rules = new RuleFactory();
 $validator = new Validator([
-    'email' => $rules->createRule('required|email|length:5,255'),
-    'age' => $rules->createRule('int|range:18,120'),
+    'email' => $rules->createRule('required|email|length(5,255)'),
+    'age' => $rules->createRule('int|range(18,120)'),
 ]);
 
 $result = $validator->validate([
@@ -43,7 +43,7 @@ When the package is wired through its `ConfigProvider`, inject `ValidatorFactory
 
 ```php
 $validator = $factory->createFrom([
-    'email' => 'required|email|length:5,255',
+    'email' => 'required|email|length(5,255)',
 ]);
 ```
 
@@ -67,7 +67,7 @@ The `email` and `phone` rules delegate raw-string checks to `componenta/email` a
 
 Configure an implementation of `Componenta\Stdlib\PasswordValidatorInterface` with a maintained blocklist, appropriate length/byte limits for the chosen hasher and, optionally, a strength estimator. The `password` rule delegates checks to that service and accepts no string parameters. The optional third `RuleFactory` argument is `passwordValidator`. No policy is implicitly created if the service is absent; requesting the rule then fails.
 
-Use `#[Validate('password|confirmed:password_confirmation')]` for declarative validation, or construct `Componenta\Validation\Rule\Password` with the validator for programmatic use. The rule forwards only the original password (not other form fields), maps typed violations to localized messages and propagates provider failures. For context-aware blocklist or estimation checks, use an application-specific rule that passes explicitly selected terms to the password validator.
+Use `#[Validate('password|confirmed("password_confirmation")')]` for declarative validation, or construct `Componenta\Validation\Rule\Password` with the validator for programmatic use. The rule forwards only the original password (not other form fields), maps typed violations to localized messages and propagates provider failures. For context-aware blocklist or estimation checks, use an application-specific rule that passes explicitly selected terms to the password validator.
 
 Apply this rule when establishing or changing credentials, not when verifying existing passwords during login. A maintained blocklist is required for a production password-acceptance policy; do not configure an empty list merely to make the rule available.
 
@@ -110,7 +110,7 @@ Rules are keyed by field path. Dot notation addresses nested values and `*` addr
 $validator = $factory->createFrom([
     'profile.email' => 'required|email',
     'items.*.sku' => 'required|string',
-    'items.*.tags.*' => 'string|length:1,50',
+    'items.*.tags.*' => 'string|length(1,50)',
 ]);
 ```
 
@@ -132,7 +132,7 @@ final class CreateUserCommand
     #[Field('user_email')]
     #[Required]
     #[Email]
-    #[Validate('length:5,255')]
+    #[Validate('length(5,255)')]
     public string $email;
 
     #[When('status', 'published', then: 'required|string', else: 'nullable(string)')]
@@ -290,7 +290,7 @@ password, uploaded_file, file_size, mime_type, file, file_extension, image, imag
 exists, unique, allof, oneof, arrayof, sequential
 ```
 
-`OneOf` always evaluates alternatives until one succeeds. `STOP_ON_FIRST_FAILURE_ATTRIBUTE` controls only which errors are retained when every alternative fails; it does not change logical truth. Composite predicate methods evaluate children through `RuleInterface::validate()`, so custom rules need only implement the published interface.
+`OneOf` always evaluates alternatives until one succeeds. `ValidationOptions::stopOnFirstFailure` controls only which errors are retained when every alternative fails; it does not change logical truth. Composite predicate methods evaluate children through `RuleInterface::validate()`, so custom rules need only implement the published interface.
 
 The `mime_type` and `file` rules use the MIME Type Detector 3.x nullable `Componenta\Mime\MimeType` result. Image rules use the shared `componenta/image-metadata` reader and its immutable `Dimensions` value. MIME restrictions are exact allowlists of concrete type/subtype strings, compared case-insensitively. Wildcard patterns are rejected as configuration errors. Client-supplied file names and MIME declarations are not used to determine the type. MIME detection is heuristic and does not independently establish upload safety. Programmatic allowlists and `createNamed()` accept bare MIME strings or parameter-free `Componenta\Mime\MimeType` instances. The image rules accept an optional `ImageMetadataReaderInterface`; `RuleFactory` uses its configured reader or the native reader by default. `RuleFactoryFactory` resolves an explicitly registered reader service and rejects invalid bindings.
 

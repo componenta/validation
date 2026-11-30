@@ -41,30 +41,30 @@ final class RuleFactoryParameterContractTest extends TestCase
     public static function unaryCases(): iterable
     {
         yield 'integer default' => [['int', 'integer', 'is_int'], [1, '1'], [1.5, true, '1.5']];
-        yield 'integer strict' => [['int(true)', 'integer:STRICT', 'is_int:1'], [1], ['1', 1.0, true]];
+        yield 'integer strict' => [['int(true)', 'integer(true)', 'is_int(true)'], [1], ['1', 1.0, true]];
         yield 'float default' => [['float', 'is_float'], [1, 1.5, '1.5'], [true, 'invalid', INF]];
-        yield 'float strict' => [['float(true)', 'is_float:strict'], [1.5, 1.0], [1, '1.5', INF]];
+        yield 'float strict' => [['float(true)', 'is_float(true)'], [1.5, 1.0], [1, '1.5', INF]];
         yield 'boolean default' => [['boolean', 'bool', 'is_bool'], [true, false, '0', 1], [1.0, 'yes']];
-        yield 'boolean strict' => [['boolean(true)', 'bool:strict', 'is_bool:1'], [true, false], ['0', 1]];
+        yield 'boolean strict' => [['boolean(true)', 'bool(true)', 'is_bool(true)'], [true, false], ['0', 1]];
         yield 'array default' => [['array', 'is_array'], [[], ['x' => 1]], [null, '[]']];
-        yield 'array list' => [['array(true)', 'is_array:list'], [[], [0, 1]], [['x' => 1], [1 => 'x']]];
-        yield 'alpha Unicode' => [['alpha', 'alpha(false)', 'alpha:0'], ['Ada', 'Pérez'], ['a1', '']];
-        yield 'alpha ASCII' => [['alpha(true)', 'alpha:ASCII'], ['Ada'], ['Pérez', 'a1']];
-        yield 'alphanumeric Unicode' => [['alpha_num', 'alpha_num:false'], ['Pérez2'], ['a-b']];
-        yield 'alphanumeric ASCII' => [['alpha_num(true)', 'alpha_num:ascii'], ['Ada2'], ['Pérez2', 'a-b']];
-        yield 'alpha dash Unicode' => [['alpha_dash', 'alpha_dash:false'], ['Pérez-2'], ['a.b']];
-        yield 'alpha dash ASCII' => [['alpha_dash(true)', 'alpha_dash:ascii'], ['Ada-2'], ['Pérez-2', 'a.b']];
+        yield 'array list' => [['array(true)', 'is_array(true)'], [[], [0, 1]], [['x' => 1], [1 => 'x']]];
+        yield 'alpha Unicode' => [['alpha', 'alpha(false)', 'alpha()'], ['Ada', 'Pérez'], ['a1', '']];
+        yield 'alpha ASCII' => [['alpha(true)'], ['Ada'], ['Pérez', 'a1']];
+        yield 'alphanumeric Unicode' => [['alpha_num', 'alpha_num(false)'], ['Pérez2'], ['a-b']];
+        yield 'alphanumeric ASCII' => [['alpha_num(true)'], ['Ada2'], ['Pérez2', 'a-b']];
+        yield 'alpha dash Unicode' => [['alpha_dash', 'alpha_dash(false)'], ['Pérez-2'], ['a.b']];
+        yield 'alpha dash ASCII' => [['alpha_dash(true)'], ['Ada-2'], ['Pérez-2', 'a.b']];
         yield 'positive default' => [['positive', 'positive(false)'], ['1e-1000'], [0, -1, NAN]];
-        yield 'positive including zero' => [['positive(true)', 'positive:TRUE'], [0, 1], [-1, INF]];
+        yield 'positive including zero' => [['positive(true)'], [0, 1], [-1, INF]];
         yield 'negative default' => [['negative', 'negative(false)'], [-1], [0, 1]];
-        yield 'negative including zero' => [['negative(true)', 'negative:1'], [0, -1], [1, -INF]];
-        yield 'length both bounds' => [['length(2,4)', 'length:2,4'], ['ab', 'abcd'], ['a', 'abcde']];
-        yield 'length only max' => [['length(null,2)', 'length:,2'], ['', 'éé'], ['abc']];
-        yield 'count both bounds' => [['count(1,2)', 'count:1,2'], [[1], [1, 2]], [[], [1, 2, 3]]];
-        yield 'count only max' => [['count(null,1)', 'count:,1'], [[], [1]], [[1, 2], 'abc']];
-        yield 'count exact' => [['count(null,null,2)', 'count:,,2'], [[1, 2]], [[1], [1, 2, 3]]];
+        yield 'negative including zero' => [['negative(true)'], [0, -1], [1, -INF]];
+        yield 'length both bounds' => [['length(2,4)'], ['ab', 'abcd'], ['a', 'abcde']];
+        yield 'length only max' => [['length(null,2)'], ['', 'éé'], ['abc']];
+        yield 'count both bounds' => [['count(1,2)'], [[1], [1, 2]], [[], [1, 2, 3]]];
+        yield 'count only max' => [['count(null,1)'], [[], [1]], [[1, 2], 'abc']];
+        yield 'count exact' => [['count(null,null,2)'], [[1, 2]], [[1], [1, 2, 3]]];
         yield 'date absolute default and relative' => [['date', 'date(true)'], ['2025-01-01', 'tomorrow'], ['2025-02-30']];
-        yield 'date absolute only' => [['date(false)', 'date:false'], ['2025-01-01'], ['tomorrow', '2025-02-30']];
+        yield 'date absolute only' => [['date(false)'], ['2025-01-01'], ['tomorrow', '2025-02-30']];
         yield 'date range timezone' => [['date_range("2025-01-01T00:00:00","2025-01-01T01:00:00","Europe/Stockholm")'], ['2024-12-31T23:00:00Z', '2025-01-01T00:00:00Z'], ['2024-12-31T22:59:59Z', '2025-01-01T00:00:01Z']];
         yield 'date range lower only' => [['date_range("2025-01-01")'], ['2025-01-01', '2025-01-02'], ['2024-12-31', 'tomorrow']];
         yield 'date range upper only' => [['date_range(null,"2025-01-01")'], ['2024-12-31', '2025-01-01'], ['2025-01-02', 'invalid']];
@@ -72,10 +72,10 @@ final class RuleFactoryParameterContractTest extends TestCase
         yield 'after default exclusive' => [['after("2025-01-01")'], ['2025-01-02'], ['2025-01-01', '2024-12-31']];
         yield 'before explicit inclusive grace' => [['before("2025-01-01",true,1)', 'before_or_equal("2025-01-01",1)'], ['2025-01-01T00:01:00Z'], ['2025-01-01T00:01:01Z']];
         yield 'after explicit inclusive grace' => [['after("2025-01-01",true,1)', 'after_or_equal("2025-01-01",1)'], ['2024-12-31T23:59:00Z'], ['2024-12-31T23:58:59Z']];
-        yield 'IPv4' => [['ip(4)', 'ip:4'], ['192.0.2.1'], ['2001:db8::1', '192.0.2.256']];
-        yield 'IPv6' => [['ip(6)', 'ip:6'], ['2001:db8::1'], ['192.0.2.1']];
-        yield 'CIDR host bits denied' => [['cidr(4)', 'cidr:4'], ['192.0.2.0/24'], ['192.0.2.1/24', '2001:db8::/32']];
-        yield 'CIDR host bits allowed' => [['cidr(4,true)', 'cidr:4,true'], ['192.0.2.1/24'], ['2001:db8::/32', '192.0.2.1/33']];
+        yield 'IPv4' => [['ip(4)'], ['192.0.2.1'], ['2001:db8::1', '192.0.2.256']];
+        yield 'IPv6' => [['ip(6)'], ['2001:db8::1'], ['192.0.2.1']];
+        yield 'CIDR host bits denied' => [['cidr(4)'], ['192.0.2.0/24'], ['192.0.2.1/24', '2001:db8::/32']];
+        yield 'CIDR host bits allowed' => [['cidr(4,true)'], ['192.0.2.1/24'], ['2001:db8::/32', '192.0.2.1/33']];
         yield 'UUID nil permitted' => [['uuid(null,true,false)'], ['00000000-0000-0000-0000-000000000000', '550e8400-e29b-41d4-a716-446655440000'], ['ffffffff-ffff-ffff-ffff-ffffffffffff']];
         yield 'UUID max permitted' => [['uuid(null,false,true)'], ['ffffffff-ffff-ffff-ffff-ffffffffffff'], ['00000000-0000-0000-0000-000000000000']];
         yield 'distinct defaults' => [['distinct', 'distinct()'], [[1, '1'], ['A', 'a']], [[1, 1]]];
@@ -108,14 +108,14 @@ final class RuleFactoryParameterContractTest extends TestCase
 
     public static function relatedCases(): iterable
     {
-        yield 'equals default strict' => [['equals("other")', 'equals:other'], [[1, 1], [null, null]], [[1, '1'], [1, 2]]];
-        yield 'equals loose' => [['equals("other",false)', 'equals:other,false'], [[1, '1']], [[1, 2]]];
-        yield 'not equals default strict' => [['not_equals("other")', 'not_equals:other'], [[1, '1']], [[1, 1]]];
-        yield 'not equals loose' => [['not_equals("other",false)', 'not_equals:other,false'], [[1, 2]], [[1, '1']]];
-        yield 'greater strict' => [['gt("other")', 'gt:other'], [[2, 1]], [[1, 1], [0, 1], [null, 1]]];
-        yield 'greater inclusive' => [['gte("other")', 'gt("other",true)', 'gte:other'], [[1, 1], [2, 1]], [[0, 1], [null, 1]]];
-        yield 'less strict' => [['lt("other")', 'lt:other'], [[0, 1]], [[1, 1], [2, 1], [null, 1]]];
-        yield 'less inclusive' => [['lte("other")', 'lt("other",true)', 'lte:other'], [[1, 1], [0, 1]], [[2, 1], [null, 1]]];
+        yield 'equals default strict' => [['equals("other")'], [[1, 1], [null, null]], [[1, '1'], [1, 2]]];
+        yield 'equals loose' => [['equals("other",false)'], [[1, '1']], [[1, 2]]];
+        yield 'not equals default strict' => [['not_equals("other")'], [[1, '1']], [[1, 1]]];
+        yield 'not equals loose' => [['not_equals("other",false)'], [[1, 2]], [[1, '1']]];
+        yield 'greater strict' => [['gt("other")'], [[2, 1]], [[1, 1], [0, 1], [null, 1]]];
+        yield 'greater inclusive' => [['gte("other")', 'gt("other",true)', 'gte("other")'], [[1, 1], [2, 1]], [[0, 1], [null, 1]]];
+        yield 'less strict' => [['lt("other")'], [[0, 1]], [[1, 1], [2, 1], [null, 1]]];
+        yield 'less inclusive' => [['lte("other")', 'lt("other",true)', 'lte("other")'], [[1, 1], [0, 1]], [[2, 1], [null, 1]]];
         yield 'confirmation default and explicit' => [['confirmed', 'confirmed("other")'], [[1, 1], [null, null]], [[1, '1']]];
     }
 
