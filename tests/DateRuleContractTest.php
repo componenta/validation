@@ -124,4 +124,69 @@ final class DateRuleContractTest extends TestCase
         self::assertInstanceOf(Violations::class, $errors);
         self::assertSame(['value' => ['Значение должно быть больше или равно other.']], MessageFormatter::fromDefaults(['ru_RU'])->formatAll($errors, 'ru_RU'));
     }
+
+    #[DataProvider('invalidReferenceConfigurations')]
+    public function testTemporalReferencesFailDuringConfiguration(string $class, string $reference, int $grace, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        new $class($reference, graceMinutes: $grace);
+    }
+
+    public static function invalidReferenceConfigurations(): iterable
+    {
+        foreach ([Before::class, After::class] as $class) {
+            yield $class . ' empty field' => [$class, 'field:', 0, 'A date field reference must not be empty.'];
+            yield $class . ' malformed field' => [$class, 'field:items.*invalid.date', 0,
+                'A wildcard must occupy an entire pattern segment; escape literal stars.'];
+            yield $class . ' invalid absolute date' => [$class, '2025-02-29', 0, 'Invalid configured date reference.'];
+            yield $class . ' negative grace' => [$class, '2025-01-01', -1, 'Invalid nonnegative grace window.'];
+            yield $class . ' overflow grace' => [$class, '2025-01-01', intdiv(PHP_INT_MAX, 60) + 1,
+                'Invalid nonnegative grace window.'];
+        }
+    }
+
+    #[DataProvider('ambiguousReferences')]
+    public function testInvalidLocalReferenceIsAConfigurationErrorRatherThanAnInputViolation(string $class, string $reference): void
+    {
+        // This absolute wall time is valid in UTC (construction), but not a
+        // uniquely representable local time in the execution's timezone.
+        $rule = new $class($reference);
+        $validator = new Validator(['date' => $rule], clock: $this->fixedClock());
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Configured date reference is invalid in the validation timezone.');
+        $validator->validate(['date' => '2026-03-30T12:00:00Z']);
+    }
+
+    public static function ambiguousReferences(): iterable
+    {
+        foreach ([Before::class, After::class] as $class) {
+            yield [$class, '2026-03-29T02:30:00'];
+            yield [$class, '2026-10-25T02:30:00'];
+        }
+    }
+
+    public function testStandaloneFieldReferencesRequireAnExplicitComparisonValue(): void
+    {
+        $start = '2025-01-01T00:00:00Z';
+        $end = '2025-01-01T00:00:01Z';
+        foreach ([
+            [new Before('field:other'), $start, $end],
+            [new After('field:other'), $end, $start],
+        ] as [$rule, $value, $other]) {
+            self::assertFalse($rule($value));
+            self::assertTrue($rule($value, $other));
+            self::assertFalse($rule($value, $value));
+
+            $validator = new Validator(['date' => $rule], clock: $this->fixedClock());
+            self::assertTrue($validator->validate(['date' => $value, 'other' => $other]));
+            foreach ([[], ['other' => null], ['other' => 'invalid']] as $input) {
+                $result = $validator->validate(['date' => $value] + $input);
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertSame([
+                    ['date', ['date'], 'validation.' . $rule->name . '.invalid_date', []],
+                ], RuleHarness::metadata($result));
+            }
+        }
+    }
 }

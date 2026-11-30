@@ -76,4 +76,54 @@ final class RuleConfigurationSnapshotTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         new In([$array]);
     }
+
+    public function testMembershipDiagnosticsDescribeConfiguredValuesWithoutCastingObjectsOrExposingRejectedInput(): void
+    {
+        $resource = fopen('php://memory', 'r+');
+        self::assertIsResource($resource);
+        $object = new class implements \Stringable {
+            public function __toString(): string
+            {
+                throw new \LogicException('Membership diagnostics must not execute object conversion.');
+            }
+        };
+        try {
+            $candidates = ['first' => true, false, null, 1, 1.25, '', 'text', [], $object, $resource];
+            $path = FieldPath::fromSegments(['items', 'a.b']);
+            $context = new RuleContext();
+            $in = new In($candidates);
+            $notIn = new NotIn($candidates);
+            $description = 'true, false, null, 1, 1.25, , text, array, object, resource';
+
+            foreach ([
+                [$in, FieldValue::present($path, 'private-rejected-value'), 'validation.in'],
+                [$notIn, FieldValue::present($path, true), 'validation.not_in'],
+                [$in, FieldValue::missing($path), 'validation.in'],
+                [$notIn, FieldValue::missing($path), 'validation.not_in'],
+            ] as [$rule, $field, $id]) {
+                $result = $rule->validate($field, $context);
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertSame([
+                    ['items.a\\.b', ['items', 'a.b'], $id, ['values' => $description]],
+                ], RuleHarness::metadata($result));
+            }
+            self::assertTrue($in(null));
+            self::assertTrue($in->validate(FieldValue::present($path, null), $context));
+            self::assertFalse($notIn(null));
+
+            fclose($resource);
+            // Borrowed resources retain their native lifecycle; diagnostic
+            // type labels must not pretend that a closed resource is open.
+            $result = $in->validate(FieldValue::present($path, 'different'), $context);
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame([
+                ['items.a\\.b', ['items', 'a.b'], 'validation.in',
+                    ['values' => 'true, false, null, 1, 1.25, , text, array, object, resource (closed)']],
+            ], RuleHarness::metadata($result));
+        } finally {
+            if (is_resource($resource)) {
+                fclose($resource);
+            }
+        }
+    }
 }
