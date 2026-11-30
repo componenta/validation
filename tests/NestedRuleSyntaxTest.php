@@ -24,9 +24,9 @@ final class NestedRuleSyntaxTest extends TestCase
     public function testCustomCompositePreservesParameterizedChildren(string $name, bool $withEmail): void
     {
         $factory = new RuleFactory();
-        $factory->register(['any', 'either'], static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
-        $factory->register('custom', static fn (array $rules): OneOf => new OneOf(...$rules));
-        $factory->alias('choice', 'custom', composite: true);
+        $factory = $factory->withFactory(['any', 'either'], static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
+        $factory = $factory->withFactory('custom', static fn (array $rules): OneOf => new OneOf(...$rules));
+        $factory = $factory->withAlias('choice', 'custom', composite: true);
         $definition = $name . ':' . ($withEmail ? 'email|' : '') . 'length:2,3';
         $expected = new Validator(['value' => $withEmail
             ? new OneOf(new Email(), new Length(2, 3))
@@ -57,9 +57,9 @@ final class NestedRuleSyntaxTest extends TestCase
     public function testNestedRegexAndFollowingRuleMatchDirectComposition(string $prefix, string $pattern, string $accepted): void
     {
         $factory = new RuleFactory();
-        $factory->alias('items', 'arrayof');
-        $factory->alias('pattern', 'regex');
-        $factory->register('every', static fn (array $rules): AllOf => new AllOf(...$rules), composite: true);
+        $factory = $factory->withAlias('items', 'arrayof');
+        $factory = $factory->withAlias('pattern', 'regex');
+        $factory = $factory->withFactory('every', static fn (array $rules): AllOf => new AllOf(...$rules), composite: true);
         $expected = new Validator(['value' => new AllOf(new ArrayOf(new Regex($pattern)), new Required())]);
         $validator = new Validator(['value' => $factory->createRule($prefix . $pattern . '|required')]);
 
@@ -93,8 +93,8 @@ final class NestedRuleSyntaxTest extends TestCase
     {
         $failure = new DomainException('custom child creation failed');
         $factory = new RuleFactory();
-        $factory->register('any', static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
-        $factory->register('broken', static function (array $arguments) use ($failure): never {
+        $factory = $factory->withFactory('any', static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
+        $factory = $factory->withFactory('broken', static function (array $arguments) use ($failure): never {
             throw $failure;
         });
 

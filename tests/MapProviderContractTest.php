@@ -64,7 +64,7 @@ final class MapProviderContractTest extends TestCase
             public function get(string $id): mixed { throw new \LogicException($id); }
         };
         $rules = new RuleFactory();
-        $rules->register('application_required', static fn () => new Required());
+        $rules = $rules->withFactory('application_required', static fn () => new Required());
         $provider = new MapValidationProvider([], new ValidatorFactory($container, $rules), $rules);
 
         self::assertNull($provider->provide(ApplicationRulesDto::class));
@@ -77,7 +77,7 @@ final class MapProviderContractTest extends TestCase
             public function get(string $id): mixed { throw new \LogicException($id); }
         };
         $rules = new RuleFactory();
-        $rules->register('application_required', static fn () => new Required());
+        $rules = $rules->withFactory('application_required', static fn () => new Required());
         $validators = new ValidatorFactory($container);
         $providers = [
             new \Componenta\Validation\Provider\AttributeValidationProvider($validators, $rules),
