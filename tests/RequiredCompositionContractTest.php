@@ -8,7 +8,6 @@ use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Conditions;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\Prohibited;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Error\Violations;
@@ -40,9 +39,9 @@ final class RequiredCompositionContractTest extends TestCase
         foreach ([null, false, 0, 'ready'] as $expected) {
             $cases = [
                 [(new RuleFactory())->createNamed('required_if', ['state', $expected]), When::forField('state', $expected, new Required()), true, true],
-                [(new RuleFactory())->createNamed('required_unless', ['state', $expected]), new ExcludeIf('state', $expected, new Required()), false, true],
+                [(new RuleFactory())->createNamed('required_unless', ['state', $expected]), new When(Conditions::not(Conditions::equals('state', $expected)), new Required()), false, true],
                 [(new RuleFactory())->createNamed('prohibited_if', ['state', $expected]), When::forField('state', $expected, new Prohibited()), true, false],
-                [(new RuleFactory())->createNamed('prohibited_unless', ['state', $expected]), new ExcludeIf('state', $expected, new Prohibited()), false, false],
+                [(new RuleFactory())->createNamed('prohibited_unless', ['state', $expected]), new When(Conditions::not(Conditions::equals('state', $expected)), new Prohibited()), false, false],
             ];
             foreach ($states as $data) {
                 $context = new RuleContext($data);

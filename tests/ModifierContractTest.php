@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Error\Violations;
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Email;
-use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\IsNull;
 use Componenta\Validation\Rule\Missing;
 use Componenta\Validation\Rule\NotNull;
@@ -74,10 +74,10 @@ final class ModifierContractTest extends TestCase
 
         self::assertTrue((new Nullable($spy))->validate($presentNull, $context));
         self::assertTrue((new Sometimes($spy))->validate(FieldValue::missing($path), $context));
-        self::assertTrue((new ExcludeIf('draft', true, $spy))->validate($presentNull, $context));
+        self::assertTrue((new When(Conditions::not(Conditions::equals('draft', true)), $spy))->validate($presentNull, $context));
         self::assertSame(0, $spy->calls);
 
-        $rule = new AllOf(new ExcludeIf('draft', true, $spy), $spy);
+        $rule = new AllOf(new When(Conditions::not(Conditions::equals('draft', true)), $spy), $spy);
         $result = $rule->validate($presentNull, $context);
         self::assertInstanceOf(Violations::class, $result);
         self::assertCount(1, $result);

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\RuleFactory;
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\After;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Confirmed;
 use Componenta\Validation\Rule\Equals;
-use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\Filled;
 use Componenta\Validation\Rule\GreaterThan;
 use Componenta\Validation\Rule\NotEquals;
@@ -48,7 +48,7 @@ final class CrossFieldResolutionTest extends TestCase
         $validator = new Validator(['name' => (new RuleFactory())->createNamed('prohibited_if', ['profile.state', null])]);
         self::assertTrue($validator->validate(['profile' => [], 'name' => 'present']));
         self::assertInstanceOf(Violations::class, $validator->validate(['profile' => ['state' => null], 'name' => 'present']));
-        $validator = new Validator(['name' => new ExcludeIf('profile.state', null, new Required())]);
+        $validator = new Validator(['name' => new When(Conditions::not(Conditions::equals('profile.state', null)), new Required())]);
         self::assertTrue($validator->validate(['profile' => ['state' => null]]));
         self::assertInstanceOf(Violations::class, $validator->validate(['profile' => []]));
     }

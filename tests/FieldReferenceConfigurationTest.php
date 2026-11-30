@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\Confirmed;
+use Componenta\Validation\Rule\When;
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Rule\Equals;
-use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\NotEquals;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
@@ -57,7 +58,7 @@ final class FieldReferenceConfigurationTest extends TestCase
             'confirmed' => new Confirmed($reference),
             'required_if' => (new RuleFactory())->createNamed('required_if', [$reference, true]),
             'prohibited_if' => (new RuleFactory())->createNamed('prohibited_if', [$reference, true]),
-            'exclude_if' => new ExcludeIf($reference, true, new Required()),
+            'exclude_if' => new When(Conditions::not(Conditions::equals($reference, true)), new Required()),
         };
     }
 }

@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\ValidationOptions;
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
-use Componenta\Validation\Rule\ExcludeIf;
+use Componenta\Validation\Rule\When;
 use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
@@ -37,10 +38,10 @@ final class ExcludeIfTest extends TestCase
 
     public static function declarations(): iterable
     {
-        yield 'wrapped required' => [new ExcludeIf('is_draft', true, new Required())];
-        yield 'wrapped all of' => [new ExcludeIf('is_draft', true, new AllOf(new Required()))];
-        yield 'wrapped one of' => [new ExcludeIf('is_draft', true, new OneOf(new Required()))];
-        yield 'wrapped sequential' => [new ExcludeIf('is_draft', true, new Sequential(new Required()))];
+        yield 'wrapped required' => [new When(Conditions::not(Conditions::equals('is_draft', true)), new Required())];
+        yield 'wrapped all of' => [new When(Conditions::not(Conditions::equals('is_draft', true)), new AllOf(new Required()))];
+        yield 'wrapped one of' => [new When(Conditions::not(Conditions::equals('is_draft', true)), new OneOf(new Required()))];
+        yield 'wrapped sequential' => [new When(Conditions::not(Conditions::equals('is_draft', true)), new Sequential(new Required()))];
         yield 'named factory' => [(new RuleFactory())->createNamed('exclude_if', ['is_draft', true, new Required()])];
         yield 'legacy string guard first' => [(new RuleFactory())->createRule('exclude_if:is_draft,true|required')];
         yield 'legacy string guard last' => [(new RuleFactory())->createRule('required|exclude_if:is_draft,true')];
@@ -64,7 +65,7 @@ final class ExcludeIfTest extends TestCase
                 throw $this->failure;
             }
         };
-        $validator = new Validator(['title' => new ExcludeIf('is_draft', true, new $composite($constraint))]);
+        $validator = new Validator(['title' => new When(Conditions::not(Conditions::equals('is_draft', true)), new $composite($constraint))]);
 
         self::assertTrue($validator->validate(['is_draft' => true]));
         self::assertSame(0, $constraint->calls);

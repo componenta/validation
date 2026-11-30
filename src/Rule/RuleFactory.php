@@ -92,7 +92,7 @@ final class RuleFactory implements RuleFactoryInterface
 
     /**
      * Lower legacy pipe modifiers at the declaration boundary. There are no
-     * marker rules in the execution tree. ExcludeIf wraps its whole legacy
+     * marker rules in the execution tree. An exclusion condition wraps its whole legacy
      * group; Nullable/Sometimes wrap only the suffix after the modifier.
      *
      * @param non-empty-list<string> $parts
@@ -649,7 +649,7 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['required_with'] = static fn (array $params): RuleInterface => new When(Conditions::anyFilled(...$params), new Required());
         $this->factories['required_without'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::allFilled(...$params)), new Required());
         $this->factories['prohibited_if'] = static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Prohibited());
-        $this->factories['exclude_if'] = static fn (array $params): RuleInterface => new ExcludeIf(...$params);
+        $this->factories['exclude_if'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), $params[2]);
         $this->factories['when'] = fn (array $params): RuleInterface => $this->createWhenRule($params);
 
         if ($this->passwordValidator !== null) {
