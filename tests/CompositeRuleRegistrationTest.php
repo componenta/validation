@@ -26,7 +26,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         $factory = $factory->withAlias('pattern', 'regex');
 
         foreach ([$target, $alias] as $name) {
-            $validator = new Validator(['value' => $factory->createRule($name . ':' . $parameters)]);
+            $validator = new Validator(['value' => $factory->createRule($name . '(' . $parameters . ')')]);
 
             self::assertTrue($validator->validate(['value' => $accepted]) === true, $name);
             self::assertInstanceOf(Violations::class, $validator->validate(['value' => $rejected]));
@@ -35,12 +35,12 @@ final class CompositeRuleRegistrationTest extends TestCase
 
     public static function aliases(): iterable
     {
-        yield 'allof' => ['allof', 'both', 'required|email', 'a@example.com', 'bad'];
+        yield 'allof' => ['allof', 'both', 'required,email', 'a@example.com', 'bad'];
         yield 'oneof comma' => ['oneof', 'either', 'email,url', 'https://example.com', 'bad'];
-        yield 'oneof parameterized children' => ['oneof', 'either', 'email|length:2,3', 'ok', 'nope'];
+        yield 'oneof parameterized children' => ['oneof', 'either', 'email,length(2,3)', 'ok', 'nope'];
         yield 'arrayof single child' => ['arrayof', 'items', 'email', ['a@example.com'], ['bad']];
-        yield 'arrayof composed child' => ['arrayof', 'items', 'email|length:5,255', ['a@example.com'], ['bad']];
-        yield 'oneof with regex alias' => ['oneof', 'either', 'pattern:~^(red|blue){1,3}$~|email', 'blue', 'green'];
+        yield 'arrayof composed child' => ['arrayof', 'items', 'email|length(5,255)', ['a@example.com'], ['bad']];
+        yield 'oneof with regex alias' => ['oneof', 'either', 'pattern("~^(red|blue){1,3}$~"),email', 'blue', 'green'];
     }
 
     #[DataProvider('builtInNames')]
@@ -48,7 +48,7 @@ final class CompositeRuleRegistrationTest extends TestCase
     {
         $factory = new RuleFactory();
         $factory = $factory->withFactory($name, static fn (array $arguments): Regex => new Regex('~^selected$~'));
-        $validator = new Validator(['value' => $factory->createRule($name . ':email')]);
+        $validator = new Validator(['value' => $factory->createRule($name . '("email")')]);
 
         self::assertTrue($validator->validate(['value' => 'selected']) === true);
         self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'original']));
@@ -68,7 +68,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         $factory = $factory->withFactory('oneof', static fn (array $arguments): In => new In($arguments));
 
         foreach (['oneof', 'one_of', 'either'] as $name) {
-            $validator = new Validator(['value' => $factory->createRule($name . ':email,url')]);
+            $validator = new Validator(['value' => $factory->createRule($name . '("email","url")')]);
             self::assertTrue($validator->validate(['value' => 'email']) === true);
             self::assertTrue($validator->validate(['value' => 'url']) === true);
             self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'green']));
@@ -86,7 +86,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         if (!$aliasFirst) {
             $factory = $factory->withAlias('choice', 'oneof', composite: true);
         }
-        $validator = new Validator(['value' => $factory->createRule('choice:email,url')]);
+        $validator = new Validator(['value' => $factory->createRule('choice("email","url")')]);
 
         self::assertTrue($validator->validate(['value' => 'email']) === true);
         self::assertTrue($validator->validate(['value' => 'url']) === true);
@@ -112,7 +112,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         foreach (['oneof', 'either'] as $name) {
             $caught = null;
             try {
-                $factory->createRule($name . ':red,blue');
+                $factory->createRule($name . '("red","blue")');
             } catch (DomainException $error) {
                 $caught = $error;
             }
@@ -127,7 +127,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         $factory = $factory->withFactory('allof', static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
 
         foreach (['allof', 'all_of', 'both'] as $name) {
-            $validator = new Validator(['value' => $factory->createRule($name . ':email|length:2,3')]);
+            $validator = new Validator(['value' => $factory->createRule($name . '(email,length(2,3))')]);
             self::assertTrue($validator->validate(['value' => 'ok']) === true);
             self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);
             self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'nope']));
@@ -141,7 +141,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         $factory = $factory->withFactory('arrayof', static fn (array $rules): RuleInterface => RuleComposer::all(...$rules), composite: true);
 
         foreach (['arrayof', 'array_of', 'items'] as $name) {
-            $validator = new Validator(['value' => $factory->createRule($name . ':email|length:5,255')]);
+            $validator = new Validator(['value' => $factory->createRule($name . '(email|length(5,255))')]);
             self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);
             self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'bad']));
         }
@@ -152,7 +152,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         $factory = new RuleFactory();
         $factory = $factory->withFactory('custom', static fn (array $rules): OneOf => new OneOf(...$rules));
         $factory = $factory->withAlias('choice', 'custom', composite: true);
-        $validator = new Validator(['value' => $factory->createRule('choice:email,url')]);
+        $validator = new Validator(['value' => $factory->createRule('choice(email,url)')]);
 
         self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);
         self::assertTrue($validator->validate(['value' => 'https://example.com']) === true);

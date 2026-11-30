@@ -21,7 +21,7 @@ final class RuleRegistrationTest extends TestCase
         $factory = new RuleFactory();
         $factory = $factory->withFactory(['  Choice  ', ' Pick '], static fn (array $values): In => new In($values));
 
-        self::assertTrue((new Validator(['field' => $factory->createRule('pick:a,b')]))->validate(['field' => 'b']));
+        self::assertTrue((new Validator(['field' => $factory->createRule('pick("a","b")')]))->validate(['field' => 'b']));
         self::assertTrue($factory->has('choice'));
     }
 
@@ -110,7 +110,7 @@ final class RuleRegistrationTest extends TestCase
     {
         $factory = new RuleFactory();
         $factory = $factory->withAlias('pattern', 'regex');
-        $validator = new Validator(['value' => $factory->createRule($name . ':' . $pattern)]);
+        $validator = new Validator(['value' => $factory->createRule($name . '(' . json_encode($pattern, JSON_THROW_ON_ERROR) . ')')]);
 
         self::assertTrue($validator->validate(['value' => $accepted]));
         self::assertInstanceOf(Violations::class, $validator->validate(['value' => $rejected]));
@@ -130,7 +130,7 @@ final class RuleRegistrationTest extends TestCase
         $factory = new RuleFactory();
         $factory = $factory->withAlias('pattern', 'regex');
         $validator = new Validator([
-            'value' => $factory->createRule('required | PATTERN:' . $pattern . ' | length:3,3'),
+            'value' => $factory->createRule('required | PATTERN(' . json_encode($pattern, JSON_THROW_ON_ERROR) . ') | length(3,3)'),
         ]);
 
         self::assertTrue($validator->validate(['value' => 'BAR']));
@@ -161,8 +161,8 @@ final class RuleRegistrationTest extends TestCase
     public static function registeredRules(): iterable
     {
         yield 'ordinary registration' => ['email', 'email'];
-        yield 'regex registration' => ['regex', 'regex:~^original$~'];
-        yield 'regex registration through alias' => ['regex', 'pattern:~^original$~'];
+        yield 'regex registration' => ['regex', 'regex("~^original$~")'];
+        yield 'regex registration through alias' => ['regex', 'pattern("~^original$~")'];
     }
 
     public function testOwnRegistrationTakesPriorityOverAnExistingRegexAlias(): void
@@ -170,7 +170,7 @@ final class RuleRegistrationTest extends TestCase
         $factory = new RuleFactory();
         $factory = $factory->withAlias('pattern', 'regex');
         $factory = $factory->withFactory('pattern', static fn (array $arguments): In => new In($arguments));
-        $validator = new Validator(['value' => $factory->createRule('pattern:red,blue')]);
+        $validator = new Validator(['value' => $factory->createRule('pattern("red","blue")')]);
 
         self::assertTrue($validator->validate(['value' => 'red']));
         self::assertTrue($validator->validate(['value' => 'blue']));
@@ -190,7 +190,7 @@ final class RuleRegistrationTest extends TestCase
         foreach (['regex', 'pattern'] as $name) {
             $caught = null;
             try {
-                $factory->createRule($name . ':~^(red|blue){1,3}$~');
+                $factory->createRule($name . '("~^(red|blue){1,3}$~")');
             } catch (DomainException $error) {
                 $caught = $error;
             }

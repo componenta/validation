@@ -29,7 +29,7 @@ final class RuleFactoryTest extends TestCase
     {
         $factory = new RuleFactory();
 
-        $rule = $factory->createRule('required|email|length:5,255');
+        $rule = $factory->createRule('required|email|length(5,255)');
         self::assertInstanceOf(AllOf::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
         self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad'));
@@ -39,7 +39,7 @@ final class RuleFactoryTest extends TestCase
     public function testRegexAlternationInsideAPipeCompositionPreservesThePattern(): void
     {
         $validator = new \Componenta\Validation\Validator([
-            'name' => (new RuleFactory())->createRule('required | regex:/^(foo|bar|longer)$/i | length:3,3'),
+            'name' => (new RuleFactory())->createRule('required | regex("/^(foo|bar|longer)$/i") | length(3,3)'),
         ]);
 
         self::assertTrue($validator->validate(['name' => 'foo']));
@@ -54,7 +54,7 @@ final class RuleFactoryTest extends TestCase
     public function testDelimitedRegexKeepsFollowingPipeRules(string $pattern): void
     {
         $validator = new \Componenta\Validation\Validator([
-            'name' => (new RuleFactory())->createRule('required|regex:' . $pattern . '|length:3,3'),
+            'name' => (new RuleFactory())->createRule('required|regex(' . json_encode($pattern, JSON_THROW_ON_ERROR) . ')|length(3,3)'),
         ]);
 
         self::assertTrue($validator->validate(['name' => 'foo']));
@@ -78,7 +78,7 @@ final class RuleFactoryTest extends TestCase
     {
         $factory = new RuleFactory();
 
-        $rule = $factory->createRule('nullable|email');
+        $rule = $factory->createRule('nullable(email)');
         self::assertInstanceOf(Nullable::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, null));
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
@@ -88,17 +88,17 @@ final class RuleFactoryTest extends TestCase
     public function testSimpleCompositeRulesAcceptCommaSyntax(): void
     {
         $factory = new RuleFactory();
-        $rule = $factory->createRule('oneof:email,url');
+        $rule = $factory->createRule('oneof(email,url)');
 
         self::assertInstanceOf(OneOf::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, 'https://example.com'));
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
     }
 
-    public function testParameterizedCompositeRulesUsePipeSyntax(): void
+    public function testParameterizedAlternativesUseExplicitArguments(): void
     {
         $factory = new RuleFactory();
-        $rule = $factory->createRule('oneof:email|length:2,100');
+        $rule = $factory->createRule('oneof(email,length(2,100))');
 
         self::assertInstanceOf(OneOf::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, 'ok'));
@@ -125,10 +125,10 @@ final class RuleFactoryTest extends TestCase
             }
         });
 
-        self::assertTrue(RuleHarness::validate($factory->createRule('prefix:usr_'), 'usr_123'));
+        self::assertTrue(RuleHarness::validate($factory->createRule('prefix("usr_")'), 'usr_123'));
         self::assertInstanceOf(
             Violations::class,
-            RuleHarness::validate($factory->createRule('prefix:usr_'), 'admin_123'),
+            RuleHarness::validate($factory->createRule('prefix("usr_")'), 'admin_123'),
         );
     }
 
@@ -189,7 +189,7 @@ final class RuleFactoryTest extends TestCase
             ['mime_type', ['text/plain'], 'The mime_type rule requires a configured MIME detector.'],
         ] as [$name, $arguments, $message]) {
             self::assertFalse($factory->has($name));
-            $definition = $arguments === [] ? $name : $name . ':' . implode(',', $arguments);
+            $definition = $arguments === [] ? $name : $name . '(' . implode(',', array_map(static fn ($value) => json_encode($value, JSON_THROW_ON_ERROR), $arguments)) . ')';
             foreach ([
                 static fn () => $factory->createRule($definition),
                 static fn () => $factory->createNamed($name, $arguments),

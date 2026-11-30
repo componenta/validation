@@ -27,7 +27,7 @@ final class NestedRuleSyntaxTest extends TestCase
         $factory = $factory->withFactory(['any', 'either'], static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
         $factory = $factory->withFactory('custom', static fn (array $rules): OneOf => new OneOf(...$rules));
         $factory = $factory->withAlias('choice', 'custom', composite: true);
-        $definition = $name . ':' . ($withEmail ? 'email|' : '') . 'length:2,3';
+        $definition = $name . '(' . ($withEmail ? 'email,' : '') . 'length(2,3))';
         $expected = new Validator(['value' => $withEmail
             ? new OneOf(new Email(), new Length(2, 3))
             : new OneOf(new Length(2, 3))]);
@@ -54,14 +54,14 @@ final class NestedRuleSyntaxTest extends TestCase
     }
 
     #[DataProvider('nestedPatterns')]
-    public function testNestedRegexAndFollowingRuleMatchDirectComposition(string $prefix, string $pattern, string $accepted): void
+    public function testNestedRegexAndFollowingRuleMatchDirectComposition(string $template, string $pattern, string $accepted): void
     {
         $factory = new RuleFactory();
         $factory = $factory->withAlias('items', 'arrayof');
         $factory = $factory->withAlias('pattern', 'regex');
         $factory = $factory->withFactory('every', static fn (array $rules): AllOf => new AllOf(...$rules), composite: true);
         $expected = new Validator(['value' => new AllOf(new ArrayOf(new Regex($pattern)), new Required())]);
-        $validator = new Validator(['value' => $factory->createRule($prefix . $pattern . '|required')]);
+        $validator = new Validator(['value' => $factory->createRule(sprintf($template, json_encode($pattern, JSON_THROW_ON_ERROR)))]);
 
         foreach ([[$accepted], ['green'], [], [$accepted]] as $value) {
             $result = $validator->validate(['value' => $value]);
@@ -77,16 +77,16 @@ final class NestedRuleSyntaxTest extends TestCase
 
     public static function nestedPatterns(): iterable
     {
-        yield 'alternation' => ['allof:arrayof:regex:', '~^(red|blue)$~', 'blue'];
-        yield 'parameter comma' => ['allof:arrayof:regex:', '~^(red|blue){1,3}$~', 'redblue'];
-        yield 'paired delimiter' => ['allof:arrayof:regex:', '{^(red|blue)$}i', 'BLUE'];
-        yield 'nested paired delimiter' => ['allof:arrayof:regex:', '(^(red|blue)$)i', 'BLUE'];
-        yield 'escaped delimiter' => ['allof:arrayof:regex:', '~^(red|blue|red\~blue)$~', 'red~blue'];
-        yield 'pipe delimiter' => ['allof:arrayof:regex:', '|^red\|blue$|', 'red|blue'];
-        yield 'whitespace' => ['allof: arrayof: regex: ', '~^(red|blue)$~', 'blue'];
-        yield 'deeper nesting' => ['allof:allof:arrayof:regex:', '~^(red|blue)$~', 'blue'];
-        yield 'aliases' => ['allof:items:pattern:', '~^(red|blue)$~', 'blue'];
-        yield 'custom composite' => ['every:every:items:pattern:', '~^(red|blue)$~', 'blue'];
+        yield 'alternation' => ['allof(arrayof(regex(%s)),required)', '~^(red|blue)$~', 'blue'];
+        yield 'parameter comma' => ['allof(arrayof(regex(%s)),required)', '~^(red|blue){1,3}$~', 'redblue'];
+        yield 'paired delimiter' => ['allof(arrayof(regex(%s)),required)', '{^(red|blue)$}i', 'BLUE'];
+        yield 'nested paired delimiter' => ['allof(arrayof(regex(%s)),required)', '(^(red|blue)$)i', 'BLUE'];
+        yield 'escaped delimiter' => ['allof(arrayof(regex(%s)),required)', '~^(red|blue|red\~blue)$~', 'red~blue'];
+        yield 'pipe delimiter' => ['allof(arrayof(regex(%s)),required)', '|^red\|blue$|', 'red|blue'];
+        yield 'whitespace' => [' allof( arrayof( regex( %s ) ), required ) ', '~^(red|blue)$~', 'blue'];
+        yield 'deeper nesting' => ['allof(allof(arrayof(regex(%s))),required)', '~^(red|blue)$~', 'blue'];
+        yield 'aliases' => ['allof(items(pattern(%s)),required)', '~^(red|blue)$~', 'blue'];
+        yield 'custom composite' => ['every(every(items(pattern(%s))),required)', '~^(red|blue)$~', 'blue'];
     }
 
     public function testNestedFactoryExceptionIsPropagatedWithoutReplacement(): void
@@ -99,7 +99,7 @@ final class NestedRuleSyntaxTest extends TestCase
         });
 
         try {
-            $factory->createRule('any:length:2,3|broken');
+            $factory->createRule('any(length(2,3),broken)');
             self::fail('The child factory exception must propagate.');
         } catch (DomainException $caught) {
             self::assertSame($failure, $caught);
