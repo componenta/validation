@@ -24,6 +24,44 @@ final class RuleCollectionSnapshotTest extends TestCase
         self::assertSame(['first', 'user.email', 'items.*.email'], array_keys($next->toArray()));
         self::assertSame($required, $next->get('user.email'));
         self::assertFalse($next->has('required'));
+        self::assertNull($next->get('required'));
+        self::assertNull($next->get('items.0.email'));
+        self::assertSame($required, $next->get(FieldPath::fromString('user.email')));
+        self::assertSame($next->items, iterator_to_array($next));
+        self::assertCount(3, $next);
+    }
+
+    public function testWithersPreserveOrderAndExactKeyIdentity(): void
+    {
+        $required = new Required();
+        $email = new Email();
+        $rules = new Rules([0 => $required, '01' => $email, 'items.*' => $required]);
+        $changed = $rules->withRule('01', $required)->withoutRule(\Componenta\Validation\Field\FieldPath::fromString('0'));
+        self::assertSame(['01' => $required, 'items.*' => $required], $changed->items);
+        self::assertSame([0 => $required, '01' => $email, 'items.*' => $required], $rules->items);
+        self::assertNull($changed->get('0'));
+        self::assertSame($required, $changed->get('items.*'));
+        self::assertNull($changed->get('items.0'));
+        self::assertSame($changed, $changed->withoutRule('missing'));
+        self::assertSame(['replacement' => $email], $rules->withRules(['replacement' => $email])->items);
+    }
+
+    public function testReturnedArraysCannotModifyTheCollection(): void
+    {
+        $rule = new Required();
+        $rules = new Rules(['name' => $rule]);
+        $copy = $rules->toArray();
+        $copy['name'] = new Email();
+        self::assertSame($rule, $rules->get('name'));
+        $this->expectException(\Error::class);
+        $rules->items['name'] = new Email();
+    }
+
+    public function testMalformedSerializedRulesAreRejected(): void
+    {
+        $rules = (new \ReflectionClass(Rules::class))->newInstanceWithoutConstructor();
+        $this->expectException(\InvalidArgumentException::class);
+        $rules->__unserialize(['bad*path' => new Required()]);
     }
 
     public function testReplacingRuleInNewSnapshotDoesNotChangePreviousCollection(): void

@@ -269,8 +269,7 @@ final class TraversalContractTest extends TestCase
         }
         return new class($rules) implements RuleCollectorInterface {
             public function __construct(private Rules $rules) {}
-            public function has(string $name): bool { return $this->rules->has($name); }
-            public function get(string $name): RuleInterface { return $this->rules->get($name); }
+            public function get(string|FieldPath $path): ?RuleInterface { return $this->rules->get($path); }
             public function toArray(): array { return $this->rules->toArray(); }
             public function count(): int { return $this->rules->count(); }
             public function getIterator(): Traversable { return $this->rules->getIterator(); }

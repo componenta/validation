@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\Email;
+use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleCollectorInterface;
@@ -49,25 +50,23 @@ final class WalkerContractTest extends TestCase
         self::assertSame($required, $target->rule);
     }
 
-    public function testFutureWildcardMatchesUseChangesToAnExternalCollectorDuringIteration(): void
+    public function testExternalCollectorIsSnapshottedOnceBeforeTraversal(): void
     {
         $required = new Required();
         $email = new Email();
         $rules = new class(new Rules(['items.*.value' => $required])) implements RuleCollectorInterface {
             public function __construct(public Rules $current) {}
 
-            public function has(string $name): bool
-            {
-                return $this->current->has($name);
-            }
+            public int $snapshots = 0;
 
-            public function get(string $name): RuleInterface
+            public function get(string|FieldPath $path): ?RuleInterface
             {
-                return $this->current->get($name);
+                throw new \LogicException('Traversal must use the stable snapshot.');
             }
 
             public function toArray(): array
             {
+                ++$this->snapshots;
                 return $this->current->toArray();
             }
 
@@ -88,6 +87,7 @@ final class WalkerContractTest extends TestCase
         $targets->next();
 
         self::assertSame('items.1.value', $targets->current()->path);
-        self::assertSame($email, $targets->current()->rule);
+        self::assertSame($required, $targets->current()->rule);
+        self::assertSame(1, $rules->snapshots);
     }
 }

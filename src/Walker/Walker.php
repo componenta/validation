@@ -10,6 +10,7 @@ use Componenta\Validation\Internal\RulePathMatcher;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\Rule\RuleCollectorInterface;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Rule\Rules;
 use Generator;
 
 /** Walks actual and missing values for exact and wildcard rule paths. */
@@ -17,13 +18,11 @@ final class Walker implements WalkerInterface
 {
     public function walk(#[\SensitiveParameter] array $data, RuleCollectorInterface $rules, TraversalBudgetInterface $budget): Generator
     {
+        // External collections are snapshotted once. Traversal never depends on
+        // changes to the caller's mapping after iteration has begun.
+        $rules = $rules instanceof Rules ? $rules : new Rules($rules->toArray());
         $yieldedPaths = [];
         $matcher = null;
-
-        // Invalid rule paths are configuration failures before any rule executes.
-        foreach (array_keys($rules->toArray()) as $pattern) {
-            PathSyntax::parse((string) $pattern, true);
-        }
 
         yield from $this->walkData($data, $rules, null, $yieldedPaths, $matcher, $budget);
 
@@ -186,8 +185,9 @@ final class Walker implements WalkerInterface
         RuleCollectorInterface $rules,
         ?RulePathMatcher &$matcher,
     ): ?RuleInterface {
-        if ($rules->has($path->value)) {
-            return $rules->get($path->value);
+        $exact = $rules->get($path);
+        if ($exact !== null) {
+            return $exact;
         }
 
         $matcher ??= new RulePathMatcher($rules);

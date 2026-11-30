@@ -5,40 +5,27 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Arrayable\Arrayable;
+use Componenta\Validation\Field\FieldPath;
+use Countable;
+use IteratorAggregate;
 
 /**
- * Collection of validation rules indexed by field names.
+ * An ordered collection of field-to-rule declarations.
  *
- * Stores and provides access to validation rules mapped to field names.
- * Used by validator to apply rules to corresponding fields.
+ * The mapping must remain stable during traversal. All views represent the
+ * same declarations, in the same order. Rules themselves may be borrowed
+ * application objects; their membership is independent of their internal state.
  *
  * @template T of RuleInterface
- *
- * @extends \IteratorAggregate<array-key, T>
+ * @extends IteratorAggregate<array-key, T>
  */
-interface RuleCollectorInterface extends \IteratorAggregate, \Countable, Arrayable
+interface RuleCollectorInterface extends IteratorAggregate, Countable, Arrayable
 {
-    /**
-     * Check if rule exists for given field name.
-     *
-     * @param string $name Field name
-     * @return bool True if rule exists
+    /** Exact declaration lookup, not wildcard matching.
+     * @return T|null
      */
-    public function has(string $name): bool;
+    public function get(string|FieldPath $path): ?RuleInterface;
 
-    /**
-     * Get rule for given field name.
-     *
-     * @param string $name Field name
-     * @return T Rule instance
-     * @throws \OutOfBoundsException When rule does not exist
-     */
-    public function get(string $name): RuleInterface;
-
-    /**
-     * Get all rules as associative array.
-     *
-     * @return array<array-key, T> Map of field names to rules
-     */
+    /** @return array<array-key, T> */
     public function toArray(): array;
 }

@@ -7,7 +7,6 @@ namespace Componenta\Validation\Internal;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Rule\RuleCollectorInterface;
 use Componenta\Validation\Rule\RuleInterface;
-use Componenta\Validation\Rule\Rules;
 
 /** @internal Matches rule paths during one traversal. */
 final class RulePathMatcher
@@ -37,16 +36,15 @@ final class RulePathMatcher
 
     public function resolveWildcard(FieldPath $path): ?RuleInterface
     {
-        // Only the built-in collection guarantees stable rule membership for the entire walk.
-        $index = $this->rules instanceof Rules ? ($this->wildcardsByDepth ??= $this->indexWildcards()) : null;
+        $index = $this->wildcardsByDepth ??= $this->indexWildcards();
         if ($index === []) {
             return null;
         }
 
         $pathSegments = $path->segments;
         $depth = count($pathSegments);
-        $candidates = $index === null ? $this->rules->toArray() : ($index[$depth] ?? []);
-        if ($index !== null && count($candidates) > self::MAX_LINEAR_CANDIDATES) {
+        $candidates = $index[$depth] ?? [];
+        if (count($candidates) > self::MAX_LINEAR_CANDIDATES) {
             return ($this->descendants ??= $this->indexDescendants())->resolveWildcard($pathSegments);
         }
         $best = null;
@@ -54,10 +52,6 @@ final class RulePathMatcher
 
         foreach ($candidates as $pattern => $rule) {
             $pattern = (string) $pattern;
-            if ($index === null && (!in_array(null, $this->segments($pattern), true) || count($this->segments($pattern)) !== $depth)) {
-                continue;
-            }
-
             $literals = $this->literals[$pattern] ??= array_filter($this->segments($pattern), static fn (?string $segment): bool => $segment !== null);
             $specificity = count($literals);
             if ($specificity <= $bestSpecificity) {
@@ -79,29 +73,7 @@ final class RulePathMatcher
 
     public function hasDescendant(FieldPath $path): bool
     {
-        $pathSegments = $path->segments;
-        if ($this->rules instanceof Rules) {
-            return ($this->descendants ??= $this->indexDescendants())->hasDescendant($pathSegments);
-        }
-        $depth = count($pathSegments);
-
-        // External collectors may change their membership between yields.
-        foreach (array_keys($this->rules->toArray()) as $pattern) {
-            $patternSegments = $this->segments((string) $pattern);
-            if (count($patternSegments) <= $depth) {
-                continue;
-            }
-
-            foreach ($pathSegments as $index => $segment) {
-                if ($patternSegments[$index] !== null && $patternSegments[$index] !== $segment) {
-                    continue 2;
-                }
-            }
-
-            return true;
-        }
-
-        return false;
+        return ($this->descendants ??= $this->indexDescendants())->hasDescendant($path->segments);
     }
 
     private function indexDescendants(): RulePathPrefixIndex
