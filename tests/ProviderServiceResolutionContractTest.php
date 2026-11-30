@@ -115,6 +115,79 @@ final class ProviderServiceResolutionContractTest extends TestCase
         }
     }
 
+    public function testAddingAndPrependingProvidersPreservesPriorityAndStopsAtTheFirstMatch(): void
+    {
+        $entry = 'configured-entry';
+        $firstValidator = $this->createStub(ValidatorInterface::class);
+        $secondValidator = $this->createStub(ValidatorInterface::class);
+        $calls = [];
+        $provider = static function (string $name, ?ValidatorInterface $validator) use (&$calls, $entry): ValidationProviderInterface {
+            return new class($name, $validator, $calls, $entry) implements ValidationProviderInterface {
+                public function __construct(
+                    private readonly string $name,
+                    private readonly ?ValidatorInterface $validator,
+                    private array &$calls,
+                    private readonly string $entry,
+                ) {}
+
+                public function provide(string $entryId): ?ValidatorInterface
+                {
+                    if ($entryId !== $this->entry) {
+                        throw new \LogicException('The provider received the wrong entry.');
+                    }
+                    $this->calls[] = $this->name;
+                    return $this->validator;
+                }
+            };
+        };
+
+        $chain = new CompositeValidationProvider(initial: $provider('initial', null));
+        self::assertNull($chain->provide($entry));
+        self::assertSame(['initial'], $calls);
+
+        $chain->add($provider('first', $firstValidator));
+        $chain->add($provider('second', $secondValidator));
+        $calls = [];
+        self::assertSame($firstValidator, $chain->provide($entry));
+        self::assertSame(['initial', 'first'], $calls);
+
+        $chain->prepend($provider('priority', $secondValidator));
+        $calls = [];
+        self::assertSame($secondValidator, $chain->provide($entry));
+        self::assertSame(['priority'], $calls);
+    }
+
+    public function testMappingPresenceAndReplacementDoNotResolveServicesEagerly(): void
+    {
+        $first = $this->createStub(ValidatorInterface::class);
+        $second = $this->createStub(ValidatorInterface::class);
+        $resolved = [];
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::exactly(2))->method('get')->willReturnCallback(
+            static function (string $id) use (&$resolved, $first, $second): ValidatorInterface {
+                $resolved[] = $id;
+                return match ($id) {
+                    'first-service' => $first,
+                    'second-service' => $second,
+                    default => throw new \LogicException('Unexpected validator resolution.'),
+                };
+            },
+        );
+        $provider = new MappedValidationProvider($container);
+        self::assertFalse($provider->has('entry'));
+        $provider->register('entry', 'first-service');
+        self::assertTrue($provider->has('entry'));
+        self::assertFalse($provider->has('ENTRY'));
+        self::assertSame([], $resolved);
+        self::assertSame($first, $provider->provide('entry'));
+
+        $provider->register('entry', 'second-service');
+        self::assertTrue($provider->has('entry'));
+        self::assertSame(['first-service'], $resolved);
+        self::assertSame($second, $provider->provide('entry'));
+        self::assertSame(['first-service', 'second-service'], $resolved);
+    }
+
     public function testValidServicesRetainIdentityIncludingDerivedAttributes(): void
     {
         $validator = $this->createStub(ResolutionValidatorContract::class);
