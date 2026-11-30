@@ -187,6 +187,8 @@ final class ImageRuleContractTest extends TestCase
             'image_dimensions(null)', 'image_dimensions(0)', 'image_dimensions(2,1)',
             'image_dimensions(null,null,2,1)', 'image_dimensions(null,null,null,0)',
             'aspect_ratio(0,1)', 'aspect_ratio(1,0)',
+            'image_dimensions(null,null,null,null,0)', 'image_dimensions(null,null,null,null,-1)',
+            'image_dimensions(null,null,null,null,null)',
         ] as $definition) {
             try {
                 (new RuleFactory())->createRule($definition);
@@ -206,6 +208,38 @@ final class ImageRuleContractTest extends TestCase
         self::assertTrue((new AspectRatio(16, 9))($upload));
         self::assertFalse((new AspectRatio(9, 16))($upload));
         self::assertFalse((new AspectRatio(PHP_INT_MAX, PHP_INT_MAX - 1))($upload));
+    }
+
+    public function testPixelCountLimitIsInclusiveAndIndependentOfAxisBounds(): void
+    {
+        $factory = new RuleFactory();
+        [$upload] = $this->upload($this->png(16, 9));
+        foreach ([
+            new ImageDimensions(maxPixels: 144),
+            $factory->createRule('image_dimensions(null,null,null,null,144)'),
+            new ImageDimensions(maxWidth: 16, maxHeight: 9, maxPixels: 144),
+        ] as $rule) {
+            self::assertTrue($rule($upload));
+            self::assertTrue($rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext()));
+        }
+
+        foreach ([
+            new ImageDimensions(maxPixels: 143),
+            $factory->createRule('image_dimensions(null,null,null,null,143)'),
+            new ImageDimensions(maxWidth: 15, maxPixels: 144),
+        ] as $rule) {
+            self::assertFalse($rule($upload));
+            $result = $rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext());
+            self::assertInstanceOf(RuleFailure::class, $result);
+            self::assertSame(ImageDimensions::MESSAGE_ID, $result->violations[0]->messageId);
+        }
+
+        $reader = $this->createStub(ImageMetadataReaderInterface::class);
+        $reader->method('read')->willReturn(new ImageMetadata(
+            new MimeType('image/png'), new Dimensions(PHP_INT_MAX, PHP_INT_MAX),
+        ));
+        self::assertFalse((new ImageDimensions(maxPixels: PHP_INT_MAX, reader: $reader))($upload));
+        self::assertTrue((new ImageDimensions(maxWidth: PHP_INT_MAX, reader: $reader))($upload));
     }
 
     public function testHeaderReadIsBounded(): void

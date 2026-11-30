@@ -90,3 +90,5 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 The image rules use `componenta/image-metadata:^1.0` and MIME rules require the extracted MIME value type returned by Detector 3.x (`Componenta\Mime\MimeType`). The rules keep their parameter lists and encoded-dimension semantics. Older Detector versions are no longer accepted by this branch.
 
 Image rules accept an optional `ImageMetadataReaderInterface` (native reader by default). Direct and named MIME allowlists may contain the extracted MIME value objects, but neither parameterized types nor wildcard ranges are accepted. Config 4 is required.
+
+`image_dimensions` accepts an optional fifth bound, `maxPixels`. Existing four-axis declarations are unchanged. The limit concerns encoded dimensions, not decompressed bytes or complete image safety.

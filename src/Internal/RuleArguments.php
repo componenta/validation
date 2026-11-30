@@ -54,7 +54,7 @@ final class RuleArguments
         'iban' => [0, []],
         'file_extension' => [1, [], 'text'],
         'image' => [0, []],
-        'image_dimensions' => [1, ['?int', '?int', '?int', '?int']],
+        'image_dimensions' => [1, ['?int', '?int', '?int', '?int', '?int']],
         'aspect_ratio' => [2, ['int', 'int']],
         'declined' => [0, []],
         'prohibited' => [0, []],

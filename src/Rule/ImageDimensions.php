@@ -29,12 +29,13 @@ final class ImageDimensions implements RuleInterface
         ?int $maxWidth = null,
         ?int $minHeight = null,
         ?int $maxHeight = null,
+        private readonly ?int $maxPixels = null,
         private readonly ImageMetadataReaderInterface $reader = new NativeImageMetadataReader(),
     ) {
-        if ($minWidth === null && $maxWidth === null && $minHeight === null && $maxHeight === null) {
+        if ($minWidth === null && $maxWidth === null && $minHeight === null && $maxHeight === null && $maxPixels === null) {
             throw new InvalidArgumentException('Image dimension constraints must not be empty.');
         }
-        foreach ([$minWidth, $maxWidth, $minHeight, $maxHeight] as $bound) {
+        foreach ([$minWidth, $maxWidth, $minHeight, $maxHeight, $maxPixels] as $bound) {
             if ($bound !== null && $bound < 1) {
                 throw new InvalidArgumentException('Image dimension bounds must be positive.');
             }
@@ -53,7 +54,8 @@ final class ImageDimensions implements RuleInterface
         $metadata = UploadedImageMetadataReader::inspect($value, $this->reader);
         return $metadata !== null
             && $metadata->dimensions->contains($this->minimum)
-            && $metadata->dimensions->fitsWithin($this->maximum);
+            && $metadata->dimensions->fitsWithin($this->maximum)
+            && ($this->maxPixels === null || !$metadata->dimensions->exceedsPixelCount($this->maxPixels));
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
