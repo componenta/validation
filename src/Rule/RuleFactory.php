@@ -78,7 +78,7 @@ final class RuleFactory implements RuleFactoryInterface
         return $next;
     }
 
-    /** Create an independent factory with an additional alias. */
+    /** Create an independent factory with an additional alias. Canonical names cannot be shadowed. */
     public function withAlias(string $alias, string $target): self
     {
         $next = clone $this;
@@ -129,6 +129,9 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $target));
         }
 
+        if (isset($this->factories[$alias])) {
+            throw new InvalidArgumentException(sprintf('Alias "%s" conflicts with a canonical rule name.', $alias));
+        }
         $this->aliases[$alias] = $target;
     }
 

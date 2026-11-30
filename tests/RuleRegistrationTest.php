@@ -229,4 +229,34 @@ final class RuleRegistrationTest extends TestCase
         }
         self::assertTrue(($factory->createNamed('required'))('value'));
     }
+
+    public function testAliasesCannotSilentlyShadowCanonicalRules(): void
+    {
+        $base = new RuleFactory();
+        foreach (['required', ' REQUIRED ', 'missing'] as $name) {
+            try {
+                $base->withAlias($name, 'missing');
+                self::fail('Canonical name was accepted as an alias.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertStringContainsString('conflicts with a canonical rule name', $exception->getMessage());
+            }
+        }
+        self::assertInstanceOf(\Componenta\Validation\Rule\Required::class, $base->createRule('required'));
+        self::assertInstanceOf(\Componenta\Validation\Rule\Missing::class, $base->createRule('missing'));
+
+        $base = $base->withFactory('custom', static fn (array $arguments): In => new In($arguments));
+        try {
+            $base->withFactory(['different', 'CUSTOM'], static fn (array $arguments): In => new In($arguments));
+            self::fail('An alias shadowed a registered custom rule.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertFalse($base->has('different'));
+            self::assertTrue(($base->createNamed('custom', ['kept']))('kept'));
+        }
+
+        // Repointing an actual alias remains supported and isolated.
+        $alias = $base->withAlias('choice', 'required');
+        $replacement = $alias->withAlias('choice', 'missing');
+        self::assertInstanceOf(\Componenta\Validation\Rule\Required::class, $alias->createRule('choice'));
+        self::assertInstanceOf(\Componenta\Validation\Rule\Missing::class, $replacement->createRule('choice'));
+    }
 }
