@@ -22,9 +22,16 @@ final readonly class RegexPattern
         } finally {
             restore_error_handler();
         }
-        if ($result === false) {
+        if ($result === false && !in_array(preg_last_error(), [
+            PREG_BACKTRACK_LIMIT_ERROR,
+            PREG_RECURSION_LIMIT_ERROR,
+            PREG_JIT_STACKLIMIT_ERROR,
+        ], true)) {
             throw new InvalidArgumentException('Invalid regular expression.');
         }
+        // The probe also executes the pattern against an empty subject.
+        // A runtime limit error proves that compilation succeeded. Enforce
+        // the actual execution limits when matching the caller's value.
     }
 
     /** null indicates malformed input for a UTF-8 pattern. */

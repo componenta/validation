@@ -93,4 +93,60 @@ final class RegexUrlContractTest extends TestCase
         }
         self::assertTrue($rule('HTTPS://example.com/a'));
     }
+
+    public function testValidPatternsAreNotConfigurationErrorsWhenTheConstructionProbeExhaustsPcre(): void
+    {
+        $limit = ini_get('pcre.backtrack_limit');
+        $jit = ini_get('pcre.jit');
+        $pattern = '~(*NO_JIT)\A(a?)\z~';
+        $observed = [];
+        try {
+            ini_set('pcre.jit', '0');
+            ini_set('pcre.backtrack_limit', '0');
+
+            // This probe must actually exhaust the limit on the runner.
+            self::assertFalse(preg_match($pattern, ''));
+            self::assertSame(PREG_BACKTRACK_LIMIT_ERROR, preg_last_error());
+            $positive = new Regex($pattern);
+            $negative = new NotRegex($pattern);
+            foreach ([$positive, $negative] as $rule) {
+                try {
+                    $rule('a');
+                    self::fail('A resource-limited match was interpreted as a boolean result.');
+                } catch (ValidationLimitExceeded $exception) {
+                    $observed[] = $exception->limit;
+                }
+            }
+
+            try {
+                new Regex('/[/');
+                self::fail('Malformed pattern was accepted under a low PCRE limit.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame('Invalid regular expression.', $exception->getMessage());
+            }
+
+            ini_set('pcre.backtrack_limit', '1000000');
+            self::assertTrue($positive('a'));
+            self::assertFalse($negative('a'));
+            self::assertFalse($positive('b'));
+            self::assertTrue($negative('b'));
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limit);
+            ini_set('pcre.jit', (string) $jit);
+        }
+        self::assertSame(['pcre.backtrack', 'pcre.backtrack'], $observed);
+    }
+
+    public function testPerPatternMatchLimitIsReportedOnEvaluationNotConstruction(): void
+    {
+        $pattern = '~(*NO_JIT)(*LIMIT_MATCH=0)\A(a?)\z~';
+        foreach ([new Regex($pattern), new NotRegex($pattern)] as $rule) {
+            try {
+                RuleHarness::validate($rule, 'a');
+                self::fail('An exhausted per-pattern limit was accepted as an ordinary result.');
+            } catch (ValidationLimitExceeded $exception) {
+                self::assertSame('pcre.backtrack', $exception->limit);
+            }
+        }
+    }
 }
