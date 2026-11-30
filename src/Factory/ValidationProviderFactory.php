@@ -5,6 +5,7 @@ namespace Componenta\Validation\Factory;
 
 use Componenta\Config\Config;
 use Componenta\Validation\ConfigKey;
+use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Provider\CompositeValidationProvider;
 use Componenta\Validation\Provider\MappedValidationProvider;
@@ -16,8 +17,14 @@ use Psr\Container\ContainerInterface;
 /** @phpstan-import-type Entry from MapValidationProvider */
 final readonly class ValidationProviderFactory
 {
-    /** @param array<string, Entry>|null $map */
-    public function __construct(private ?array $map = null) {}
+    /** @var array<array-key, mixed>|null */
+    private ?array $map;
+
+    /** @param array<string, Entry>|null $map Compiled declarations captured at construction. */
+    public function __construct(?array $map = null)
+    {
+        $this->map = $map === null ? null : ValidationData::snapshotArray($map);
+    }
 
     public function __invoke(ContainerInterface $container): CompositeValidationProvider
     {

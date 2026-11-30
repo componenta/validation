@@ -69,6 +69,32 @@ final class ValidationProviderFactoryContractTest extends TestCase
         $this->assertRequiredField($native->provide(ValidationProviderFactoryDto::class), 'native');
     }
 
+    public function testFactoryOwnsCompiledDeclarationsAcrossProviderCreations(): void
+    {
+        $definition = 'required';
+        $fields = ['compiled' => &$definition];
+        $delegate = ValidatorInterface::class;
+        $factory = new ValidationProviderFactory([
+            ValidationProviderFactoryDto::class => &$fields,
+            'Unloaded\DelegatedDto' => &$delegate,
+        ]);
+
+        $service = new Validator(['service' => new Required()]);
+        $container = $this->container(overrides: [ValidatorInterface::class => $service]);
+        $before = $factory($container);
+
+        // Both a nested rule reference and an entire entry may be shared
+        // with caller-owned configuration arrays.
+        $definition = 'sometimes(required)';
+        $fields = [];
+        $delegate = \stdClass::class;
+
+        foreach ([$before, $factory($container)] as $provider) {
+            $this->assertRequiredField($provider->provide(ValidationProviderFactoryDto::class), 'compiled');
+            self::assertSame($service, $provider->provide('Unloaded\DelegatedDto'));
+        }
+    }
+
     #[DataProvider('invalidMaps')]
     public function testInvalidMappingConfigurationCannotCreateAPartialProvider(array $map): void
     {
