@@ -47,7 +47,7 @@ final class Distinct implements RuleInterface
         return $failure === null ? true : new Violations(new Violation($field->path, $failure));
     }
 
-    private function failure(#[\SensitiveParameter] mixed $value, RuleContext $context): ?string
+    private function failure(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] RuleContext $context): ?string
     {
         if (!is_array($value)) {
             return self::NOT_ARRAY_MESSAGE_ID;

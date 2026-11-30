@@ -37,18 +37,18 @@ final readonly class RelatedFields
         $this->references = $references;
     }
 
-    public function anyFilled(FieldValue $field, RuleContext $context): bool
+    public function anyFilled(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): bool
     {
         return $this->countFilled($field, $context) !== 0;
     }
 
-    public function allFilled(FieldValue $field, RuleContext $context): bool
+    public function allFilled(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): bool
     {
         return $this->countFilled($field, $context) === count($this->references);
     }
 
     /** Count filled references, resolving all of them to detect duplicate concrete paths. */
-    public function countFilled(FieldValue $field, RuleContext $context): int
+    public function countFilled(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): int
     {
         $filled = 0;
         $seen = [$field->path->value => true];

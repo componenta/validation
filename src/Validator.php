@@ -45,7 +45,7 @@ final readonly class Validator implements ValidatorInterface
         return new self($this->rules, $this->walker, $this->clock, $limits);
     }
 
-    public function validate(#[\SensitiveParameter] iterable $data, ?ValidationOptions $options = null): true|Violations
+    public function validate(#[\SensitiveParameter] iterable $data, #[\SensitiveParameter] ?ValidationOptions $options = null): true|Violations
     {
         $options ??= new ValidationOptions();
         $rules = $this->rules;

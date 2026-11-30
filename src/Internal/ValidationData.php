@@ -107,7 +107,7 @@ final class ValidationData
      * @param WeakMap<Traversable<mixed, mixed>, array<array-key, mixed>|false> $iterables
      * @return array<array-key, mixed>
      */
-    private static function read(#[\SensitiveParameter] iterable $data, array &$activeReferences, WeakMap $iterables, ValidationBudget $budget, int $depth): array
+    private static function read(#[\SensitiveParameter] iterable $data, array &$activeReferences, #[\SensitiveParameter] WeakMap $iterables, ValidationBudget $budget, int $depth): array
     {
         $budget->checkDepth($depth);
         if (is_array($data)) {
@@ -180,7 +180,7 @@ final class ValidationData
     private static function readArray(
         #[\SensitiveParameter] array $data,
         array &$activeReferences,
-        WeakMap $iterables,
+        #[\SensitiveParameter] WeakMap $iterables,
         bool $materializeIterables = true,
         bool &$changed = false,
         ?ValidationBudget $budget = null,

@@ -22,7 +22,7 @@ final class Conditions
         PathSyntax::assertReference($field);
         $expected = ValidationData::snapshotValue($value);
 
-        return static function (FieldValue $current, RuleContext $context) use ($field, $expected): bool {
+        return static function (#[\SensitiveParameter] FieldValue $current, #[\SensitiveParameter] RuleContext $context) use ($field, $expected): bool {
             $other = $context->resolve($field, $current->path);
             return $other->present && $other->value === $expected;
         };
@@ -49,7 +49,7 @@ final class Conditions
     public static function not(callable $condition): Closure
     {
         $predicate = Closure::fromCallable($condition);
-        return static function (FieldValue $field, RuleContext $context) use ($predicate): bool {
+        return static function (#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context) use ($predicate): bool {
             $result = $predicate($field, $context);
             if (!is_bool($result)) {
                 throw new UnexpectedValueException('Validation condition must return bool.');

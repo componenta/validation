@@ -24,5 +24,5 @@ interface ValidatorInterface
      * @return true|Violations True if valid, a nonempty sequence of violations otherwise
      * @throws ValidationLimitExceededInterface When the execution budget is exhausted
      */
-    public function validate(#[\SensitiveParameter] iterable $data, ?ValidationOptions $options = null): true|Violations;
+    public function validate(#[\SensitiveParameter] iterable $data, #[\SensitiveParameter] ?ValidationOptions $options = null): true|Violations;
 }

@@ -35,7 +35,7 @@ final class When implements RuleInterface
     }
 
     /** Select a branch by comparing a referenced field to an explicitly typed value. */
-    public static function forField(string $field, mixed $expected, RuleInterface $then, ?RuleInterface $else = null): self
+    public static function forField(string $field, #[\SensitiveParameter] mixed $expected, RuleInterface $then, ?RuleInterface $else = null): self
     {
         return new self(Conditions::equals($field, $expected), $then, $else);
     }
