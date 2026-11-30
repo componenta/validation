@@ -36,12 +36,9 @@ final class MembershipLabel
 
     private static function stringify(#[\SensitiveParameter] mixed $value): string
     {
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-        if (is_null($value)) {
+        if ($value === null) {
             return 'null';
         }
-        return is_scalar($value) ? (string) $value : gettype($value);
+        return is_scalar($value) ? ScalarLabel::stringify($value) : gettype($value);
     }
 }

@@ -311,4 +311,26 @@ final class MessageCatalogContractTest extends TestCase
             }
         }
     }
+
+    public function testFormatterRendersNonfiniteFloatParametersWithoutWarnings(): void
+    {
+        $formatter = new MessageFormatter(new Dictionary(['en' => [
+            'test' => ':nan / :positive / :negative / :zero / :negativeZero / :ordinary / :nil / :yes / :no',
+        ]]));
+        $violation = new Violation(FieldPath::fromString('value'), 'test', [
+            'nan' => NAN, 'positive' => INF, 'negative' => -INF,
+            'zero' => 0.0, 'negativeZero' => -0.0, 'ordinary' => 1.25,
+            'nil' => null, 'yes' => true, 'no' => false,
+        ]);
+
+        set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+            throw new \ErrorException($message, 0, $severity, $file, $line);
+        });
+        try {
+            $message = $formatter->format($violation, 'en');
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame('NAN / INF / -INF / 0 / -0 / 1.25 / NULL / true / false', $message);
+    }
 }

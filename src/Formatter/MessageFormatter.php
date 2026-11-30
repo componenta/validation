@@ -8,6 +8,7 @@ use Componenta\Validation\Error\MessageNotFoundException;
 use Componenta\Validation\Error\MissingMessageParameterException;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Error\Violations;
+use Componenta\Validation\Internal\ScalarLabel;
 
 /** Formats detached violations using an explicitly selected message dictionary and locale. */
 final readonly class MessageFormatter implements MessageFormatterInterface
@@ -43,12 +44,8 @@ final readonly class MessageFormatter implements MessageFormatterInterface
                     throw new MissingMessageParameterException($messageId, $locale, $match[1]);
                 }
 
-                return match ($placeholders[$match[1]]) {
-                    null => 'NULL',
-                    true => 'true',
-                    false => 'false',
-                    default => (string) $placeholders[$match[1]],
-                };
+                $value = $placeholders[$match[1]];
+                return $value === null ? 'NULL' : ScalarLabel::stringify($value);
             },
             $template,
         ) ?? throw new \RuntimeException('Unable to format validation message.');

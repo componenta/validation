@@ -241,4 +241,31 @@ final class RuleConfigurationSnapshotTest extends TestCase
             }
         }
     }
+
+    public function testMembershipDiagnosticsRenderNonfiniteFloatsWithoutWarnings(): void
+    {
+        $path = FieldPath::fromString('value');
+        $field = FieldValue::missing($path);
+        $context = new RuleContext();
+        $values = [NAN, INF, -INF, -0.0, 0.0, true, false, null, 1.25, 'NAN'];
+        $rules = [new In($values), new NotIn($values)];
+        $labels = [];
+        set_error_handler(static function (int $severity, string $message, string $file, int $line): never {
+            throw new \ErrorException($message, 0, $severity, $file, $line);
+        });
+        try {
+            foreach ($rules as $rule) {
+                for ($i = 0; $i < 2; ++$i) {
+                    $result = $rule->validate($field, $context);
+                    if (!$result instanceof Violations) {
+                        throw new \LogicException('Missing membership field was accepted.');
+                    }
+                    $labels[] = $result->items[0]->parameters['values'];
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame(array_fill(0, 4, 'NAN, INF, -INF, -0, 0, true, false, null, 1.25, NAN'), $labels);
+    }
 }
