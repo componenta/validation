@@ -28,51 +28,46 @@ use PHPUnit\Framework\TestCase;
 final class RuntimeBoundaryContractTest extends TestCase
 {
     #[DataProvider('invalidConfiguration')]
-    public function testConfigurationFailsBeforeOneShotInputIsConsumed(array $attributes, array $rules): void
+    public function testConfigurationFailsBeforeOneShotInputIsConsumed(array $attributes): void
     {
         $data = (static function (): iterable {
             throw new LogicException('Malformed configuration consumed the input.');
             yield 'value' => 1;
         })();
         $this->expectException(InvalidArgumentException::class);
-        new RuleContext($data, attributes: $attributes, rules: $rules);
+        new RuleContext($data, attributes: $attributes);
     }
 
     public static function invalidConfiguration(): iterable
     {
-        yield 'invalid attribute name' => [[1 => 'invalid'], []];
-        yield 'invalid rule' => [[], ['value' => 'required']];
+        yield 'invalid attribute name' => [[1 => 'invalid']];
         $cycle = [];
         $cycle['self'] = &$cycle;
-        yield 'recursive attributes' => [['meta' => $cycle], []];
+        yield 'recursive attributes' => [['meta' => $cycle]];
     }
 
-    public function testDerivedContextsPreserveAllSnapshotsAndBorrowedRuleIdentity(): void
+    public function testDerivedContextsPreserveAllSnapshotsAndShareTheBudget(): void
     {
         $clockValue = new DateTime('2030-01-01T00:00:00.123456+01:00');
-        $rule = new Required();
-        $seed = new History(['previous'], ['initial']);
         $context = new RuleContext(
             ['value' => 7],
-            $seed,
-            true,
-            'first',
-            ['marker' => 42],
-            ['value' => $rule],
-            $clockValue,
+            stopOnFirstFailure: true,
+            attributes: ['marker' => 42],
+            now: $clockValue,
         );
+        $seed = $context->history;
         $clockValue->modify('+1 day');
         $nextHistory = $seed->withProcessed('value', 'required');
-        $next = $context->forRule($nextHistory, 'second');
+        $next = $context->forHistory($nextHistory);
 
         self::assertNotSame($context, $next);
         self::assertSame($seed, $context->history);
         self::assertSame($nextHistory, $next->history);
-        self::assertSame('first', $context->ruleName);
-        self::assertSame('second', $next->ruleName);
+        self::assertSame([], $seed->fields);
+        self::assertSame(['value'], $next->history->fields);
+        self::assertSame($context->budget, $next->budget);
         self::assertSame(['value' => 7], $next->data);
         self::assertSame(['marker' => 42], $next->attributes);
-        self::assertSame(['value' => $rule], $next->rules);
         self::assertTrue($next->stopOnFirstFailure);
         self::assertSame('2030-01-01T00:00:00.123456+01:00', $next->now->format('Y-m-d\\TH:i:s.uP'));
         self::assertNotSame($context->now, $next->now);
@@ -80,9 +75,9 @@ final class RuntimeBoundaryContractTest extends TestCase
 
     public function testRuntimeContextDoesNotExposeInputOrMetadataInDebugOutput(): void
     {
-        $context = new RuleContext(['password' => 'private-input-value'], attributes: ['credential' => 'private-metadata-value'], ruleName: 'example');
+        $context = new RuleContext(['password' => 'private-input-value'], attributes: ['credential' => 'private-metadata-value']);
         $debug = print_r($context, true);
-        self::assertStringContainsString('example', $debug);
+        self::assertStringContainsString('history', $debug);
         self::assertStringNotContainsString('private-input-value', $debug);
         self::assertStringNotContainsString('private-metadata-value', $debug);
 

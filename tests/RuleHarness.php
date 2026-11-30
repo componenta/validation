@@ -26,7 +26,6 @@ final class RuleHarness
         $context = new RuleContext(
             data: (array) $options->getAttribute(ContextInterface::VALIDATION_DATA_ATTRIBUTE, []),
             stopOnFirstFailure: (bool) $options->getAttribute(ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE, false),
-            ruleName: $rule->name,
         );
         $result = $rule->validate($field, $context);
         if ($result === true) {

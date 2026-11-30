@@ -53,8 +53,7 @@ final class RuleContextContractTest extends TestCase
         self::assertSame(['first'], $second->history->fields);
         self::assertSame(['observe'], $second->history->rules);
         self::assertTrue($second->stopOnFirstFailure);
-        self::assertSame('observe', $second->ruleName);
-        self::assertSame(['first', 'second'], array_keys($second->rules));
+        self::assertSame($first->budget, $second->budget);
         self::assertSame('2030-01-01T00:00:01+00:00', $first->now->format(DATE_ATOM));
         self::assertSame($first->now->format(DATE_ATOM), $second->now->format(DATE_ATOM));
         self::assertTrue($validator->validate(['first' => 1, 'second' => 2]));

@@ -80,10 +80,8 @@ final readonly class Validator implements ValidatorInterface
         $history = new History();
         $baseContext = new RuleContext(
             $data,
-            $history,
             $options->stopOnFirstFailure,
             attributes: $options->attributes,
-            rules: $rules->toArray(),
             now: $this->clock->now(),
             limits: $this->limits,
         );
@@ -99,7 +97,7 @@ final readonly class Validator implements ValidatorInterface
             }
 
             $ruleName = $target->rule->name;
-            $ruleContext = $baseContext->forRule($history, $ruleName);
+            $ruleContext = $baseContext->forHistory($history);
             $result = $ruleContext->evaluate($target->rule, $target->fieldValue);
             $history = $history->withProcessed($target->path, $ruleName);
 

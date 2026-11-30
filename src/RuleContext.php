@@ -26,13 +26,9 @@ final class RuleContext
     /** @var array<string, mixed> Application-provided attributes only. */
     public readonly array $attributes;
 
-    /** @var array<array-key, RuleInterface> */
-    public readonly array $rules;
-
     public readonly bool $stopOnFirstFailure;
 
     private History $historyValue;
-    private string $ruleNameValue;
     private readonly DateTimeImmutable $referenceTime;
     private readonly ValidationBudget $executionBudget;
 
@@ -42,10 +38,6 @@ final class RuleContext
 
     public History $history {
         get => $this->historyValue;
-    }
-
-    public string $ruleName {
-        get => $this->ruleNameValue;
     }
 
     public DateTimeImmutable $now {
@@ -58,15 +50,11 @@ final class RuleContext
      *
      * @param iterable<array-key, mixed> $data
      * @param array<string, mixed> $attributes
-     * @param array<array-key, RuleInterface> $rules
      */
     public function __construct(
         #[\SensitiveParameter] iterable $data = [],
-        History $history = new History(),
         bool $stopOnFirstFailure = false,
-        string $ruleName = '',
         #[\SensitiveParameter] array $attributes = [],
-        array $rules = [],
         ?DateTimeInterface $now = null,
         ValidationLimits $limits = new ValidationLimits(),
     ) {
@@ -80,13 +68,6 @@ final class RuleContext
             }
             $ownedAttributes[$key] = $value;
         }
-        $ownedRules = [];
-        foreach ($rules as $key => $rule) {
-            if (!$rule instanceof RuleInterface) {
-                throw new InvalidArgumentException('Invalid context rule.');
-            }
-            $ownedRules[$key] = $rule;
-        }
         // Reject malformed metadata before consuming a potentially one-shot
         // input. Prepare both snapshots before assigning readonly state.
         $ownedAttributes = ValidationData::snapshotArray($ownedAttributes);
@@ -95,21 +76,18 @@ final class RuleContext
         $this->executionBudget = $budget;
         $this->data = $ownedData;
         $this->attributes = $ownedAttributes;
-        $this->rules = $ownedRules;
         $this->stopOnFirstFailure = $stopOnFirstFailure;
-        $this->historyValue = $history;
-        $this->ruleNameValue = $ruleName;
+        $this->historyValue = new History();
         $this->referenceTime = $now === null
             ? new DateTimeImmutable('now', new DateTimeZone('UTC'))
             : DateTimeImmutable::createFromInterface($now);
     }
 
-    /** @internal Validator alone selects the next top-level rule and history. */
-    public function forRule(History $history, string $ruleName): self
+    /** @internal Validator provides the history of completed top-level evaluations. */
+    public function forHistory(History $history): self
     {
         $next = clone $this;
         $next->historyValue = $history;
-        $next->ruleNameValue = $ruleName;
         return $next;
     }
 
@@ -137,7 +115,7 @@ final class RuleContext
 
     public function __debugInfo(): array
     {
-        return ['ruleName' => $this->ruleName, 'history' => $this->history];
+        return ['history' => $this->history];
     }
 
     public function __serialize(): array
