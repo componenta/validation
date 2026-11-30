@@ -29,7 +29,7 @@ final class SemVer implements RuleInterface
         if (isset($version[1]) && !$this->identifiers($version[1], true)) {
             return false;
         }
-        $core = explode('.', $version[0]);
+        $core = explode('.', $version[0], 4);
         return count($core) === 3 && array_all($core, self::number(...));
     }
 
@@ -41,15 +41,30 @@ final class SemVer implements RuleInterface
 
     private function identifiers(string $list, bool $prerelease): bool
     {
-        foreach (explode('.', $list) as $part) {
-            if ($part === '' || strspn($part, '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-') !== strlen($part)) {
+        // An untrusted string can contain millions of separators. Scan
+        // identifier spans without allocating an array of every segment.
+        $end = strlen($list);
+        $offset = 0;
+        while ($offset < $end) {
+            $length = strspn($list, '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-', $offset);
+            if ($length === 0) {
                 return false;
             }
-            if ($prerelease && strspn($part, '0123456789') === strlen($part) && !self::number($part)) {
+            if ($prerelease && $length > 1 && $list[$offset] === '0'
+                && strspn($list, '0123456789', $offset, $length) === $length
+            ) {
                 return false;
             }
+            $offset += $length;
+            if ($offset === $end) {
+                return true;
+            }
+            if ($list[$offset] !== '.') {
+                return false;
+            }
+            ++$offset;
         }
-        return true;
+        return false;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure

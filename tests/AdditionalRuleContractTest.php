@@ -74,6 +74,26 @@ final class AdditionalRuleContractTest extends TestCase
         yield ['literal("001")', 'literal', ['001'], [1, '1', 1.0, true, '01', null]];
     }
 
+    public function testSemanticVersionIdentifiersAreScannedWithoutSplittingTheInput(): void
+    {
+        $rule = (new RuleFactory())->createRule('semver');
+        $validator = new Validator(['version' => $rule]);
+        $separators = str_repeat('.', 2000000);
+        foreach ([$separators, '1.2.3-' . $separators, '1.2.3+' . $separators] as $value) {
+            self::assertFalse($rule($value));
+            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['version' => $value]));
+        }
+
+        $prefix = str_repeat('a.', 10000);
+        foreach (['1.2.3-' . $prefix . 'a', '1.2.3+' . $prefix . '01'] as $value) {
+            self::assertTrue($rule($value));
+            self::assertTrue($validator->validate(['version' => $value]));
+        }
+        foreach (['1.2.3-' . $prefix, '1.2.3-' . $prefix . '01', '1.2.3+' . $prefix . 'a+b'] as $value) {
+            self::assertFalse($rule($value));
+        }
+    }
+
     public function testLiteralNullDoesNotAcceptAbsence(): void
     {
         $validator = new Validator(['value' => (new RuleFactory())->createRule('literal(null)')]);
