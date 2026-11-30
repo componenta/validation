@@ -69,7 +69,8 @@ final readonly class Validator implements ValidatorInterface
                 if ($options->skipUnknownFields) {
                     continue;
                 }
-                throw new LogicException("No rule defined for field '$target->path'");
+                $safePath = addcslashes($target->path, "\0..\37\177..\377\\'");
+                throw new LogicException("No rule defined for field '$safePath'");
             }
 
             $ruleName = $target->rule->name;

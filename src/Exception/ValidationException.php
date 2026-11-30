@@ -12,7 +12,8 @@ final class ValidationException extends \RuntimeException implements ValidationE
         public readonly Violations $violations,
         string $message = 'Validation failed',
     ) {
-        $fields = array_keys($violations->groupByPath());
-        parent::__construct($message . ': ' . implode(', ', $fields));
+        // Paths may originate from input keys, including control characters.
+        // Keep them in structured violations, never in the default message.
+        parent::__construct($message);
     }
 }
