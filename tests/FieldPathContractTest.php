@@ -7,6 +7,7 @@ namespace Componenta\Validation\Tests;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Internal\FieldResolver;
+use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\Validator;
@@ -76,7 +77,7 @@ final class FieldPathContractTest extends TestCase
     public function testWalkerRetainsPresenceForActualAndSyntheticTargets(): void
     {
         $rules = new Rules(['present' => new Required(), 'missing' => new Required()]);
-        $targets = iterator_to_array((new Walker())->walk(['present' => null], $rules), false);
+        $targets = iterator_to_array((new Walker())->walk(['present' => null], $rules, new ValidationBudget()), false);
         self::assertTrue($targets[0]->fieldValue->present);
         self::assertNull($targets[0]->fieldValue->value);
         self::assertFalse($targets[1]->fieldValue->present);
