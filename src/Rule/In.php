@@ -73,4 +73,20 @@ final class In implements RuleInterface
 
         return new Violations(...$violations);
     }
+
+    /** @return array{array<array-key, mixed>, bool} */
+    public function __serialize(): array
+    {
+        // Persist only the rule configuration, never a derived diagnostic cache.
+        return [$this->allowed, $this->strict];
+    }
+
+    /** @param array<array-key, mixed> $data */
+    public function __unserialize(#[\SensitiveParameter] array $data): void
+    {
+        if (!array_is_list($data) || count($data) !== 2 || !is_array($data[0]) || !is_bool($data[1])) {
+            throw new \InvalidArgumentException('Invalid serialized membership rule.');
+        }
+        $this->__construct($data[0], $data[1]);
+    }
 }

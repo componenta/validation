@@ -165,4 +165,80 @@ final class RuleConfigurationSnapshotTest extends TestCase
             ini_set('precision', (string) $original);
         }
     }
+
+    public function testMembershipRuleRoundTripRebuildsDiagnosticsFromRestoredConfiguration(): void
+    {
+        $resource = fopen('php://memory', 'r+');
+        self::assertIsResource($resource);
+        fclose($resource);
+        // Native PHP serialization restores resources as integer zero.
+        // Derived labels must describe the restored configuration, not the
+        // live resource state captured before serialization.
+        $values = ['text' => 'allowed', 'closed' => $resource, 'float' => 1.25];
+        $restored = unserialize(serialize($values));
+        self::assertSame(['text' => 'allowed', 'closed' => 0, 'float' => 1.25], $restored);
+        $field = FieldValue::missing(FieldPath::fromString('value'));
+        $context = new RuleContext();
+
+        foreach ([In::class, NotIn::class] as $class) {
+            foreach ([true, false] as $strict) {
+                $rule = new $class($values, $strict);
+                $cold = serialize($rule);
+                $failure = $rule->validate($field, $context);
+                self::assertInstanceOf(Violations::class, $failure);
+                self::assertSame(['values' => 'allowed, resource (closed), 1.25'], $failure->items[0]->parameters);
+                $warm = serialize($rule);
+                self::assertSame($cold, $warm, 'Derived state must not change serialized configuration.');
+
+                foreach ([$cold, $warm] as $encoded) {
+                    $copy = unserialize($encoded);
+                    self::assertInstanceOf($class, $copy);
+                    $result = $copy->validate($field, $context);
+                    self::assertInstanceOf(Violations::class, $result);
+                    self::assertSame($failure->items[0]->messageId, $result->items[0]->messageId);
+                    self::assertSame(['values' => 'allowed, 0, 1.25'], $result->items[0]->parameters);
+                    foreach ([0, '0', 1.25, '1.25', 'allowed', 'missing', null] as $value) {
+                        $matches = in_array($value, $restored, $strict);
+                        self::assertSame($class === In::class ? $matches : !$matches, $copy($value));
+                    }
+                }
+            }
+        }
+    }
+
+    public function testMembershipRuleSerializationRetainsSharedObjectIdentity(): void
+    {
+        $object = new \stdClass();
+        $context = new RuleContext();
+        $field = FieldValue::missing(FieldPath::fromString('value'));
+        foreach ([In::class, NotIn::class] as $class) {
+            $rule = new $class([$object]);
+            $before = $rule->validate($field, $context);
+            self::assertInstanceOf(Violations::class, $before);
+            [$copy, $candidate] = unserialize(serialize([$rule, $object]));
+            self::assertSame($class === In::class, $copy($candidate));
+            self::assertSame($class !== In::class, $copy(clone $candidate));
+            $after = $copy->validate($field, $context);
+            self::assertInstanceOf(Violations::class, $after);
+            self::assertSame($before->items[0]->parameters, $after->items[0]->parameters);
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('malformedSerializedMembershipRules')]
+    public function testMalformedSerializedMembershipConfigurationIsRejected(string $class, array $data): void
+    {
+        $rule = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid serialized membership rule.');
+        $rule->__unserialize($data);
+    }
+
+    public static function malformedSerializedMembershipRules(): iterable
+    {
+        foreach ([In::class, NotIn::class] as $class) {
+            foreach ([[], [[]], [[], true, null], [[], 'true'], ['allowed', true], ['values' => [], 'strict' => true]] as $data) {
+                yield [$class, $data];
+            }
+        }
+    }
 }
