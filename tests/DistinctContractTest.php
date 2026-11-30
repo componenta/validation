@@ -5,6 +5,11 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\Distinct;
+use Componenta\Validation\Exception\ValidationLimitExceeded;
+use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Rule\AllOf;
+use Componenta\Validation\ValidationLimits;
+use Componenta\Validation\Validator;
 use Componenta\Validation\Rule\RuleFactory;
 use PHPUnit\Framework\TestCase;
 
@@ -53,6 +58,34 @@ final class DistinctContractTest extends TestCase
         self::assertTrue($rule($values));
         $values[] = 1234;
         self::assertFalse($rule($values));
+    }
+
+    public function testPairwiseBudgetIsInclusiveAndSharedAcrossCompositeRules(): void
+    {
+        $rule = new Distinct(strict: false);
+        $validator = new Validator(['items' => new AllOf($rule, $rule)]);
+        $input = ['items' => [1, 2, 3]]; // three comparisons in each evaluation
+        self::assertTrue($validator->withLimits(new ValidationLimits(maxPairwiseComparisons: 6))->validate($input));
+        try {
+            $validator->withLimits(new ValidationLimits(maxPairwiseComparisons: 5))->validate($input);
+            self::fail('Pairwise comparison budget was not enforced.');
+        } catch (ValidationLimitExceeded $e) {
+            self::assertSame('maxPairwiseComparisons', $e->limit);
+        }
+
+        $single = new Validator(['items' => $rule], limits: new ValidationLimits(maxPairwiseComparisons: 1));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $single->validate(['items' => [1, '1', 3]]));
+        self::assertTrue($single->validate(['items' => [1, 2]]));
+        self::assertTrue($single->withLimits(new ValidationLimits(maxPairwiseComparisons: null))->validate($input));
+    }
+
+    public function testStrictScalarFastPathDoesNotConsumePairwiseBudget(): void
+    {
+        $validator = new Validator(['items' => new Distinct()], limits: new ValidationLimits(maxPairwiseComparisons: 0));
+        self::assertTrue($validator->validate(['items' => range(0, 1000)]));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['items' => [1, 1]]));
+        $this->expectException(ValidationLimitExceeded::class);
+        $validator->validate(['items' => [[1], [2]]]);
     }
 
     public function testSelectedArrayIdentityMatchesDirectComparison(): void

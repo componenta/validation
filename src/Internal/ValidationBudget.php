@@ -16,6 +16,7 @@ final class ValidationBudget
     private int $pathBytes = 0;
     private int $evaluations = 0;
     private int $lookups = 0;
+    private int $comparisons = 0;
 
     public function __construct(private readonly ValidationLimits $limits = new ValidationLimits()) {}
 
@@ -50,6 +51,11 @@ final class ValidationBudget
     public function recordLookup(): void
     {
         self::consume($this->lookups, 1, $this->limits->maxRecordLookups, 'maxRecordLookups');
+    }
+
+    public function comparePair(): void
+    {
+        self::consume($this->comparisons, 1, $this->limits->maxPairwiseComparisons, 'maxPairwiseComparisons');
     }
 
     public function checkViolations(int $count): void

@@ -87,6 +87,7 @@ Each `Validator::validate()` has an independent budget. Override the immutable p
 | maxRuleEvaluations | 100000 | Top-level and stock composite child rule invocations |
 | maxViolations | 10000 | Retained violation count, including intermediate composite aggregates |
 | maxRecordLookups | 1000 | Attempts by the stock Exists and Unique rules to consult their lookup |
+| maxPairwiseComparisons | 1000000 | Native pairwise comparisons in Distinct (loose comparison or strict array values) |
 
 Limits are inclusive; null explicitly disables an individual limit. Exceeding one throws
 `Componenta\Validation\Exception\ValidationLimitExceeded` with its `limit` name. This is an aborted validation, not a successful result or a normal rule failure. Handle it at the application boundary. A stop-on-first-failure option does not bypass input materialization limits. Use `RuleContext::evaluate($rule, $field)` in custom composite rules to share the evaluation budget. A custom walker is bounded at yielded targets; its internal work and custom callbacks/services require their own limits. Transport body limits, upload size limits and database timeouts remain application responsibilities.

@@ -35,16 +35,16 @@ final class Distinct implements RuleInterface
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         ValidationData::assertAcyclic($value);
-        return $this->failure($value) === null;
+        return $this->failure($value, new RuleContext()) === null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $failure = $this->failure($field->value);
+        $failure = $this->failure($field->value, $context);
         return $failure === null ? true : new RuleFailure(new Violation($field->path, $failure));
     }
 
-    private function failure(#[\SensitiveParameter] mixed $value): ?string
+    private function failure(#[\SensitiveParameter] mixed $value, RuleContext $context): ?string
     {
         if (!is_array($value)) {
             return self::NOT_ARRAY_MESSAGE_ID;
@@ -98,6 +98,7 @@ final class Distinct implements RuleInterface
             // Array identity and PHP's loose comparison cannot be replaced
             // with serialization or a coercing hash without changing semantics.
             foreach ($complex as $previous) {
+                $context->beforePairwiseComparison();
                 if ($this->strict ? $item === $previous : $item == $previous) {
                     return self::DUPLICATES_MESSAGE_ID;
                 }

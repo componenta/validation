@@ -131,6 +131,12 @@ final class RuleContext
         $this->budget->recordLookup();
     }
 
+    /** @internal Charge a native comparison in a potentially quadratic rule. */
+    public function beforePairwiseComparison(): void
+    {
+        $this->budget->comparePair();
+    }
+
     /** @internal Traversal shares the per-execution budget. */
     public function visitTarget(string $path): void
     {
