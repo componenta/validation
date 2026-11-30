@@ -10,6 +10,8 @@ use Componenta\Validation\Rule\Confirmed;
 use Componenta\Validation\Rule\Distinct;
 use Componenta\Validation\Rule\Equals;
 use Componenta\Validation\Rule\NotEquals;
+use Componenta\Validation\Rule\In;
+use Componenta\Validation\Rule\NotIn;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
@@ -67,6 +69,44 @@ final class StandaloneComparisonContractTest extends TestCase
     {
         yield 'strict' => [true];
         yield 'loose' => [false];
+    }
+
+    #[DataProvider('membershipRules')]
+    #[RunInSeparateProcess]
+    public function testMembershipRejectsCyclicOperandsBeforeNativeComparison(RuleInterface $rule): void
+    {
+        $cyclic = [];
+        $cyclic[0] = &$cyclic;
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Validation input cannot contain recursive collections.');
+        $rule($cyclic);
+    }
+
+    public static function membershipRules(): iterable
+    {
+        foreach ([true, false] as $strict) {
+            yield [new In([[[]]], $strict)];
+            yield [new NotIn([[[]]], $strict)];
+        }
+    }
+
+    public function testMembershipPreservesNativeStrictAndLooseEqualityForAcyclicOperands(): void
+    {
+        $allowed = [[1]];
+        $path = FieldPath::fromString('value');
+        $context = new RuleContext();
+        foreach ([true, false] as $strict) {
+            $in = new In($allowed, $strict);
+            $notIn = new NotIn($allowed, $strict);
+            foreach ([[1], ['1'], [2], [], null] as $value) {
+                $expected = in_array($value, $allowed, $strict);
+                $field = FieldValue::present($path, $value);
+                self::assertSame($expected, $in($value));
+                self::assertSame(!$expected, $notIn($value));
+                self::assertSame($expected, $in->validate($field, $context) === true);
+                self::assertSame(!$expected, $notIn->validate($field, $context) === true);
+            }
+        }
     }
 
     public function testSharedAcyclicArraysAndNativeStrictIdentityRemainValidInputs(): void

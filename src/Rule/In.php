@@ -43,13 +43,19 @@ final class In implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
+        ValidationData::assertAcyclic($value);
+        return $this->matchesSnapshot($value);
+    }
+
+    private function matchesSnapshot(#[\SensitiveParameter] mixed $value): bool
+    {
         return in_array($value, $this->allowed, $this->strict);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
         $value = $field->value;
-        if ($field->present && $this($value)) {
+        if ($field->present && $this->matchesSnapshot($value)) {
             return true;
         }
 
