@@ -276,3 +276,20 @@ measure('wide wildcard walk', 1000, static function () use ($walker, $wideRows, 
         throw new RuntimeException('Wide traversal lost targets.');
     }
 });
+
+// Keep rejected membership diagnostics alive to expose repeated large labels.
+$membershipValues = array_map(static fn (int $i): string => str_pad((string) $i, 128, 'x'), range(1, 500));
+$membershipLabel = implode(', ', $membershipValues);
+$membershipInput = ['rows' => array_fill(0, 400, 'not allowed')];
+$membershipValidator = new Validator(['rows.*' => new \Componenta\Validation\Rule\In($membershipValues)]);
+measure('membership diagnostics', 400, static function () use ($membershipValidator, $membershipInput, $membershipLabel): void {
+    $result = $membershipValidator->validate($membershipInput);
+    if (!$result instanceof Violations || count($result) !== 400) {
+        throw new RuntimeException('Unexpected membership rejection count.');
+    }
+    foreach ($result as $violation) {
+        if ($violation->parameters !== ['values' => $membershipLabel]) {
+            throw new RuntimeException('Membership diagnostic lost configured values.');
+        }
+    }
+});

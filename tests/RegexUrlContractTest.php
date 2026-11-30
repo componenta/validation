@@ -78,4 +78,19 @@ final class RegexUrlContractTest extends TestCase
         yield 'integer scheme' => [[42], 'Invalid URL scheme.'];
         yield 'non-list' => [['http' => 'https'], 'Expected a non-empty list of allowed schemes.'];
     }
+
+    public function testSchemeFailureReportsNormalizedUniqueSchemesAcrossEvaluations(): void
+    {
+        $rule = new Url(['HTTPS', 'http', 'https', 'Custom+Scheme']);
+        $context = new RuleContext();
+        foreach (['url', 'rows.1.url'] as $name) {
+            $path = FieldPath::fromString($name);
+            $result = $rule->validate(FieldValue::present($path, 'ftp://example.com/a'), $context);
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame($path, $result->items[0]->path);
+            self::assertSame(Url::INVALID_PROTOCOL_MESSAGE_ID, $result->items[0]->messageId);
+            self::assertSame(['protocols' => 'https, http, custom+scheme'], $result->items[0]->parameters);
+        }
+        self::assertTrue($rule('HTTPS://example.com/a'));
+    }
 }

@@ -22,6 +22,7 @@ final class Url implements RuleInterface
 
     /** @var non-empty-list<string>|null */
     private readonly ?array $protocols;
+    private readonly string $protocolLabel;
     public string $name { get => 'url'; }
 
     /** @param array<array-key, mixed>|null $protocols null explicitly permits any syntactically valid scheme. */
@@ -29,6 +30,7 @@ final class Url implements RuleInterface
     {
         if ($protocols === null) {
             $this->protocols = null;
+            $this->protocolLabel = '';
             return;
         }
         if ($protocols === [] || !array_is_list($protocols)) {
@@ -42,6 +44,7 @@ final class Url implements RuleInterface
             $normalized[] = strtolower($scheme);
         }
         $this->protocols = array_values(array_unique($normalized));
+        $this->protocolLabel = implode(', ', $this->protocols);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
@@ -74,7 +77,7 @@ final class Url implements RuleInterface
         }
         $parameters = match ($failure) {
             self::NOT_STRING_MESSAGE_ID => ['type' => get_debug_type($field->value)],
-            self::INVALID_PROTOCOL_MESSAGE_ID => ['protocols' => implode(', ', $this->protocols ?? [])],
+            self::INVALID_PROTOCOL_MESSAGE_ID => ['protocols' => $this->protocolLabel],
             default => [],
         };
         return new Violations(new Violation($field->path, $failure, $parameters));
