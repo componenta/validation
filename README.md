@@ -135,7 +135,7 @@ final class CreateUserCommand
     #[Validate('length:5,255')]
     public string $email;
 
-    #[When('status:published', then: 'required|string', else: 'nullable|string')]
+    #[When('status', 'published', then: 'required|string', else: 'nullable(string)')]
     public ?string $summary = null;
 }
 ```
@@ -359,7 +359,7 @@ A rule receives a field and execution snapshot. `$field->path`, `$field->present
 
 A `Violations` result must contain at least one `Violation`. For a generic rejection use the `validation.invalid` message ID. Configuration and infrastructure exceptions propagate separately. Register violation IDs in the message dictionary. Do not include secrets or an execution context in violation parameters.
 
-Register custom factories using `RuleFactory::register()` and aliases using `alias()`. In call syntax nested rules and literals are passed as typed arguments; the `composite` flag affects legacy argument parsing.
+Use `RuleFactory::withFactory($names, $factory)` and `withAlias($alias, $target)` to derive a new factory without changing earlier registrations. Custom factories receive a positional array of typed arguments and enforce their own argument contract. Built-in signatures and factories are registered together. In call syntax nested rules and literals are passed as typed arguments; the `composite` flag affects legacy argument parsing only. `createRules(iterable $definitions)` returns a stable `RuleCollectorInterface` (the standard factory returns `Rules`) and does not reconsume one-shot sources. `When` accepts a callable condition; use `When::forField($field, $expected, $then, $else)` for strict field equality. The attribute accepts a separate field and expected value.
 
 ## Configuration keys
 
