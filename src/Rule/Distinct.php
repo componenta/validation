@@ -79,7 +79,13 @@ final class Distinct implements RuleInterface
             }
 
             if ($this->strict) {
-                $key = StrictIdentityKey::of($item);
+                // Keep the dominant integer/string paths inline; a per-item
+                // function call measurably slows large scalar collections.
+                $key = match (true) {
+                    is_int($item) => 'i:' . $item,
+                    is_string($item) => 's:' . $item,
+                    default => StrictIdentityKey::of($item),
+                };
                 if ($key !== null) {
                     if (isset($seen[$key])) {
                         return self::DUPLICATES_MESSAGE_ID;
