@@ -8,13 +8,11 @@ use Componenta\Validation\Error\Violations;
 
 use Attribute;
 use Componenta\Clock\Clock;
-use Componenta\Number\NumericComparator;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Internal\DateValues;
+use Componenta\Validation\Internal\OrderedValues;
 use Componenta\Validation\Internal\PathSyntax;
 use Componenta\Validation\RuleContext;
-use DateTimeImmutable;
 
 /** Compares finite decimal numbers or two dates, never a mixture of both. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
@@ -40,29 +38,23 @@ final class LessThan implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other = null): bool
     {
-        $order = $this->compare($value, $other, (new Clock())->now());
-        return $order !== null && ($this->orEqual ? $order <= 0 : $order < 0);
+        $order = OrderedValues::compare($value, $other, (new Clock())->now());
+        return $order !== null && $this->accepts($order);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $order = $this->compare($field->value, $context->resolve($this->otherField, $field->path)->value, $context->now);
+        $order = OrderedValues::compare($field->value, $context->resolve($this->otherField, $field->path)->value, $context->now);
         if ($order === null) {
             return new Violations(new Violation($field->path, self::NOT_COMPARABLE_MESSAGE_ID, ['other' => $this->otherField]));
         }
-        return ($this->orEqual ? $order <= 0 : $order < 0)
+        return $this->accepts($order)
             ? true
             : new Violations(new Violation($field->path, $this->orEqual ? self::NOT_LESS_OR_EQUAL_MESSAGE_ID : self::NOT_LESS_MESSAGE_ID, ['other' => $this->otherField]));
     }
 
-    private function compare(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other, DateTimeImmutable $now): ?int
+    private function accepts(int $order): bool
     {
-        $numeric = NumericComparator::tryCompareDecimal($value, $other);
-        if ($numeric !== null) {
-            return $numeric;
-        }
-        $left = DateValues::parse($value, $now, timestamps: false);
-        $right = DateValues::parse($other, $now, timestamps: false);
-        return $left !== null && $right !== null ? $left <=> $right : null;
+        return $this->orEqual ? $order <= 0 : $order < 0;
     }
 }
