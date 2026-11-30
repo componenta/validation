@@ -7,7 +7,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Internal\ImageMetadataReader;
+use Componenta\Validation\Internal\UploadedImageMetadataReader;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
 
@@ -41,7 +41,7 @@ final class ImageDimensions implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        $metadata = ImageMetadataReader::inspect($value);
+        $metadata = UploadedImageMetadataReader::inspect($value);
         return $metadata !== null
             && ($this->minWidth === null || $metadata->width >= $this->minWidth)
             && ($this->maxWidth === null || $metadata->width <= $this->maxWidth)

@@ -13,19 +13,20 @@
     ],
     "require": {
         "php": "^8.4",
-        "ext-mbstring": "*",
         "componenta/arrayable": "^1.0",
         "componenta/byte": "^2.0",
         "componenta/clock": "^2.0",
         "componenta/config": "^3.0 || ^4.0",
         "componenta/email": "^2.0",
         "componenta/identity": "^1.1",
+        "componenta/image-metadata": "^1.0",
         "componenta/ip-address": "^2.0",
-        "componenta/mimetype-detector": "^1.0 || ^2.0 || ^3.0",
+        "componenta/mimetype-detector": "^3.1",
         "componenta/number": "^1.0",
         "componenta/password": "^2.0",
         "componenta/phone": "^2.0",
         "cycle/database": "^2.15",
+        "ext-mbstring": "*",
         "psr/clock": "^1.0",
         "psr/container": "^2.0",
         "psr/http-message": "^2.0"
@@ -63,7 +64,8 @@
     "extra": {
         "branch-alias": {
             "dev-main": "4.0.x-dev",
-            "dev-compat/mimetype-detector-v3": "4.0.x-dev"
+            "dev-compat/mimetype-detector-v3": "4.0.x-dev",
+            "dev-refactor/image-metadata": "4.0.x-dev"
         },
         "componenta": {
             "config-providers": [

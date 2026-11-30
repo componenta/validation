@@ -7,7 +7,7 @@ namespace Componenta\Validation\Rule;
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Internal\ImageMetadataReader;
+use Componenta\Validation\Internal\UploadedImageMetadataReader;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
 
@@ -32,7 +32,7 @@ final class AspectRatio implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        $metadata = ImageMetadataReader::inspect($value);
+        $metadata = UploadedImageMetadataReader::inspect($value);
         if ($metadata === null) {
             return false;
         }
