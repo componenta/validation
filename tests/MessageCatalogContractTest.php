@@ -18,6 +18,20 @@ use PHPUnit\Framework\TestCase;
 
 final class MessageCatalogContractTest extends TestCase
 {
+    public function testLoadAllIncludesEverySupportedBundledLocale(): void
+    {
+        $locales = ['en_US', 'fr_FR', 'de_DE', 'ru_RU', 'es_ES', 'es_US'];
+        $dictionary = Dictionary::loadAll();
+        self::assertSame($locales, array_keys($dictionary->messages));
+        self::assertSame(Dictionary::fromDefaults($locales)->messages, $dictionary->messages);
+
+        $formatter = new MessageFormatter($dictionary);
+        $violation = new Violation(FieldPath::fromString('value'), 'validation.required');
+        $spanish = $formatter->format($violation, 'es_ES');
+        self::assertNotSame('', $spanish);
+        self::assertSame($spanish, $formatter->format($violation, 'es_US'));
+    }
+
     public function testBundledCatalogContainsExactlyTheDeclaredRuleMessageIds(): void
     {
         $catalog = Dictionary::loadAll()->messages;

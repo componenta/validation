@@ -12,9 +12,9 @@ final readonly class Dictionary implements DictionaryInterface
 {
     private const array BUNDLED = [
         ConfigKey::LOCALE_EN => 'en_US.php',
-        ConfigKey::LOCALE_RU => 'ru_RU.php',
         ConfigKey::LOCALE_FR => 'fr_FR.php',
         ConfigKey::LOCALE_DE => 'de_DE.php',
+        ConfigKey::LOCALE_RU => 'ru_RU.php',
         ConfigKey::LOCALE_ES => 'es_ES.php',
         'es_US' => 'es_US.php',
     ];
@@ -73,12 +73,6 @@ final readonly class Dictionary implements DictionaryInterface
 
     public static function loadAll(): self
     {
-        return self::fromDefaults([
-            ConfigKey::LOCALE_EN,
-            ConfigKey::LOCALE_FR,
-            ConfigKey::LOCALE_DE,
-            ConfigKey::LOCALE_RU,
-            ConfigKey::LOCALE_ES,
-        ]);
+        return self::fromDefaults(array_keys(self::BUNDLED));
     }
 }

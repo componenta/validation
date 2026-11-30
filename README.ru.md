@@ -371,7 +371,7 @@ final class AsciiUppercase implements RuleInterface
 |---|---|
 | `ConfigKey::VALIDATORS_MAP` | Явная карта `entry id → validator service`. |
 | `ConfigKey::DICTIONARY` | Пользовательский словарь сообщений. |
-| `ConfigKey::USED_LOCALES` | Список загружаемых локалей. |
-| `ConfigKey::DEFAULT_LOCALE` | Локаль formatter по умолчанию. |
+| `ConfigKey::USED_LOCALES` | Загружаемые встроенные локали: `en_US`, `fr_FR`, `de_DE`, `ru_RU`, `es_ES`, `es_US`. `Dictionary::loadAll()` загружает все шесть. |
+| `ConfigKey::DEFAULT_LOCALE` | Локаль по умолчанию для приложения; форматтеру локаль передаётся явно. |
 
 Основной `ConfigProvider` регистрирует `ValidatorFactoryInterface`, `ValidationProviderInterface`, `RuleFactoryInterface`, `MessageFormatterInterface` и стандартную конфигурацию локалей.

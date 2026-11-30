@@ -369,7 +369,7 @@ Use `RuleFactory::withFactory($names, $factory)` and `withAlias($alias, $target)
 |---|---|
 | `ConfigKey::VALIDATORS_MAP` | Explicit entry-id to validator-service map. |
 | `ConfigKey::DICTIONARY` | Custom message dictionary. |
-| `ConfigKey::USED_LOCALES` | Locales whose dictionaries are loaded. |
-| `ConfigKey::DEFAULT_LOCALE` | Default formatter locale. |
+| `ConfigKey::USED_LOCALES` | Loaded bundled locales: `en_US`, `fr_FR`, `de_DE`, `ru_RU`, `es_ES`, `es_US`. `Dictionary::loadAll()` loads all six. |
+| `ConfigKey::DEFAULT_LOCALE` | Application-level locale default; the formatter still requires an explicit locale. |
 
 The core `ConfigProvider` registers `ValidatorFactoryInterface`, `ValidationProviderInterface`, `RuleFactoryInterface`, `MessageFormatterInterface`, and default locale configuration.
