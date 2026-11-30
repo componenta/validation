@@ -84,7 +84,12 @@ final class CompositeRuleRegistrationTest extends TestCase
         }
         $factory = $factory->withFactory('choice', static fn (array $arguments): In => new In($arguments));
         if (!$aliasFirst) {
-            $factory = $factory->withAlias('choice', 'oneof');
+            try {
+                $factory->withAlias('choice', 'oneof');
+                self::fail('An alias must not shadow a canonical registration.');
+            } catch (\InvalidArgumentException $exception) {
+                self::assertSame('Alias "choice" conflicts with a canonical rule name.', $exception->getMessage());
+            }
         }
         $validator = new Validator(['value' => $factory->createRule('choice("email","url")')]);
 

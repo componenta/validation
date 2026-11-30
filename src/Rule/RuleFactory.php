@@ -110,6 +110,8 @@ final class RuleFactory implements RuleFactoryInterface
             return self::registrationName($name);
         }, $names);
         $name = array_shift($names);
+        // A canonical registration supersedes any previous alias of that name.
+        unset($this->aliases[$name]);
         $this->factories[$name] = [
             'factory' => $ruleFactory,
             'signature' => $signature,
