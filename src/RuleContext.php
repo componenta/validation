@@ -48,8 +48,8 @@ final class RuleContext
      * Construct a standalone context or the initial snapshot of one validation.
      * Iterables are materialized once; subsequent field snapshots share this data.
      *
-     * @param iterable<array-key, mixed> $data
-     * @param array<string, mixed> $attributes
+     * @param iterable<mixed, mixed> $data
+     * @param array<array-key, mixed> $attributes
      */
     public function __construct(
         #[\SensitiveParameter] iterable $data = [],
@@ -58,7 +58,7 @@ final class RuleContext
         ?DateTimeInterface $now = null,
         ValidationLimits $limits = new ValidationLimits(),
     ) {
-        if (isset($this->data)) {
+        if (array_key_exists('data', get_object_vars($this))) {
             throw new \LogicException('Rule context is already initialized.');
         }
         $ownedAttributes = [];
@@ -125,7 +125,8 @@ final class RuleContext
         throw new \LogicException('Rule execution contexts cannot be serialized.');
     }
 
-    public function __unserialize(array $data): void
+    /** @param array<array-key, mixed> $data */
+    public function __unserialize(#[\SensitiveParameter] array $data): void
     {
         throw new \LogicException('Rule execution contexts cannot be unserialized.');
     }

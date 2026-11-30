@@ -56,13 +56,10 @@ final class Phone implements RuleInterface
                 'region' => $this->region ?? 'international',
                 ...($failure->parseError === null ? [] : ['error' => $failure->parseError]),
             ]),
-            default => $this->failure($field, self::INVALID_PHONE_MESSAGE_ID, [
-                'region' => $this->region ?? 'international',
-            ]),
         };
     }
 
-    /** @param array<string, mixed> $placeholders */
+    /** @param array<string, scalar|null> $placeholders */
     private function failure(#[\SensitiveParameter] FieldValue $field, string $messageId, array $placeholders): Violations
     {
         $path = $field->path;

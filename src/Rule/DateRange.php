@@ -56,9 +56,9 @@ final class DateRange implements RuleInterface
         $id = $this->failure($field->value);
         return $id === null ? true : new Violations(new Violation($field->path, $id, match ($id) {
             self::INVALID_DATE_MESSAGE_ID => [],
-            Range::TOO_SMALL_MESSAGE_ID => ['min' => $this->min->format('Y-m-d H:i:s.uP')],
-            Range::TOO_LARGE_MESSAGE_ID => ['max' => $this->max->format('Y-m-d H:i:s.uP')],
-            default => ['min' => $this->min->format('Y-m-d H:i:s.uP'), 'max' => $this->max->format('Y-m-d H:i:s.uP')],
+            Range::TOO_SMALL_MESSAGE_ID => ['min' => $this->min?->format('Y-m-d H:i:s.uP')],
+            Range::TOO_LARGE_MESSAGE_ID => ['max' => $this->max?->format('Y-m-d H:i:s.uP')],
+            default => ['min' => $this->min?->format('Y-m-d H:i:s.uP'), 'max' => $this->max?->format('Y-m-d H:i:s.uP')],
         }));
     }
 

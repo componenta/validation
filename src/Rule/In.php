@@ -30,10 +30,11 @@ final class In implements RuleInterface
         get => 'in';
     }
 
+    /** @var array<array-key, mixed> */
     private readonly array $allowed;
 
     /**
-     * @param array<int, mixed> $allowed Allowed values
+     * @param array<array-key, mixed> $allowed Allowed values
      * @param bool $strict Use strict comparison (===)
      */
     public function __construct(

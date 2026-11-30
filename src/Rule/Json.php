@@ -21,11 +21,15 @@ final class Json implements RuleInterface
         get => 'json';
     }
 
-    public function __construct(private readonly int $maxDepth = 512)
+    /** @var int<1, 2147483647> */
+    private readonly int $maxDepth;
+
+    public function __construct(int $maxDepth = 512)
     {
         if ($maxDepth < 1 || $maxDepth > 2147483647) {
             throw new \InvalidArgumentException('Invalid JSON depth limit.');
         }
+        $this->maxDepth = $maxDepth;
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool

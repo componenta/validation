@@ -78,7 +78,6 @@ final class Password implements RuleInterface
             PasswordViolation::ContainsNullByte => self::CONTAINS_NULL_BYTE_MESSAGE_ID,
             PasswordViolation::Blocklisted => self::BLOCKLISTED_MESSAGE_ID,
             PasswordViolation::InsufficientStrength => self::INSUFFICIENT_STRENGTH_MESSAGE_ID,
-            default => self::INVALID_PASSWORD_MESSAGE_ID,
         };
     }
 }

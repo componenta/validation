@@ -13,14 +13,14 @@ use WeakMap;
 final class ValidationData
 {
     /**
-     * @param iterable<array-key, mixed> $data
+     * @param iterable<mixed, mixed> $data
      * @return array<array-key, mixed>
      */
     public static function materialize(#[\SensitiveParameter] iterable $data, ?ValidationBudget $budget = null): array
     {
         $budget ??= new ValidationBudget();
         $activeReferences = [];
-        /** @var WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables */
+        /** @var WeakMap<Traversable<mixed, mixed>, array<array-key, mixed>|false> $iterables */
         $iterables = new WeakMap();
 
         return self::read($data, $activeReferences, $iterables, $budget, 0);
@@ -44,7 +44,10 @@ final class ValidationData
         }
     }
 
-    /** @param array<string, true> $activeReferences */
+    /**
+     * @param array<array-key, mixed> $data
+     * @param array<string, true> $activeReferences
+     */
     private static function inspectArray(
         #[\SensitiveParameter] array $data,
         array &$activeReferences,
@@ -81,17 +84,27 @@ final class ValidationData
         return $reference;
     }
 
-    /** Detach array references, retaining unchanged arrays and borrowed objects without consuming iterables. */
+    /**
+     * Detach array references, retaining unchanged arrays and borrowed objects without consuming iterables.
+     * @template TKey of array-key
+     * @param array<TKey, mixed> $data
+     * @return array<TKey, mixed>
+     */
     public static function snapshotArray(#[\SensitiveParameter] array $data): array
     {
         $activeReferences = [];
-        return self::readArray($data, $activeReferences, new WeakMap(), false);
+        /** @var WeakMap<Traversable<mixed, mixed>, array<array-key, mixed>|false> $iterables */
+        $iterables = new WeakMap();
+        // readArray only replaces values at existing keys; it never adds or renames a key.
+        /** @var array<TKey, mixed> $snapshot */
+        $snapshot = self::readArray($data, $activeReferences, $iterables, false);
+        return $snapshot;
     }
 
     /**
-     * @param iterable<array-key, mixed> $data
+     * @param iterable<mixed, mixed> $data
      * @param array<string, true> $activeReferences
-     * @param WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables
+     * @param WeakMap<Traversable<mixed, mixed>, array<array-key, mixed>|false> $iterables
      * @return array<array-key, mixed>
      */
     private static function read(#[\SensitiveParameter] iterable $data, array &$activeReferences, WeakMap $iterables, ValidationBudget $budget, int $depth): array
@@ -142,7 +155,10 @@ final class ValidationData
         return $result;
     }
 
-    /** Reused one-shot iterables are read once but charged at each occurrence. */
+    /**
+     * Reused one-shot iterables are read once but charged at each occurrence.
+     * @param array<array-key, mixed> $data
+     */
     private static function chargeSnapshot(#[\SensitiveParameter] array $data, ValidationBudget $budget, int $depth): void
     {
         $budget->checkDepth($depth);
@@ -157,7 +173,7 @@ final class ValidationData
     /**
      * @param array<array-key, mixed> $data
      * @param array<string, true> $activeReferences
-     * @param WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables
+     * @param WeakMap<Traversable<mixed, mixed>, array<array-key, mixed>|false> $iterables
      * @param array<array-key, BufferedInputCredit> $bufferedCredits
      * @return array<array-key, mixed>
      */

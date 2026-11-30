@@ -13,18 +13,20 @@ final readonly class ValidationOptions
     /** @var array<string, mixed> Application-provided metadata. */
     public array $attributes;
 
-    /** @param array<string, mixed> $attributes */
+    /** @param array<array-key, mixed> $attributes */
     public function __construct(
         public bool $stopOnFirstFailure = false,
         public bool $skipUnknownFields = true,
         #[\SensitiveParameter] array $attributes = [],
     ) {
+        $owned = [];
         foreach ($attributes as $name => $value) {
             if (!is_string($name)) {
                 throw new InvalidArgumentException('Validation attribute names must be strings.');
             }
+            $owned[$name] = $value;
         }
-        $this->attributes = ValidationData::snapshotArray($attributes);
+        $this->attributes = ValidationData::snapshotArray($owned);
     }
 
     public function __debugInfo(): array

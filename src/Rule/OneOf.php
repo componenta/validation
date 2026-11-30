@@ -54,8 +54,6 @@ final class OneOf implements RuleInterface
         }
 
         // At least one child is required and every child failed here.
-        return $stopFirst
-            ? $firstErrors ?? throw new \LogicException('Missing alternative failure.')
-            : new Violations(...($errors ?? throw new \LogicException('Missing alternative failures.')));
+        return $stopFirst ? $firstErrors : new Violations(...$errors);
     }
 }

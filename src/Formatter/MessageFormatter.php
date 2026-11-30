@@ -36,7 +36,7 @@ final readonly class MessageFormatter implements MessageFormatterInterface
         return preg_replace_callback(
             '/::|:([a-zA-Z_][a-zA-Z_0-9]*)/',
             static function (array $match) use ($placeholders, $messageId, $locale): string {
-                if ($match[0] === '::') {
+                if (!isset($match[1])) {
                     return ':';
                 }
                 if (!array_key_exists($match[1], $placeholders)) {

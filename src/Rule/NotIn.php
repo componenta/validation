@@ -30,10 +30,11 @@ final class NotIn implements RuleInterface
         get => 'not_in';
     }
 
+    /** @var array<array-key, mixed> */
     private readonly array $forbidden;
 
     /**
-     * @param array<int, mixed> $forbidden Forbidden values
+     * @param array<array-key, mixed> $forbidden Forbidden values
      * @param bool $strict Use strict comparison (===)
      */
     public function __construct(

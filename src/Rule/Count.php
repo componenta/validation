@@ -105,13 +105,14 @@ final class Count implements RuleInterface
         if (!is_array($value) && !$value instanceof Countable) {
             return null;
         }
-        $count = count($value);
+        $count = is_array($value) ? count($value) : $value->count();
         if ($count < 0) {
             throw new \UnexpectedValueException('Countable returned a negative count.');
         }
         return $count;
     }
 
+    /** @return self::EXACT_MESSAGE_ID|self::OUT_OF_RANGE_MESSAGE_ID|self::TOO_FEW_MESSAGE_ID|self::TOO_MANY_MESSAGE_ID|null */
     private function boundFailure(int $count): ?string
     {
         $tooFew = $this->min !== null && $count < $this->min;
