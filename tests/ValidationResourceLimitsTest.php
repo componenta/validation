@@ -301,6 +301,22 @@ final class ValidationResourceLimitsTest extends TestCase
         $this->assertExceeded('maxDivisibilityWork', fn () => $validator->validate(['x' => '12']));
     }
 
+    public function testDecimalDivisibilityUsesTheValidationWorkPolicyInsteadOfAFixedOperandCeiling(): void
+    {
+        $divisible = str_repeat('3', 4097);
+        $notDivisible = str_repeat('4', 4097);
+        $rule = new MultipleOf(3);
+        $validator = new Validator(['value' => $rule], limits: new ValidationLimits(maxDivisibilityWork: 4098));
+
+        self::assertTrue($rule($divisible));
+        self::assertFalse($rule($notDivisible));
+        self::assertTrue($validator->validate(['value' => $divisible]));
+        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class,
+            $validator->validate(['value' => $notDivisible]));
+        $this->assertExceeded('maxDivisibilityWork', fn () =>
+            $validator->withLimits(new ValidationLimits(maxDivisibilityWork: 4097))->validate(['value' => $divisible]));
+    }
+
     public function testConfiguredDivisorPreparationIsAlsoBoundedInStandaloneChecks(): void
     {
         $rule = new MultipleOf(str_repeat('7', 4097));

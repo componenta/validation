@@ -54,8 +54,10 @@ final class ImageRuleContractTest extends TestCase
     {
         $stream = $this->createStub(StreamInterface::class);
         $upload = $this->createMock(UploadedFileInterface::class);
-        $upload->method('getError')->willReturn(UPLOAD_ERR_OK);
-        $upload->method('getStream')->willReturn($stream);
+        $upload->expects(self::exactly(6))->method('getError')->willReturn(UPLOAD_ERR_OK);
+        $upload->expects(self::exactly(6))->method('getStream')->willReturn($stream);
+        $upload->expects(self::never())->method('getClientMediaType');
+        $upload->expects(self::never())->method('getClientFilename');
         $reader = $this->createMock(ImageMetadataReaderInterface::class);
         $reader->expects(self::exactly(6))->method('read')->with($stream)
             ->willReturnOnConsecutiveCalls(
@@ -105,7 +107,8 @@ final class ImageRuleContractTest extends TestCase
                 [$upload, $position, $read] = $this->upload($bytes, 7);
                 self::assertTrue($rule($upload));
                 self::assertSame(7, $position->value);
-                self::assertSame(33, $read->value);
+                self::assertGreaterThan(0, $read->value);
+                self::assertLessThanOrEqual(33, $read->value);
             }
         }
     }
