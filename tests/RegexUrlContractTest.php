@@ -32,7 +32,7 @@ final class RegexUrlContractTest extends TestCase
         self::assertInstanceOf(Violations::class, $result);
         self::assertSame(NotRegex::INVALID_ENCODING_MESSAGE_ID, $result->items[0]->messageId);
         $factory = new RuleFactory();
-        self::assertTrue((new Validator(['v' => $factory->createRule('not_regex:~^(red|blue)$~|required')]))->validate(['v' => 'green']));
+        self::assertTrue((new Validator(['v' => $factory->createRule('not_regex("~^(red|blue)$~")|required')]))->validate(['v' => 'green']));
         self::assertInstanceOf(Violations::class, (new Validator(['v' => $factory->createRule('not_regex("~^(red|blue)$~")')]))->validate(['v' => 'red']));
         $limited = new NotRegex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
         $this->expectException(ValidationLimitExceeded::class);

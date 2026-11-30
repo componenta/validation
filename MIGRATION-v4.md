@@ -45,7 +45,7 @@ Nullable only skips an explicitly present null. Sometimes only skips a missing f
 
 ## Conditional rule composition
 
-The dedicated PHP classes RequiredIf, RequiredUnless, RequiredWith, RequiredWithAll, RequiredWithout, RequiredWithoutAll, ProhibitedIf and ProhibitedUnless are removed. Their declarative names remain supported by RuleFactory (both call and legacy syntax), as syntax sugar for canonical `When` compositions. Rejections now use the branch's `validation.required` or `validation.prohibited` message ID and parameters; configured condition values are not copied into violations. Replace direct attributes with Validate using the corresponding declaration.
+The dedicated PHP classes RequiredIf, RequiredUnless, RequiredWith, RequiredWithAll, RequiredWithout, RequiredWithoutAll, ProhibitedIf and ProhibitedUnless are removed. Their declarative names remain supported by RuleFactory (typed call syntax), as syntax sugar for canonical `When` compositions. Rejections now use the branch's `validation.required` or `validation.prohibited` message ID and parameters; configured condition values are not copied into violations. Replace direct attributes with Validate using the corresponding declaration.
 
 For programmatic checks import Componenta\Validation\Conditions and Rule\When. Compose Required or Prohibited with equals(field, value), anyFilled(...fields), allFilled(...fields), or not(condition). For example, new When(Conditions::not(Conditions::allFilled('a', 'b')), new Required()) replaces RequiredWithout. The equivalent RuleFactory::createNamed('required_without', ['a', 'b']) uses the same canonical composition. The special cardinality declarations exactly_one, at_least_one and mutually_exclusive construct FilledFields with the corresponding bounds and its canonical diagnostics. The former conditional and cardinality message IDs are removed.
 
@@ -57,9 +57,23 @@ Replace AtLeastOne, ExactlyOne and MutuallyExclusive with Rule\FilledFields usin
 
 ## Declarative syntax and strict parameters
 
-Prefer explicit call syntax: `required|nullable(email)`, `length(5,255)`, `in("001",1,true,null)`, `when("status","published",required,email)`. Legacy colon syntax is parsed separately. Its groups may contain complete call-syntax children (for example, `allof:required|in("a|b","c")`); quoted delimiters and nested calls remain inside that child. Ordinary legacy parameters still do not support quoting or parentheses as escape mechanisms. Rule names are trimmed and matched case-insensitively. Invalid arity, invalid types, incomplete modifiers and empty pipe members now fail instead of being ignored or coerced. Both declarative dialects reject nesting beyond 64 levels, including legacy nested modifiers. An explicitly supplied empty legacy else branch is invalid. Strings in call syntax are double-quoted JSON strings; use quoted exact decimal bounds when a number does not fit native numeric representation.
+Only the typed call grammar is supported. Rule names are matched case-insensitively. Invalid arity, invalid types, incomplete modifiers and empty pipe members fail rather than being ignored or coerced. Nesting is limited to 64 levels. Strings are double-quoted JSON strings; quote exact decimal bounds when they do not fit native numeric representation. Remove the third `composite` parameter from custom factory and alias registration: the grammar distinguishes rule references from literals without registration metadata.
 
-For a file rule, an explicit null maximum means no size limit; an explicit zero in call syntax means a zero-byte maximum. The legacy colon form retains its historical zero sentinel.
+| Removed declaration | Replacement |
+| --- | --- |
+| `length:5,255` | `length(5,255)` |
+| `required|nullable|email` | `required|nullable(email)` |
+| `oneof:email,url` | `oneof(email,url)` |
+| `arrayof:required|email` | `arrayof(required|email)` |
+| `exclude_if:draft,true|required|email` | `exclude_if("draft",true,required|email)` |
+| `required_if:status,active` | `required_if("status","active")` |
+| `int:strict` | `int(true)` |
+| `regex:~^(a|b)$~` | `regex("~^(a|b)$~")` |
+| `file:0,image/png` | `file(null,"image/png")` |
+
+Choose argument types deliberately. For example, `in("001",1,true,null)` retains four distinct values and `when("status","published",required,email)` performs strict field equality. Do not mechanically convert separators inside strings or regular expressions.
+
+For a file rule, an explicit null maximum means no size limit; an explicit zero means a zero-byte maximum. The old zero sentinel must be migrated to null.
 
 `componenta/number` provides exact numeric comparisons and strict native integer parsing. The non-strict integer rule now requires a value representable as PHP int, and numeric rules reject NaN and infinity. Check any application-specific lexical restrictions separately.
 

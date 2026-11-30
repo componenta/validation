@@ -113,9 +113,9 @@ final class RuleFactoryParameterContractTest extends TestCase
         yield 'not equals default strict' => [['not_equals("other")'], [[1, '1']], [[1, 1]]];
         yield 'not equals loose' => [['not_equals("other",false)'], [[1, 2]], [[1, '1']]];
         yield 'greater strict' => [['gt("other")'], [[2, 1]], [[1, 1], [0, 1], [null, 1]]];
-        yield 'greater inclusive' => [['gte("other")', 'gt("other",true)', 'gte("other")'], [[1, 1], [2, 1]], [[0, 1], [null, 1]]];
+        yield 'greater inclusive' => [['gte("other")', 'gt("other",true)'], [[1, 1], [2, 1]], [[0, 1], [null, 1]]];
         yield 'less strict' => [['lt("other")'], [[0, 1]], [[1, 1], [2, 1], [null, 1]]];
-        yield 'less inclusive' => [['lte("other")', 'lt("other",true)', 'lte("other")'], [[1, 1], [0, 1]], [[2, 1], [null, 1]]];
+        yield 'less inclusive' => [['lte("other")', 'lt("other",true)'], [[1, 1], [0, 1]], [[2, 1], [null, 1]]];
         yield 'confirmation default and explicit' => [['confirmed', 'confirmed("other")'], [[1, 1], [null, null]], [[1, '1']]];
     }
 

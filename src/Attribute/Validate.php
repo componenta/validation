@@ -9,14 +9,14 @@ use Attribute;
 /**
  * Validation attribute for defining rules using string syntax.
  *
- * Allows specifying validation rules as pipe-separated string.
+ * Uses the typed call grammar with pipe-separated conjunctions.
  * Rules are parsed and instantiated by RuleFactory.
  */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 readonly class Validate
 {
     /**
-     * @param string $rules Pipe-separated validation rules
+     * @param string $rules Validation rule declaration
      * @param string|null $as Custom field name for validation (overrides property name in rules array)
      */
     public function __construct(

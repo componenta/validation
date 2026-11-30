@@ -259,11 +259,11 @@ $rules->createRule('when("status","published",required,email)');
 $rules->createNamed('nullable', [new Email()]);
 ```
 
-Prefer call syntax for new definitions. Arguments are numbers, `true`, `false`, `null`, JSON double-quoted strings, or nested rules. Quote decimals that cannot be represented exactly in native PHP numeric types when the rule supports decimal strings, e.g. `max("9223372036854775809")`.
+Use the typed call grammar for all declarations. Arguments are numbers, `true`, `false`, `null`, JSON double-quoted strings, or nested rules. Quote decimals that cannot be represented exactly in native PHP numeric types when the rule supports decimal strings, e.g. `max("9223372036854775809")`.
 
 Pipes compose rules with `AllOf`. Modifiers wrap their own child: `nullable(email)` skips explicitly present null; `sometimes(email)` skips absence. `exclude_if` does not remove input. Siblings and enclosing groups are not implicitly skipped. Wrap the whole group to skip it.
 
-Legacy colon syntax is parsed separately. Do not mix dialects in a definition. In a legacy chain such as `required|nullable|email`, the nullable modifier wraps the following rules, not the preceding required rule. The legacy `exclude_if:field,value|...` wraps the entire group. Incomplete modifiers are rejected.
+Colon declarations and implicit modifier scope are not supported. Use `required|nullable(email)` to preserve the preceding required constraint and `exclude_if("field",true,required|email)` to conditionally skip an entire group. Missing nested rules and malformed definitions are rejected.
 
 `IfThen` and `IfElse` remain available programmatically. Use `When::forField()`, the `when` string rule, or `#[When]` for field-based conditions. Use `createNamed()` to supply typed arguments directly.
 
@@ -359,7 +359,7 @@ A rule receives a field and execution snapshot. `$field->path`, `$field->present
 
 A `Violations` result must contain at least one `Violation`. For a generic rejection use the `validation.invalid` message ID. Configuration and infrastructure exceptions propagate separately. Register violation IDs in the message dictionary. Do not include secrets or an execution context in violation parameters.
 
-Use `RuleFactory::withFactory($names, $factory)` and `withAlias($alias, $target)` to derive a new factory without changing earlier registrations. Custom factories receive a positional array of typed arguments and enforce their own argument contract. Built-in signatures and factories are registered together. In call syntax nested rules and literals are passed as typed arguments; the `composite` flag affects legacy argument parsing only. `createRules(iterable $definitions)` returns a stable `RuleCollectorInterface` (the standard factory returns `Rules`) and does not reconsume one-shot sources. `When` accepts a callable condition; use `When::forField($field, $expected, $then, $else)` for strict field equality. The attribute accepts a separate field and expected value.
+Use `RuleFactory::withFactory($names, $factory)` and `withAlias($alias, $target)` to derive a new factory without changing earlier registrations. Custom factories receive a positional array of typed arguments and enforce their own argument contract. Built-in signatures and factories are registered together. Nested rules and literals are passed as typed arguments; no separate composite registration mode is necessary. `createRules(iterable $definitions)` returns a stable `RuleCollectorInterface` (the standard factory returns `Rules`) and does not reconsume one-shot sources. `When` accepts a callable condition; use `When::forField($field, $expected, $then, $else)` for strict field equality. The attribute accepts a separate field and expected value.
 
 ## Configuration keys
 

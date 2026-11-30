@@ -7,7 +7,7 @@ namespace Componenta\Validation\Rule;
 /**
  * Factory interface for creating validation rules from string syntax.
  *
- * Supports pipe-separated rule definitions and nested rule structures.
+ * Supports typed calls, nested rule structures and pipe-separated conjunctions.
  */
 interface RuleFactoryInterface
 {
@@ -15,7 +15,7 @@ interface RuleFactoryInterface
      * Create rule instance from string definition.
      *
      * Parses string syntax and creates appropriate rule instance with dependencies resolved.
-     * Supports single rules, combined rules, and rules with parameters.
+     * Arguments are typed literals or nested rules. Colon declarations are not supported.
      *
      * @param string $definition Rule definition string
      * @return RuleInterface Rule instance
