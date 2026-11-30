@@ -10,7 +10,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\RuleContext;
 
-/** Passes when any child succeeds, even in stop-on-first-failure mode. */
+/** Passes when any child succeeds; configuration, infrastructure and resource-limit failures abort. */
 final class OneOf implements RuleInterface
 {
     /** @var non-empty-list<RuleInterface> */
