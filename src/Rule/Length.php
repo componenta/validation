@@ -74,69 +74,57 @@ final class Length implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!is_string($value) || !mb_check_encoding($value, 'UTF-8')) {
-            return false;
-        }
-
-        $length = mb_strlen($value, 'UTF-8');
-
-        if ($this->min !== null && $length < $this->min) {
-            return false;
-        }
-        if ($this->max !== null && $length > $this->max) {
-            return false;
-        }
-
-        return true;
+        $length = self::observe($value);
+        return is_int($length) && $this->boundFailure($length) === null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
+        $length = self::observe($field->value);
+        if (!is_int($length)) {
+            return new Violations(new Violation(
+                $field->path,
+                $length,
+                $length === self::NOT_STRING_MESSAGE_ID ? ['type' => get_debug_type($field->value)] : [],
+            ));
+        }
 
+        $id = $this->boundFailure($length);
+        if ($id === null) {
+            return true;
+        }
+
+        return new Violations(new Violation($field->path, $id, match ($id) {
+            self::EXACT_MESSAGE_ID => ['expected' => $this->min, 'actual' => $length],
+            self::OUT_OF_RANGE_MESSAGE_ID => ['min' => $this->min, 'max' => $this->max, 'actual' => $length],
+            self::TOO_SHORT_MESSAGE_ID => ['min' => $this->min, 'actual' => $length],
+            self::TOO_LONG_MESSAGE_ID => ['max' => $this->max, 'actual' => $length],
+        }));
+    }
+
+    /** @return int<0, max>|self::NOT_STRING_MESSAGE_ID|self::INVALID_ENCODING_MESSAGE_ID */
+    private static function observe(#[\SensitiveParameter] mixed $value): int|string
+    {
         if (!is_string($value)) {
-            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-            return new Violations(...$violations);
+            return self::NOT_STRING_MESSAGE_ID;
         }
-
         if (!mb_check_encoding($value, 'UTF-8')) {
-            return new Violations(new Violation($path, self::INVALID_ENCODING_MESSAGE_ID));
+            return self::INVALID_ENCODING_MESSAGE_ID;
         }
-        $length = mb_strlen($value, 'UTF-8');
+        return mb_strlen($value, 'UTF-8');
+    }
+
+    /** @return self::EXACT_MESSAGE_ID|self::OUT_OF_RANGE_MESSAGE_ID|self::TOO_SHORT_MESSAGE_ID|self::TOO_LONG_MESSAGE_ID|null */
+    private function boundFailure(int $length): ?string
+    {
         $tooShort = $this->min !== null && $length < $this->min;
         $tooLong = $this->max !== null && $length > $this->max;
-
-        if ($tooShort || $tooLong) {
-            // Exact length case
-            if ($this->min !== null && $this->max !== null && $this->min === $this->max) {
-                $violations[] = new Violation($path, self::EXACT_MESSAGE_ID, [
-                    'expected' => $this->min,
-                    'actual' => $length,
-                ]);
-            } elseif ($this->min !== null && $this->max !== null) {
-                $violations[] = new Violation($path, self::OUT_OF_RANGE_MESSAGE_ID, [
-                    'min' => $this->min,
-                    'max' => $this->max,
-                    'actual' => $length,
-                ]);
-            } elseif ($tooShort) {
-                $violations[] = new Violation($path, self::TOO_SHORT_MESSAGE_ID, [
-                    'min' => $this->min,
-                    'actual' => $length,
-                ]);
-            } else {
-                $violations[] = new Violation($path, self::TOO_LONG_MESSAGE_ID, [
-                    'max' => $this->max,
-                    'actual' => $length,
-                ]);
-            }
-            return new Violations(...$violations);
+        if (!$tooShort && !$tooLong) {
+            return null;
         }
-
-        return true;
+        if ($this->min !== null && $this->max !== null) {
+            return $this->min === $this->max ? self::EXACT_MESSAGE_ID : self::OUT_OF_RANGE_MESSAGE_ID;
+        }
+        return $tooShort ? self::TOO_SHORT_MESSAGE_ID : self::TOO_LONG_MESSAGE_ID;
     }
 }

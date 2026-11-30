@@ -50,6 +50,15 @@ final class RuleViolationContractTest extends TestCase
         yield 'length both bounds low' => [new Length(2, 4), 'a', 'validation.length.out_of_range', ['min' => 2, 'max' => 4, 'actual' => 1]];
         yield 'length both bounds high' => [new Length(2, 4), 'abcde', 'validation.length.out_of_range', ['min' => 2, 'max' => 4, 'actual' => 5]];
         yield 'length both bounds valid' => [new Length(2, 4), 'abc', null];
+        yield 'equal length bounds reject shorter' => [new Length(2, 2), 'é', 'validation.length.exact', ['expected' => 2, 'actual' => 1]];
+        yield 'equal length bounds reject longer' => [new Length(2, 2), 'é😀中', 'validation.length.exact', ['expected' => 2, 'actual' => 3]];
+        yield 'equal length bounds accept two code points' => [new Length(2, 2), "e\u{0301}", null];
+        yield 'zero maximum accepts empty string' => [new Length(max: 0), '', null];
+        yield 'zero maximum rejects embedded null' => [new Length(max: 0), "\0", 'validation.length.too_long', ['max' => 0, 'actual' => 1]];
+        yield 'zero minimum accepts zero character' => [new Length(min: 0), '0', null];
+        yield 'zero minimum does not accept boolean' => [new Length(min: 0), false, 'validation.length.not_string', ['type' => 'bool']];
+        yield 'length null is not empty string' => [new Length(exact: 0), null, 'validation.length.not_string', ['type' => 'null']];
+        yield 'length invalid UTF8 at zero minimum' => [new Length(min: 0), "\xC0\x80", 'validation.length.invalid_encoding'];
         yield 'length nonstring' => [new Length(min: 1), 123, 'validation.length.not_string', ['type' => 'int']];
         yield 'length invalid UTF8' => [new Length(max: 10), "\xff", 'validation.length.invalid_encoding'];
         yield 'count minimum' => [new Count(min: 2), ['x'], 'validation.count.too_few', ['min' => 2, 'actual' => 1]];
@@ -61,6 +70,11 @@ final class RuleViolationContractTest extends TestCase
         yield 'count inclusive maximum' => [new Count(2, 4), [1, 2, 3, 4], null];
         yield 'count Countable' => [new Count(exact: 2), new \ArrayObject(['a', 'b']), null];
         yield 'count empty' => [new Count(exact: 0), [], null];
+        yield 'count equal bounds reject larger' => [new Count(2, 2), [1, 2, 3], 'validation.count.exact', ['expected' => 2, 'actual' => 3]];
+        yield 'count equal bounds reject smaller' => [new Count(2, 2), [1], 'validation.count.exact', ['expected' => 2, 'actual' => 1]];
+        yield 'count zero minimum' => [new Count(min: 0), [], null];
+        yield 'count zero maximum rejects one null element' => [new Count(max: 0), [null], 'validation.count.too_many', ['max' => 0, 'actual' => 1]];
+        yield 'count null is not empty collection' => [new Count(exact: 0), null, 'validation.count.not_countable', ['type' => 'null']];
         yield 'count noncountable' => [new Count(min: 1), '123', 'validation.count.not_countable', ['type' => 'string']];
         yield 'range exact decimal lower' => [new Range(min: '9007199254740993'), '9007199254740992', 'validation.range.too_small', ['min' => '9007199254740993']];
         yield 'range inclusive decimal lower' => [new Range(min: '9007199254740993'), '9007199254740993', null];
