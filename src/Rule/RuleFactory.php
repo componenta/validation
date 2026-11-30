@@ -7,8 +7,6 @@ namespace Componenta\Validation\Rule;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Image\Metadata\ImageMetadataReaderInterface;
 use Componenta\Image\Metadata\NativeImageMetadataReader;
-use Componenta\Number\NumberParser;
-use Componenta\Number\NumericComparator;
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Validation\Conditions;
 use Componenta\Validation\Internal\RuleArguments;
@@ -297,16 +295,9 @@ final class RuleFactory implements RuleFactoryInterface
         $this->register('length', static fn (array $params): RuleInterface => new Length(...$params), signature: [1, ['?int', '?int', '?int']]);
         $this->register('phone', static fn (array $params): RuleInterface => new Phone(...$params), signature: [0, ['?text']]);
 
-        $this->register('range', static fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) ? self::numericBound($params[0]) : null,
-            max: isset($params[1]) ? self::numericBound($params[1]) : null,
-        ), signature: [1, ['?number', '?number']]);
-        $this->register('min', static fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) ? self::numericBound($params[0]) : null,
-        ), signature: [1, ['number']]);
-        $this->register('max', static fn (array $params): RuleInterface => new Range(
-            max: isset($params[0]) ? self::numericBound($params[0]) : null,
-        ), signature: [1, ['number']]);
+        $this->register('range', static fn (array $params): RuleInterface => new Range(...$params), signature: [1, ['?number', '?number']]);
+        $this->register('min', static fn (array $params): RuleInterface => new Range(min: $params[0]), signature: [1, ['number']]);
+        $this->register('max', static fn (array $params): RuleInterface => new Range(max: $params[0]), signature: [1, ['number']]);
         $this->register('positive', static fn (array $params): RuleInterface => new Positive(...$params), signature: [0, ['bool']]);
         $this->register('negative', static fn (array $params): RuleInterface => new Negative(...$params), signature: [0, ['bool']]);
 
@@ -399,21 +390,6 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException('A database or configured record lookup is required.');
         }
         return new CycleRecordLookup($database, $params[0], $params[1] ?? 'id');
-    }
-
-    /** Retain exact decimal bounds when native representation would change their value. */
-    private static function numericBound(int|float|string $value): int|float|string
-    {
-        if (!NumericComparator::isNumeric($value)) {
-            throw new InvalidArgumentException('Invalid numeric bound.');
-        }
-        if (!is_string($value)) {
-            return $value;
-        }
-        $parsed = NumberParser::tryParse($value);
-        return $parsed !== null && NumericComparator::compareDecimal($parsed, $value) === 0
-            ? $parsed
-            : $value;
     }
 
     /** @param list<mixed> $params */
