@@ -21,12 +21,18 @@ final readonly class ValidationProviderFactory
 
     public function __invoke(ContainerInterface $container): CompositeValidationProvider
     {
-        /** @var Config $config */
         $config = $container->get(Config::class);
-        /** @var ValidatorFactoryInterface $validators */
+        if (!$config instanceof Config) {
+            throw new \InvalidArgumentException(Config::class . ' service must implement ' . Config::class . '.');
+        }
         $validators = $container->get(ValidatorFactoryInterface::class);
-        /** @var RuleFactoryInterface $rules */
+        if (!$validators instanceof ValidatorFactoryInterface) {
+            throw new \InvalidArgumentException(ValidatorFactoryInterface::class . ' service must implement ' . ValidatorFactoryInterface::class . '.');
+        }
         $rules = $container->get(RuleFactoryInterface::class);
+        if (!$rules instanceof RuleFactoryInterface) {
+            throw new \InvalidArgumentException(RuleFactoryInterface::class . ' service must implement ' . RuleFactoryInterface::class . '.');
+        }
         $mapped = new MappedValidationProvider($container);
         foreach ($config->array(ConfigKey::VALIDATORS_MAP, []) as $entry => $validator) {
             if (!is_string($entry) || trim($entry) === '' || !is_string($validator) || trim($validator) === '') {
