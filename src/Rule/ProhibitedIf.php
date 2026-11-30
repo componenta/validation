@@ -50,6 +50,7 @@ final class ProhibitedIf implements RuleInterface
      */
     public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $otherValue = null): bool
     {
+        ValidationData::assertAcyclic($otherValue);
         // If condition not met, field is allowed
         if ($otherValue !== $this->value) {
             return true;

@@ -47,6 +47,12 @@ final class RequiredIf implements RuleInterface
      */
     public function __invoke(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $otherValue = null): bool
     {
+        ValidationData::assertAcyclic($otherValue);
+        return $this->matchesSnapshot($value, $otherValue);
+    }
+
+    private function matchesSnapshot(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $otherValue): bool
+    {
         // If condition not met, always valid
         if ($otherValue !== $this->expectedValue) {
             return true;
@@ -63,7 +69,7 @@ final class RequiredIf implements RuleInterface
 
         $other = $context->resolve($this->otherField, $field->path);
 
-        if (!$other->present || $this($value, $other->value)) {
+        if (!$other->present || $this->matchesSnapshot($value, $other->value)) {
             return true;
         }
 
