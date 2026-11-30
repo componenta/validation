@@ -104,6 +104,8 @@ Provider entry IDs, rule declarations and lookup identifiers must come from trus
 
 ## Field paths and missing values
 
+The presence rules share one emptiness policy: `null`, empty arrays and strings consisting entirely of Unicode White_Space characters or NUL are empty. Invalid UTF-8 is nonempty data; a rule requiring text must check its encoding independently. `false`, `0` and `'0'` remain filled.
+
 Rules are keyed by field path. Dot notation addresses nested values and `*` addresses every existing collection item:
 
 ```php

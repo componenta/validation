@@ -16,7 +16,7 @@ use Componenta\Validation\Error\Violation;
 /**
  * Required rule: field must be present and not empty.
  *
- * Empty values: null, '', [], (whitespace-only strings)
+ * Empty values: null, [], strings containing only Unicode whitespace or NUL.
  */
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
