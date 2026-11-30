@@ -64,6 +64,23 @@ final class CountProviderContractTest extends TestCase
         }
     }
 
+    public function testZeroFromCountableIsAValidCardinality(): void
+    {
+        $value = new class implements Countable {
+            public int $calls = 0;
+            public function count(): int
+            {
+                ++$this->calls;
+                return 0;
+            }
+        };
+        $rule = new Count(exact: 0);
+        self::assertTrue($rule($value));
+        self::assertSame(1, $value->calls);
+        self::assertTrue($rule->validate(FieldValue::present(FieldPath::fromString('items'), $value), new RuleContext()));
+        self::assertSame(2, $value->calls);
+    }
+
     public static function modes(): iterable
     {
         yield 'standalone' => [false];
