@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Error\Violations;

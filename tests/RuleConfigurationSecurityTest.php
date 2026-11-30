@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\MimeType;
 use Componenta\Validation\Rule\Regex;
@@ -99,12 +98,12 @@ final class RuleConfigurationSecurityTest extends TestCase
         self::assertTrue($rule('ok'));
         self::assertFalse($rule('123'));
         self::assertFalse($rule("\xff"));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, "\xff", new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, "\xff"));
 
         // PCRE's per-pattern limit is deterministic and does not modify global INI state.
         $limited = new Regex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
         $this->expectException(ValidationLimitExceeded::class);
         $this->expectExceptionMessage('Validation resource limit exceeded: pcre.backtrack.');
-        RuleHarness::validate($limited, str_repeat('a', 64) . '!', new Context());
+        RuleHarness::validate($limited, str_repeat('a', 64) . '!');
     }
 }

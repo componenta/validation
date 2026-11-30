@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\Required;
@@ -18,7 +17,7 @@ final class RuleTest extends TestCase
 
         self::assertTrue($rule('value'));
         self::assertFalse($rule('   '));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '', Context::currentPath('name')));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '', 'name'));
     }
 
     public function testEmailRuleValidatesEmailValues(): void
@@ -27,7 +26,7 @@ final class RuleTest extends TestCase
 
         self::assertTrue($rule('user@example.com'));
         self::assertFalse($rule('not-an-email'));
-        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', Context::currentPath('email')));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad', Context::currentPath('email')));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', 'email'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad', 'email'));
     }
 }

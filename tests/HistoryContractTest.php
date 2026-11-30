@@ -4,53 +4,67 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\Violations;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\History;
+use Componenta\Validation\Rule\AllOf;
+use Componenta\Validation\Rule\Callback;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 final class HistoryContractTest extends TestCase
 {
-    public function testIndependentSequencesAndPersistentSnapshots(): void
+    public function testPairedEntriesPreserveOrderDuplicatesAndIndependentSnapshots(): void
     {
-        $initial = new History(['seed'], ['first', 'first']);
-        $next = $initial->withProcessed('second', 'email');
-        $changed = $next->withRules(['replacement'])->withFields([]);
-
-        self::assertSame(['seed'], $initial->rules);
-        self::assertSame(['first', 'first'], $initial->fields);
-        self::assertSame(['seed', 'email'], $next->rules);
-        self::assertSame(['first', 'first', 'second'], $next->fields);
-        self::assertSame('email', $next->lastRule);
-        self::assertSame('second', $next->lastField);
-        self::assertSame(['replacement'], $changed->rules);
-        self::assertSame([], $changed->fields);
-        self::assertNull($changed->lastField);
-        self::assertSame('replacement', $changed->lastRule);
+        $empty = new History();
+        $path = FieldPath::fromSegments(['items', 0, 'a.b']);
+        $first = $empty->withProcessed($path, 'required');
+        $second = $first->withProcessed($path, 'required');
+        $branch = $first->withProcessed(FieldPath::fromString('other'), 'email');
+        self::assertCount(0, $empty);
+        self::assertSame([], $empty->fields);
+        self::assertSame([], $empty->rules);
+        self::assertNull($empty->last);
+        self::assertNull($empty->lastField);
+        self::assertNull($empty->lastRule);
+        self::assertCount(1, $first);
+        self::assertSame($path, $first->last->path);
+        self::assertSame('required', $first->last->rule);
+        self::assertCount(2, $second);
+        self::assertSame(['items.0.a\\.b', 'items.0.a\\.b'], $second->fields);
+        self::assertSame(['required', 'required'], $second->rules);
+        self::assertSame(['items.0.a\\.b', 'other'], $branch->fields);
+        self::assertSame(['required', 'email'], $branch->rules);
+        self::assertSame('other', $branch->lastField);
+        self::assertSame('email', $branch->lastRule);
+        self::assertSame(['items.0.a\\.b'], $first->fields);
     }
 
     public function testPersistentHistoryAcrossBalancedTreeBoundariesMatchesIndependentLists(): void
     {
-        $history = new History(['initial'], ['first', 'first']);
-        $rules = ['initial'];
-        $fields = ['first', 'first'];
+        $history = new History();
+        $rules = [];
+        $fields = [];
         $saved = [];
         for ($i = 0; $i < 1024; ++$i) {
             $rule = 'r' . ($i % 11);
-            $field = 'f' . $i;
-            $history = $history->withProcessed($field, $rule);
+            $field = 'f' . ($i % 17);
+            $history = $history->withProcessed(FieldPath::fromString($field), $rule);
             $rules[] = $rule;
             $fields[] = $field;
             if ($i < 64 || $i % 31 === 0) {
                 $saved[] = [$history, $rules, $fields];
             }
+            self::assertCount($i + 1, $history);
             self::assertSame($rule, $history->lastRule);
             self::assertSame($field, $history->lastField);
         }
@@ -60,25 +74,27 @@ final class HistoryContractTest extends TestCase
         foreach ($saved as [$snapshot, $expectedRules, $expectedFields]) {
             self::assertSame($expectedRules, $snapshot->rules);
             self::assertSame($expectedFields, $snapshot->fields);
-            $branch = $snapshot->withRules(['reset'])->withProcessed('branch', 'next');
-            self::assertSame(['reset', 'next'], $branch->rules);
+            $branch = $snapshot->withProcessed(FieldPath::fromString('branch'), 'next');
+            self::assertSame([...$expectedRules, 'next'], $branch->rules);
             self::assertSame([...$expectedFields, 'branch'], $branch->fields);
             self::assertSame($expectedRules, $snapshot->rules);
+            self::assertSame($expectedFields, $snapshot->fields);
         }
     }
 
     #[RunInSeparateProcess]
     public function testLargeHistoryCanBeReleasedWithoutRecursingThroughEveryEntry(): void
     {
-        $history = new History(['seed'], ['first']);
+        $history = (new History())->withProcessed(FieldPath::fromString('first'), 'seed');
         $saved = null;
         for ($i = 0; $i < 250000; ++$i) {
-            $history = $history->withProcessed((string) $i, 'required');
+            $history = $history->withProcessed(FieldPath::fromString((string) $i), 'required');
             if ($i === 99999) {
                 $saved = $history;
             }
         }
 
+        self::assertCount(250001, $history);
         self::assertCount(250001, $history->fields);
         self::assertSame('249999', $history->lastField);
         self::assertSame('first', $history->fields[0]);
@@ -93,7 +109,7 @@ final class HistoryContractTest extends TestCase
     public function testReferencesAndReturnedArraysCannotMutateHistory(): void
     {
         $name = 'original';
-        $history = new History([&$name]);
+        $history = (new History())->withProcessed(FieldPath::fromString('field'), $name);
         $name = 'changed';
         $read = $history->rules;
         $read[0] = 'external';
@@ -104,36 +120,54 @@ final class HistoryContractTest extends TestCase
 
     public function testCannotReinitializeAnExistingHistory(): void
     {
-        $history = new History(['original']);
+        $history = (new History())->withProcessed(FieldPath::fromString('field'), 'original');
         try {
-            $history->__construct(['replacement']);
+            $history->__construct();
             self::fail('Reinitialization succeeded.');
         } catch (LogicException) {
             self::assertSame(['original'], $history->rules);
         }
+        $this->expectException(LogicException::class);
+        $history->__unserialize([]);
     }
 
-    public function testMalformedHistoryIsRejected(): void
+    #[DataProvider('invalidSerializedEntries')]
+    public function testMalformedSerializedHistoryIsRejected(array $data): void
     {
+        $history = (new ReflectionClass(History::class))->newInstanceWithoutConstructor();
         $this->expectException(InvalidArgumentException::class);
-        new History(['not-a-list' => 'rule']);
+        $history->__unserialize($data);
     }
 
-    public function testNonStringEntriesAreRejected(): void
+    public static function invalidSerializedEntries(): iterable
     {
-        $this->expectException(InvalidArgumentException::class);
-        (new History())->withFields([42]);
+        yield [['not-a-list' => ['x', 'required']]];
+        yield [['rule']];
+        yield [[['field']]];
+        yield [[['field', 42]]];
+        yield [[[42, 'required']]];
+        yield [[['field', 'required', 'extra']]];
+        yield [[['field' => 'x', 'rule' => 'required']]];
+        yield [[['items.*', 'required']]];
+        yield [[['valid', 'required'], ['bad']]];
     }
 
     public function testSerializationPreservesOnlyValueSemantics(): void
     {
-        $history = (new History())->withProcessed('one', 'required')->withRules(['other', 'other']);
+        $history = (new History())
+            ->withProcessed(FieldPath::fromSegments(['one', '*']), 'required')
+            ->withProcessed(FieldPath::fromString('one'), 'email');
+        self::assertSame([['one.\\*', 'required'], ['one', 'email']], $history->__serialize());
         $copy = unserialize(serialize($history));
         self::assertInstanceOf(History::class, $copy);
-        self::assertSame($history->fields, $copy->fields);
-        self::assertSame($history->rules, $copy->rules);
-        self::assertSame(['other', 'other'], $copy->rules);
+        self::assertSame(['one.\\*', 'one'], $copy->fields);
+        self::assertSame(['required', 'email'], $copy->rules);
+        self::assertCount(2, $copy);
         self::assertSame('one', $copy->lastField);
+        self::assertSame('email', $copy->lastRule);
+        $empty = unserialize(serialize(new History()));
+        self::assertCount(0, $empty);
+        self::assertNull($empty->last);
     }
 
     public function testValidatorRecordsCompletedFailuresAndPreservesContextsAcrossRuns(): void
@@ -141,7 +175,7 @@ final class HistoryContractTest extends TestCase
         $observer = new class implements RuleInterface {
             public string $name { get => 'observe'; }
             public array $contexts = [];
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
+            public function validate(FieldValue $field, RuleContext $context): true|Violations
             {
                 $this->contexts[] = $context;
                 return true;
@@ -160,54 +194,20 @@ final class HistoryContractTest extends TestCase
         self::assertSame(['first', 'second'], $observer->contexts[1]->history->fields);
     }
 
-    public function testLegacyAttributeProjectionAgreesWithSnapshotAndWithers(): void
+    public function testCompositeChildrenObserveSameHistoryAndOnlyTopLevelCompletionIsRecorded(): void
     {
-        $context = (new Context(['custom' => 42]))->withHistory(new History(['required'], ['email']));
-        self::assertSame(['email'], $context->getAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE));
-        self::assertSame('required', $context->attributes[ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE]);
-        self::assertTrue($context->hasAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE));
-        $next = $context->withAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE, ['other']);
-        self::assertSame(['other'], $next->history->fields);
-        self::assertSame(['email'], $context->history->fields);
-        $child = $context->withAttribute('custom', 43);
-        self::assertSame($context->history, $child->history);
-        self::assertSame(42, $context->getAttribute('custom'));
-        self::assertFalse($context->withoutAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE)->hasAttribute(ContextInterface::PROCESSED_FIELDS_ATTRIBUTE));
-    }
-
-    public function testLegacyHistoryAttributesAreAlwaysDerivedFromTheSameSequence(): void
-    {
-        $context = new Context([
-            ContextInterface::PROCESSED_RULES_ATTRIBUTE => ['initial', 'email'],
-            ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE => 'first',
-        ]);
-        self::assertSame('email', $context->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
-        self::assertSame(['first'], $context->history->fields);
-        self::assertSame('first', $context->history->lastField);
-
-        $changed = $context->withProcessedRules(['replacement']);
-        self::assertSame('replacement', $changed->history->lastRule);
-        self::assertSame('replacement', $changed->attributes[ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE]);
-        self::assertSame('email', $context->history->lastRule);
-        $next = $changed->withLastProcessedRule('required');
-        self::assertSame(['replacement', 'required'], $next->history->rules);
-        self::assertSame('required', $next->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
-
-        $removed = $next->withoutAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE);
-        self::assertFalse($removed->hasAttribute(ContextInterface::PROCESSED_RULES_ATTRIBUTE));
-        self::assertFalse($removed->hasAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE));
-        self::assertSame([], $removed->history->rules);
-        self::assertSame(['first'], $removed->history->fields);
-        self::assertSame('fallback', $removed->getAttribute(ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE, 'fallback'));
-    }
-
-    public function testExplicitContradictoryHistoryIsRejected(): void
-    {
-        $context = new Context();
-        $this->expectException(InvalidArgumentException::class);
-        $context->withAttributes([
-            ContextInterface::PROCESSED_FIELDS_ATTRIBUTE => ['first'],
-            ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE => 'different',
-        ]);
+        $observed = [];
+        $child = new Callback(static function (FieldValue $field, RuleContext $context) use (&$observed): true {
+            $observed[] = $context->history;
+            return true;
+        });
+        $composite = new AllOf($child, $child);
+        $validator = new Validator(['first' => $composite, 'second' => $child]);
+        self::assertTrue($validator->validate(['first' => 1, 'second' => 2]));
+        self::assertCount(3, $observed);
+        self::assertSame($observed[0], $observed[1]);
+        self::assertCount(0, $observed[0]);
+        self::assertSame(['first'], $observed[2]->fields);
+        self::assertSame([$composite->name], $observed[2]->rules);
     }
 }

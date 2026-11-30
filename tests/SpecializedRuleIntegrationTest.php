@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Email;
@@ -76,8 +75,8 @@ final class SpecializedRuleIntegrationTest extends TestCase
     public function testPhoneParseFailureRetainsDiagnosticPlaceholder(string $value, ?string $region): void
     {
         $rule = new Phone($region);
-        $context = Context::currentPath('contact.phone');
-        $result = RuleHarness::validate($rule, $value, $context);
+        $path = 'contact.phone';
+        $result = RuleHarness::validate($rule, $value, $path);
 
         self::assertFalse($rule($value));
         self::assertInstanceOf(Violations::class, $result);
@@ -110,7 +109,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
 
         foreach ([new Email(), new Phone()] as $rule) {
             self::assertFalse($rule($value));
-            $result = RuleHarness::validate($rule, $value, new Context());
+            $result = RuleHarness::validate($rule, $value);
             self::assertInstanceOf(Violations::class, $result);
             $error = $result->groupByPath()[$rule->name][0];
             self::assertInstanceOf(Violation::class, $error);
@@ -133,7 +132,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
         self::assertTrue($email('user@example.com'));
         self::assertFalse($phone('+14155552671'));
 
-        $result = RuleHarness::validate($phone, '+14155552671', new Context());
+        $result = RuleHarness::validate($phone, '+14155552671');
         self::assertInstanceOf(Violations::class, $result);
         self::assertSame([
             'phone' => ['Phone number must be from GB region, but US was detected.'],
@@ -146,10 +145,10 @@ final class SpecializedRuleIntegrationTest extends TestCase
         ?string $messageId,
         array $placeholders,
     ): void {
-        $context = Context::currentPath('contact.value');
+        $path = 'contact.value';
         self::assertSame($messageId === null, $rule($value));
 
-        $result = RuleHarness::validate($rule, $value, $context);
+        $result = RuleHarness::validate($rule, $value, $path);
         if ($messageId === null) {
             self::assertTrue($result);
 

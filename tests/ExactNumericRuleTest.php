@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\GreaterThan;
 use Componenta\Validation\Rule\IsInt;
@@ -25,7 +24,7 @@ final class ExactNumericRuleTest extends TestCase
     public function testStandaloneAndContextualChecksAgree(RuleInterface $rule, mixed $value, bool $expected): void
     {
         self::assertSame($expected, $rule($value));
-        $result = RuleHarness::validate($rule, $value, Context::currentPath('value'));
+        $result = RuleHarness::validate($rule, $value, 'value');
         if ($expected) {
             self::assertTrue($result);
         } else {
@@ -62,11 +61,11 @@ final class ExactNumericRuleTest extends TestCase
     {
         $factory = new RuleFactory();
         $rule = $factory->createRule('range:0.10000000000000000001,0.10000000000000000003');
-        self::assertTrue(RuleHarness::validate($rule, '0.10000000000000000002', new Context()));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '0.10000000000000000004', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, '0.10000000000000000002'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '0.10000000000000000004'));
         $large = $factory->createRule('max:9223372036854775809');
-        self::assertTrue(RuleHarness::validate($large, '9223372036854775809', new Context()));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($large, '9223372036854775810', new Context()));
+        self::assertTrue(RuleHarness::validate($large, '9223372036854775809'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($large, '9223372036854775810'));
     }
 
     public function testCrossFieldComparisonUsesExactDecimalValues(): void

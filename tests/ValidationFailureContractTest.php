@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
-use Componenta\Validation\Context;
 use Componenta\Validation\ValidationEnforcer;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Exception\ValidationException;
@@ -55,7 +54,7 @@ final class ValidationFailureContractTest extends TestCase
     {
         $rule = new Required();
 
-        $errors = RuleHarness::validate($rule, '', Context::currentPath('name'));
+        $errors = RuleHarness::validate($rule, '', 'name');
 
         self::assertInstanceOf(Violations::class, $errors);
         self::assertSame(['name' => ['This field is required.']], RuleHarness::messages($errors));

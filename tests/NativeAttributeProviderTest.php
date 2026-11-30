@@ -7,7 +7,6 @@ use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\Attribute\Field;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Componenta\Validation\Attribute\ValidatedBy;
-use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Factory\ValidatorFactoryInterface;

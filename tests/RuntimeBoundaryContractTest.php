@@ -56,7 +56,7 @@ final class RuntimeBoundaryContractTest extends TestCase
         );
         $seed = $context->history;
         $clockValue->modify('+1 day');
-        $nextHistory = $seed->withProcessed('value', 'required');
+        $nextHistory = $seed->withProcessed(FieldPath::fromString('value'), 'required');
         $next = $context->forHistory($nextHistory);
 
         self::assertNotSame($context, $next);

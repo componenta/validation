@@ -54,7 +54,6 @@ final readonly class Validator implements ValidatorInterface
         }
 
         $violations = [];
-        $history = new History();
         $baseContext = new RuleContext(
             $data,
             $options->stopOnFirstFailure,
@@ -62,6 +61,7 @@ final readonly class Validator implements ValidatorInterface
             now: $this->clock->now(),
             limits: $this->limits,
         );
+        $history = $baseContext->history;
         $targets = $this->walker->walk($baseContext->data, $rules, $baseContext->traversalBudget());
 
         foreach ($targets as $target) {
@@ -75,7 +75,7 @@ final readonly class Validator implements ValidatorInterface
             $ruleName = $target->rule->name;
             $ruleContext = $baseContext->forHistory($history);
             $result = $ruleContext->evaluate($target->rule, $target->fieldValue);
-            $history = $history->withProcessed($target->path, $ruleName);
+            $history = $history->withProcessed($target->fieldValue->path, $ruleName);
 
             if ($result === true) {
                 continue;

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Nullable;
@@ -30,12 +29,10 @@ final class RuleFactoryTest extends TestCase
         $factory = new RuleFactory();
 
         $rule = $factory->createRule('required|email|length:5,255');
-        $context = new Context();
-
         self::assertInstanceOf(AllOf::class, $rule);
-        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', $context));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad', $context));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '', $context));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, ''));
     }
 
     public function testRegexAlternationInsideAPipeCompositionPreservesThePattern(): void
@@ -81,12 +78,10 @@ final class RuleFactoryTest extends TestCase
         $factory = new RuleFactory();
 
         $rule = $factory->createRule('nullable|email');
-        $context = new Context();
-
         self::assertInstanceOf(Nullable::class, $rule);
-        self::assertTrue(RuleHarness::validate($rule, null, $context));
-        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', $context));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad', $context));
+        self::assertTrue(RuleHarness::validate($rule, null));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad'));
     }
 
     public function testSimpleCompositeRulesAcceptCommaSyntax(): void
@@ -95,8 +90,8 @@ final class RuleFactoryTest extends TestCase
         $rule = $factory->createRule('oneof:email,url');
 
         self::assertInstanceOf(OneOf::class, $rule);
-        self::assertTrue(RuleHarness::validate($rule, 'https://example.com', new Context()));
-        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, 'https://example.com'));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
     }
 
     public function testParameterizedCompositeRulesUsePipeSyntax(): void
@@ -105,7 +100,7 @@ final class RuleFactoryTest extends TestCase
         $rule = $factory->createRule('oneof:email|length:2,100');
 
         self::assertInstanceOf(OneOf::class, $rule);
-        self::assertTrue(RuleHarness::validate($rule, 'ok', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, 'ok'));
     }
 
     public function testCustomRulesCanBeRegisteredAndAliased(): void
@@ -129,12 +124,10 @@ final class RuleFactoryTest extends TestCase
             }
         });
 
-        $context = new Context();
-
-        self::assertTrue(RuleHarness::validate($factory->createRule('prefix:usr_'), 'usr_123', $context));
+        self::assertTrue(RuleHarness::validate($factory->createRule('prefix:usr_'), 'usr_123'));
         self::assertInstanceOf(
             Violations::class,
-            RuleHarness::validate($factory->createRule('prefix:usr_'), 'admin_123', $context),
+            RuleHarness::validate($factory->createRule('prefix:usr_'), 'admin_123'),
         );
     }
 

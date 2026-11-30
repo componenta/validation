@@ -7,7 +7,6 @@ namespace Componenta\Validation\Tests;
 use Componenta\Detector\FinfoDetector;
 use Componenta\Mime\MimeType as DetectedMimeType;
 use Componenta\Detector\MimeTypeDetectorInterface;
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\MimeType;
@@ -26,7 +25,7 @@ final class MimeRuleContractTest extends TestCase
 
         // A seekable upload is not required by the detector. Use a fresh stream
         // for each call because the detector consumes non-seekable streams.
-        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), 'attachment');
         if ($expected) {
             self::assertTrue($result);
         } else {
@@ -72,11 +71,11 @@ final class MimeRuleContractTest extends TestCase
             $factory->createNamed('mime_type', [$type]),
             $factory->createNamed('file', [null, $type]),
         ] as $rule) {
-            self::assertTrue(RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment')));
+            self::assertTrue(RuleHarness::validate($rule, $this->plainTextUpload(), 'attachment'));
         }
 
         $rule = new MimeType($detector, [new DetectedMimeType('text/html'), 'IMAGE/PNG', 'image/png']);
-        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), 'attachment');
         self::assertInstanceOf(Violations::class, $result);
         self::assertSame(['allowed' => 'text/html, image/png, image/png', 'actual' => 'text/plain'], $result->groupByPath()['attachment'][0]->parameters);
     }
@@ -108,7 +107,7 @@ final class MimeRuleContractTest extends TestCase
         $rule = new MimeType($detector, ['text/plain']);
 
         self::assertFalse($rule($this->plainTextUpload()));
-        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), 'attachment');
         self::assertInstanceOf(Violations::class, $result);
         $message = $result->groupByPath()['attachment'][0];
         self::assertInstanceOf(Violation::class, $message);
@@ -123,7 +122,7 @@ final class MimeRuleContractTest extends TestCase
         $rule = new MimeType($detector, ['image/png']);
 
         self::assertFalse($rule($this->plainTextUpload()));
-        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), 'attachment');
         self::assertInstanceOf(Violations::class, $result);
         $message = $result->groupByPath()['attachment'][0];
         self::assertInstanceOf(Violation::class, $message);

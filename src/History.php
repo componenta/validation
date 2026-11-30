@@ -4,116 +4,105 @@ declare(strict_types=1);
 
 namespace Componenta\Validation;
 
-use Componenta\Validation\Internal\HistoryEntry;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Internal\HistoryForest;
+use Countable;
 use InvalidArgumentException;
 use LogicException;
 
-/**
- * Immutable snapshot of completed top-level field and rule names.
- * The two sequences may be seeded independently; order and duplicates are retained.
- */
-final class History
+/** Immutable snapshot of completed top-level evaluations, not a success log. */
+final class History implements Countable
 {
-    private ?HistoryEntry $ruleTail;
-    private ?HistoryEntry $fieldTail;
+    private ?HistoryForest $tail = null;
+    private int $length = 0;
     private readonly bool $initialized;
 
-    /** @var list<string> */
+    /** @var list<string> Materialized in execution order; O(n) time and space. */
     public array $rules {
-        get => self::values($this->ruleTail);
+        get => array_map(static fn (HistoryEntry $entry): string => $entry->rule, $this->entries());
     }
 
-    /** @var list<string> */
+    /** @var list<string> Materialized in execution order; O(n) time and space. */
     public array $fields {
-        get => self::values($this->fieldTail);
+        get => array_map(static fn (HistoryEntry $entry): string => $entry->path->value, $this->entries());
+    }
+
+    public ?HistoryEntry $last {
+        get => $this->tail?->tree->value;
     }
 
     public ?string $lastRule {
-        get => $this->ruleTail?->tree->value;
+        get => $this->last?->rule;
     }
 
     public ?string $lastField {
-        get => $this->fieldTail?->tree->value;
+        get => $this->last?->path->value;
     }
 
-    /** @param list<string> $rules
-     * @param list<string> $fields
-     */
-    public function __construct(array $rules = [], array $fields = [])
+    public function __construct()
     {
         if (isset($this->initialized)) {
             throw new LogicException('History is already initialized.');
         }
-        $ruleTail = self::tail($rules);
-        $fieldTail = self::tail($fields);
-        $this->ruleTail = $ruleTail;
-        $this->fieldTail = $fieldTail;
         $this->initialized = true;
     }
 
-    /** @param list<string> $rules */
-    public function withRules(array $rules): self
+    /** Append a completed evaluation in O(1), retaining the previous snapshot. */
+    public function withProcessed(FieldPath $path, string $rule): self
     {
-        $tail = self::tail($rules);
         $next = clone $this;
-        $next->ruleTail = $tail;
+        $next->tail = HistoryForest::append(new HistoryEntry($path, $rule), $this->tail);
+        ++$next->length;
         return $next;
     }
 
-    /** @param list<string> $fields */
-    public function withFields(array $fields): self
+    public function count(): int
     {
-        $tail = self::tail($fields);
-        $next = clone $this;
-        $next->fieldTail = $tail;
-        return $next;
+        return $this->length;
     }
 
-    /** Append a completed top-level field and rule without altering this snapshot. */
-    public function withProcessed(string $field, string $rule): self
+    /** @return list<HistoryEntry> */
+    private function entries(): array
     {
-        $next = clone $this;
-        $next->ruleTail = HistoryEntry::append($rule, $this->ruleTail);
-        $next->fieldTail = HistoryEntry::append($field, $this->fieldTail);
-        return $next;
-    }
-
-    /** @param list<string> $values */
-    private static function tail(array $values): ?HistoryEntry
-    {
-        if (!array_is_list($values)) {
-            throw new InvalidArgumentException('History requires a list of strings.');
+        $entries = [];
+        for ($node = $this->tail; $node !== null; $node = $node->previous) {
+            $node->tree->appendNewestFirst($entries);
         }
-        $tail = null;
-        foreach ($values as $value) {
-            if (!is_string($value)) {
-                throw new InvalidArgumentException('History requires a list of strings.');
-            }
-            $tail = HistoryEntry::append($value, $tail);
-        }
-        return $tail;
+        return array_reverse($entries);
     }
 
-    /** @return list<string> */
-    private static function values(?HistoryEntry $tail): array
-    {
-        $values = [];
-        for ($entry = $tail; $entry !== null; $entry = $entry->previous) {
-            $entry->tree->appendNewestFirst($values);
-        }
-        return array_reverse($values);
-    }
-
+    /** @return list<array{string, string}> */
     public function __serialize(): array
     {
-        return [$this->rules, $this->fields];
+        return array_map(
+            static fn (HistoryEntry $entry): array => [$entry->path->value, $entry->rule],
+            $this->entries(),
+        );
     }
 
     public function __unserialize(array $data): void
     {
-        if (!array_is_list($data) || count($data) !== 2 || !is_array($data[0]) || !is_array($data[1])) {
+        if (isset($this->initialized)) {
+            throw new LogicException('History is already initialized.');
+        }
+        if (!array_is_list($data)) {
             throw new InvalidArgumentException('Invalid serialized history.');
         }
-        $this->__construct($data[0], $data[1]);
+
+        $tail = null;
+        $length = 0;
+        foreach ($data as $pair) {
+            if (!is_array($pair) || !array_is_list($pair) || count($pair) !== 2
+                || !is_string($pair[0]) || !is_string($pair[1])) {
+                throw new InvalidArgumentException('Invalid serialized history entry.');
+            }
+            $entry = new HistoryEntry(FieldPath::fromString($pair[0]), $pair[1]);
+            $tail = HistoryForest::append($entry, $tail);
+            ++$length;
+        }
+
+        $this->tail = $tail;
+        $this->length = $length;
+        $this->initialized = true;
     }
 }

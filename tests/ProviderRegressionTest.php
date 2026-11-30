@@ -5,7 +5,6 @@ namespace Componenta\Validation\Tests;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\ValidatedBy;
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Provider\AttributeValidationProvider;
@@ -25,17 +24,17 @@ final class ProviderRegressionTest extends TestCase
     public function testNestedNullableCompositionRetainsTheNullBypass(): void
     {
         $rule = new Nullable(new AllOf(new Email(), new Length(max: 255)));
-        self::assertTrue(RuleHarness::validate($rule, null, new Context()));
-        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'invalid', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, null));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'invalid'));
     }
 
     public function testOneOfTreatsNullableAsANullAlternativeOnly(): void
     {
         $rule = new OneOf(new IsNull(), new Email());
-        self::assertTrue(RuleHarness::validate($rule, null, new Context()));
-        self::assertTrue(RuleHarness::validate($rule, 'user@example.com', new Context()));
-        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'invalid', new Context()));
+        self::assertTrue(RuleHarness::validate($rule, null));
+        self::assertTrue(RuleHarness::validate($rule, 'user@example.com'));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'invalid'));
     }
 
     public function testNullableScopeIsExplicitInAnAttribute(): void

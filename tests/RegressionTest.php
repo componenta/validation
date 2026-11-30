@@ -9,7 +9,6 @@ use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\ValidatedBy;
-use Componenta\Validation\Context;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\RuleFactoryFactory;
@@ -135,7 +134,7 @@ final class RegressionTest extends TestCase
 
     public function testProgrammaticNullableAllOfAcceptsNull(): void
     {
-        self::assertTrue(RuleHarness::validate(new AllOf(new Nullable(new Email())), null, new Context()));
+        self::assertTrue(RuleHarness::validate(new AllOf(new Nullable(new Email())), null));
     }
 
     public function testIfThenStringAliasIsNotExposed(): void
@@ -157,7 +156,7 @@ final class RegressionTest extends TestCase
         $detector->expects(self::never())->method('detectMimeType');
         $upload = new FailingUploadedFile();
 
-        $result = RuleHarness::validate(new MimeType($detector, ['text/plain']), $upload, new Context());
+        $result = RuleHarness::validate(new MimeType($detector, ['text/plain']), $upload);
 
         self::assertInstanceOf(Violations::class, $result);
         self::assertFalse($upload->streamRequested);
@@ -181,7 +180,7 @@ final class RegressionTest extends TestCase
 
                 $rule = new MimeType($detector, [$allowed]);
                 if ($useValidate) {
-                    $result = RuleHarness::validate($rule, $upload, new Context());
+                    $result = RuleHarness::validate($rule, $upload);
                     if ($expected) {
                         self::assertTrue($result);
                     } else {
