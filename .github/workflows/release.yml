@@ -17,9 +17,6 @@ jobs:
       matrix:
         php: ['8.4', '8.5']
         pair:
-          - { config: '3', detector: '1' }
-          - { config: '4', detector: '1' }
-          - { config: '4', detector: '2' }
           - { config: '4', detector: '3' }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
