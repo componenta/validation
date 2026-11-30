@@ -311,6 +311,55 @@ final class ValidationResourceLimitsTest extends TestCase
         self::assertCount(2, $separate->withLimits(new ValidationLimits(maxViolations: 2))->validate(['x' => '', 'y' => '']));
     }
 
+    public function testAggregateViolationLimitStopsBeforeLaterRulesEvenWhenTheyWouldSucceed(): void
+    {
+        $calls = [];
+        $reject = new \Componenta\Validation\Rule\Callback(
+            static function (FieldValue $field, RuleContext $context) use (&$calls): true|Violations {
+                $calls[] = $field->path->value;
+                return new Violations(new \Componenta\Validation\Error\Violation($field->path, 'custom.rejected'));
+            },
+        );
+        $accept = new \Componenta\Validation\Rule\Callback(
+            static function (FieldValue $field, RuleContext $context) use (&$calls): true|Violations {
+                $calls[] = 'accepted';
+                return true;
+            },
+        );
+        $limits = new ValidationLimits(maxViolations: 1);
+
+        foreach ([
+            [new Validator(['x' => new AllOf($reject, $reject, $accept)], limits: $limits), ['x' => 'v'], ['x', 'x']],
+            [new Validator(['x' => new OneOf($reject, $reject, $accept)], limits: $limits), ['x' => 'v'], ['x', 'x']],
+            [new Validator(['x' => new ArrayOf($reject)], limits: $limits), ['x' => ['a', 'b', 'c']], ['x.0', 'x.1']],
+            [new Validator(['a' => $reject, 'b' => $reject, 'c' => $accept], limits: $limits),
+                ['a' => 'v', 'b' => 'v', 'c' => 'v'], ['a', 'b']],
+        ] as [$validator, $data, $expectedCalls]) {
+            $calls = [];
+            $this->assertExceeded('maxViolations', static fn () => $validator->validate($data));
+            self::assertSame($expectedCalls, $calls);
+        }
+
+        // A disjunction may discard failed alternatives in stop-first mode.
+        // It must still try later branches, rather than turning rejection
+        // of the first alternative into rejection of the whole rule.
+        $calls = [];
+        $validator = new Validator(['x' => new OneOf($reject, $reject, $accept)], limits: $limits);
+        self::assertTrue($validator->validate(['x' => 'v'], new ValidationOptions(stopOnFirstFailure: true)));
+        self::assertSame(['x', 'x', 'accepted'], $calls);
+
+        // Exactly the configured number of retained violations is allowed.
+        $calls = [];
+        $result = (new Validator(['x' => new AllOf($reject, $reject, $accept)],
+            limits: new ValidationLimits(maxViolations: 2)))->validate(['x' => 'v']);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['x', 'x', 'accepted'], $calls);
+        self::assertSame([
+            ['x', ['x'], 'custom.rejected', []],
+            ['x', ['x'], 'custom.rejected', []],
+        ], RuleHarness::metadata($result));
+    }
+
     public function testExactDivisibilityConsumesAnInclusiveSharedWorkBudget(): void
     {
         $rule = new MultipleOf('3');
