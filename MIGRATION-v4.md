@@ -20,15 +20,15 @@ The Email and Phone rules still check the raw input rather than normalize it. In
 
 ## Rule implementations and callbacks
 
-- Implement `validate(FieldValue $field, RuleContext $context): true|RuleFailure` on custom rules. Use FieldValue::present() or FieldValue::missing() with a FieldPath for standalone rule execution.
-- Custom walkers construct `Target` from a `FieldValue` and an optional `RuleInterface`. Its `field`, `path`, `value` and `present` properties are derived from that observation. Standalone `FieldValue::present()` snapshots array references; objects and resources remain borrowed.
+- Implement `validate(FieldValue $field, RuleContext $context): true|Violations` on custom rules. Use FieldValue::present() or FieldValue::missing() with a FieldPath for standalone rule execution.
+- Custom walkers implement `walk(array $data, RuleCollectorInterface $rules, TraversalBudgetInterface $budget): iterable`. Input is already materialized; call `$budget->visit($path)` before every visited path, including intermediate and repeated visits. Do not materialize again. Construct `Target` from a `FieldValue` and an optional `RuleInterface`. Its `field`, `path`, `value` and `present` properties are derived from that observation. Standalone `FieldValue::present()` snapshots array references; objects and resources remain borrowed.
 - Read the current value and path through FieldValue. Read all materialized input through `$context->data`; resolve references using `$context->resolve($reference, $field->path)`.
 - `Context::getAttribute()` returns an explicitly stored null; its fallback is used only for absent keys, including projected history attributes.
 - Seed validation with `Context::withHistory()`. Legacy processed-list and last-entry attributes are projections of one History. Supplying both must agree; a last-only string update appends it if different. Removing either legacy key removes its associated sequence.
 - Read completed top-level evaluations from `$context->history->fields` and `$context->history->rules`. The history is not a success log.
-- Return RuleFailure with zero or more Violation objects. Do not construct an error collector inside a rule. Empty RuleFailure still represents failure.
+- Return `Componenta\Validation\Error\Violations` with at least one `Violation`. The old `RuleFailure` class is removed. Do not construct an error collector inside a rule. A general rejection uses `validation.invalid`; empty failures are impossible through the constructor.
 - Migrate Callback and WhenCallback functions and condition callbacks in When to the new field/context arguments. Conditions must return bool. For programmatic checks, use the public `Componenta\Validation\Rule\Callback` instead of the former internal `CallbackRule`.
-- MessageFormatterInterface now accepts a Violation and locale. ErrorMessage no longer retains the execution context. Custom dictionaries use immutable MessageFormatter::withMessage()/withMessages() instead of mutation.
+- MessageFormatterInterface now accepts a Violation and locale. ErrorMessage no longer retains the execution context. `MessageFormatter` receives a `DictionaryInterface`. Construct `new Dictionary($messages)` or `Dictionary::fromDefaults($locales)` and use the dictionary's immutable `withMessages($locale, $messages)` to override templates. `Dictionary::loadAll()` returns a dictionary object. The formatter no longer has dictionary mutation methods.
 - Custom RuleFactoryInterface implementations must implement createNamed(string $name, array $arguments = []): RuleInterface. RuleAttribute passes typed arguments directly.
 - Rules::withRule() takes a field path or pattern and a rule; it no longer uses the rule name as the field key.
 
@@ -81,7 +81,7 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 
 - MIME allowlists now compare concrete type/subtype names case-insensitively. Wildcard entries are configuration errors; enumerate the permitted concrete types explicitly.
 
-- Validation executions now use finite configurable resource limits. `Validator::withLimits()` adjusts the immutable policy; exceeding a limit throws `ValidationLimitExceeded` rather than returning a partial successful result. Custom composites should use `RuleContext::evaluate()` for child rules. See the README for the defaults and scope.
+- Validation executions now use finite configurable resource limits. `Validator::withLimits()` adjusts the immutable policy; exceeding a limit throws `ValidationLimitExceeded` rather than returning a partial successful result. Custom composites should use `RuleContext::evaluate()` for child rules and `$context->budget->checkViolationCount()` before aggregating violations. Expensive rules charge the separate quotas using `$context->budget->consume(WorkType::RecordLookup)` or the appropriate `WorkType`. `remaining()` returns null for an unlimited category. See the README for the defaults and scope.
 
 - Exact decimal divisibility now has a configurable cumulative `maxDivisibilityWork` budget. Exhaustion is reported separately from a mathematical non-match.
 

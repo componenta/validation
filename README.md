@@ -170,18 +170,18 @@ The former required_if, required_unless, required_with, required_with_all, requi
 
 ### Programmatic callbacks (PHP 8.4+)
 
-`Componenta\Validation\Rule\Callback` adapts a trusted callable to `RuleInterface`. The callable receives the current `FieldValue` and `RuleContext` and must return `true` or `RuleFailure`. It can be passed directly to `Validator` or nested in any rule composition. When delegating to another rule, use `$context->evaluate($rule, $field)` to share the execution budget. Exceptions and invalid return types propagate. Callables are application code, not values to resolve from user input; the string grammar does not expose arbitrary callable execution.
+`Componenta\Validation\Rule\Callback` adapts a trusted callable to `RuleInterface`. The callable receives the current `FieldValue` and `RuleContext` and must return `true` or `Violations`. It can be passed directly to `Validator` or nested in any rule composition. When delegating to another rule, use `$context->evaluate($rule, $field)` to share the execution budget. Exceptions and invalid return types propagate. Callables are application code, not values to resolve from user input; the string grammar does not expose arbitrary callable execution.
 
 ### Field callbacks in PHP 8.5
 
-`#[Callback]` receives `FieldValue` and `RuleContext`. It returns `true` on success or `RuleFailure` on failure. A field can declare several `#[Callback]` attributes alongside `#[Validate]`.
+`#[Callback]` receives `FieldValue` and `RuleContext`. It returns `true` on success or `Violations` on failure. A field can declare several `#[Callback]` attributes alongside `#[Validate]`.
 
 ```php
 use Componenta\Validation\Attribute\Callback;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Regex;
 
 final class Invitation
@@ -190,7 +190,7 @@ final class Invitation
     #[Callback(self::validateInviteCode(...))]
     public string $inviteCode;
 
-    private static function validateInviteCode(FieldValue $field, RuleContext $context): true|RuleFailure
+    private static function validateInviteCode(FieldValue $field, RuleContext $context): true|Violations
     {
         return (new Regex('/\A[A-Z0-9]{6}\z/'))->validate($field, $context);
     }
@@ -201,13 +201,13 @@ final class Invitation
 
 `#[WhenCallback]` accepts a capture-free static closure or a first-class callable. The condition receives `FieldValue` and `RuleContext` during validation. It returns a boolean to select `then` or `else`.
 
-Each branch accepts a rule string or a validation callback. During validation a callback receives `FieldValue` and `RuleContext` and returns `true` or `RuleFailure`. Only the selected branch runs. An omitted `else` branch skips validation when the condition is false.
+Each branch accepts a rule string or a validation callback. During validation a callback receives `FieldValue` and `RuleContext` and returns `true` or `Violations`. Only the selected branch runs. An omitted `else` branch skips validation when the condition is false.
 
 ```php
 use Componenta\Validation\Attribute\WhenCallback;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Email;
 
 final class Publication
@@ -221,7 +221,7 @@ final class Publication
         return ($data['status'] ?? null) === 'published';
     }
 
-    private static function validatePublishedEmail(FieldValue $field, RuleContext $context): true|RuleFailure
+    private static function validatePublishedEmail(FieldValue $field, RuleContext $context): true|Violations
     {
         return (new Email())->validate($field, $context);
     }
@@ -329,7 +329,7 @@ CI tests PHP 8.4/8.5 with Config 4 and MIME Type Detector 3. Coverage, mutation 
 ```php
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 
@@ -342,12 +342,12 @@ final class AsciiUppercase implements RuleInterface
     public function validate(
         FieldValue $field,
         RuleContext $context,
-    ): true|RuleFailure {
+    ): true|Violations {
         if (is_string($field->value) && $field->value === strtoupper($field->value)) {
             return true;
         }
 
-        return new RuleFailure(
+        return new Violations(
             new Violation($field->path, 'validation.ascii_uppercase.invalid'),
         );
     }
@@ -356,7 +356,7 @@ final class AsciiUppercase implements RuleInterface
 
 A rule receives a field and execution snapshot. `$field->path`, `$field->present`, and `$field->value` describe the current field. `$context->data` contains all prepared input. Resolve cross-field references with `$context->resolve($reference, $field->path)`. `$context->history->fields` and `->rules` record completed top-level checks, not only successful ones. `$context->now` returns a defensive copy of the run's reference time.
 
-An empty `new RuleFailure()` is still a failure. Configuration and infrastructure exceptions propagate separately. Register violation IDs in the message dictionary. Do not include secrets or an execution context in violation parameters.
+A `Violations` result must contain at least one `Violation`. For a generic rejection use the `validation.invalid` message ID. Configuration and infrastructure exceptions propagate separately. Register violation IDs in the message dictionary. Do not include secrets or an execution context in violation parameters.
 
 Register custom factories using `RuleFactory::register()` and aliases using `alias()`. In call syntax nested rules and literals are passed as typed arguments; the `composite` flag affects legacy argument parsing.
 

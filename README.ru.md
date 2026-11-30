@@ -172,18 +172,18 @@ final class CreateUserCommand
 
 ### Программные проверки с обратным вызовом (PHP 8.4+)
 
-`Componenta\Validation\Rule\Callback` адаптирует доверенный вызываемый объект или функцию к `RuleInterface`. Проверка получает текущие `FieldValue` и `RuleContext` и возвращает `true` или `RuleFailure`. Правило можно передать непосредственно в `Validator` или включить в любую композицию. При делегировании другому правилу используйте `$context->evaluate($rule, $field)` для общего бюджета выполнения. Исключения и ошибки возвращаемого типа пробрасываются. Вызываемые функции задаёт приложение; строковый синтаксис не позволяет вызывать произвольные функции по пользовательским данным.
+`Componenta\Validation\Rule\Callback` адаптирует доверенный вызываемый объект или функцию к `RuleInterface`. Проверка получает текущие `FieldValue` и `RuleContext` и возвращает `true` или `Violations`. Правило можно передать непосредственно в `Validator` или включить в любую композицию. При делегировании другому правилу используйте `$context->evaluate($rule, $field)` для общего бюджета выполнения. Исключения и ошибки возвращаемого типа пробрасываются. Вызываемые функции задаёт приложение; строковый синтаксис не позволяет вызывать произвольные функции по пользовательским данным.
 
 ### Проверка поля колбэком в PHP 8.5
 
-Колбэк в `#[Callback]` получает `FieldValue` и `RuleContext` при валидации. Он возвращает `true` при успехе или `RuleFailure` при отказе. На одном поле можно указать несколько `#[Callback]` вместе с `#[Validate]`.
+Колбэк в `#[Callback]` получает `FieldValue` и `RuleContext` при валидации. Он возвращает `true` при успехе или `Violations` при отказе. На одном поле можно указать несколько `#[Callback]` вместе с `#[Validate]`.
 
 ```php
 use Componenta\Validation\Attribute\Callback;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Regex;
 
 final class Invitation
@@ -192,7 +192,7 @@ final class Invitation
     #[Callback(self::validateInviteCode(...))]
     public string $inviteCode;
 
-    private static function validateInviteCode(FieldValue $field, RuleContext $context): true|RuleFailure
+    private static function validateInviteCode(FieldValue $field, RuleContext $context): true|Violations
     {
         return (new Regex('/\A[A-Z0-9]{6}\z/'))->validate($field, $context);
     }
@@ -203,13 +203,13 @@ final class Invitation
 
 `#[WhenCallback]` принимает статическое замыкание без захвата переменных или first-class callable. При валидации условие получает `FieldValue` и `RuleContext`, возвращает `bool` и выбирает ветку `then` или `else`.
 
-В `then` и `else` можно передать строку правил или callback валидации. Функция обратного вызова получает `FieldValue` и `RuleContext`, возвращает `true` или `RuleFailure`. Выполняется только выбранная ветка. Если `else` не задана, ложное условие означает пропуск проверки.
+В `then` и `else` можно передать строку правил или callback валидации. Функция обратного вызова получает `FieldValue` и `RuleContext`, возвращает `true` или `Violations`. Выполняется только выбранная ветка. Если `else` не задана, ложное условие означает пропуск проверки.
 
 ```php
 use Componenta\Validation\Attribute\WhenCallback;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Email;
 
 final class Publication
@@ -223,7 +223,7 @@ final class Publication
         return ($data['status'] ?? null) === 'published';
     }
 
-    private static function validatePublishedEmail(FieldValue $field, RuleContext $context): true|RuleFailure
+    private static function validatePublishedEmail(FieldValue $field, RuleContext $context): true|Violations
     {
         return (new Email())->validate($field, $context);
     }
@@ -333,7 +333,7 @@ CI проверяет PHP 8.4/8.5 с Config 4 и MIME Type Detector 3. Покр�
 ```php
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 
@@ -346,12 +346,12 @@ final class AsciiUppercase implements RuleInterface
     public function validate(
         FieldValue $field,
         RuleContext $context,
-    ): true|RuleFailure {
+    ): true|Violations {
         if (is_string($field->value) && $field->value === strtoupper($field->value)) {
             return true;
         }
 
-        return new RuleFailure(
+        return new Violations(
             new Violation($field->path, 'validation.ascii_uppercase.invalid'),
         );
     }
@@ -360,7 +360,7 @@ final class AsciiUppercase implements RuleInterface
 
 Правило получает снимок текущего поля и контекста. `$field->path`, `$field->present` и `$field->value` описывают проверяемое поле. `$context->data` содержит все подготовленные данные; `resolve($reference, $field->path)` разрешает межполевую ссылку, включая связанные wildcard-сегменты. `$context->history->fields` и `->rules` содержат завершённые проверки верхнего уровня, а не только успешные. `$context->now` возвращает копию общего момента времени текущего запуска.
 
-Отказ без сообщений (`new RuleFailure()`) остаётся отказом. Исключения конфигурации и инфраструктуры распространяются отдельно. Регистрируйте идентификатор нарушения в словаре; правило не должно добавлять секреты или полный контекст в параметры ошибки.
+Результат `Violations` обязан содержать хотя бы одно нарушение `Violation`. Для отказа без подробностей используйте идентификатор `validation.invalid`. Исключения конфигурации и инфраструктуры распространяются отдельно. Регистрируйте идентификатор нарушения в словаре; правило не должно добавлять секреты или полный контекст в параметры ошибки.
 
 Регистрируйте пользовательские фабрики через `RuleFactory::register()`, псевдонимы — через `alias()`. В синтаксисе вызовов вложенные правила и литералы передаются фабрике типизированными; флаг `composite` управляет разбором аргументов только для старого синтаксиса.
 
