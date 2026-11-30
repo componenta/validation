@@ -34,12 +34,11 @@ final class MimeType implements RuleInterface
 
         $types = [];
         foreach ($allowed as $type) {
-            // Keep the existing literal matching policy: a wildcard token is
-            // never expanded. Reject incomplete or malformed media types.
-            if (!is_string($type) || preg_match('~\A(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)\z~', $type) !== 1) {
+            // Only concrete media types are valid in an exact allowlist.
+            if (!is_string($type) || preg_match('~\A[A-Za-z0-9][A-Za-z0-9!#(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)^_.+-]{0,126}\z~', $type) !== 1) {
                 throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
             }
-            $types[] = $type;
+            $types[] = strtolower($type);
         }
         $this->allowed = $types;
     }
@@ -93,12 +92,12 @@ final class MimeType implements RuleInterface
         return true;
     }
 
-    /** Normalize both supported detector result contracts without changing allowlist semantics. */
+    /** Normalize the concrete type from either detector result contract. */
     private function detect(UploadedFileInterface $file): ?string
     {
         $mime = $this->detector->detectMimeType($file->getStream());
 
-        return $mime instanceof DetectedMimeType ? $mime->value : $mime;
+        return $mime === null ? null : strtolower($mime instanceof DetectedMimeType ? $mime->value : $mime);
     }
 
     public static function getMessages(): array

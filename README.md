@@ -250,7 +250,7 @@ exists, unique, allof, oneof, arrayof, sequential
 
 `OneOf` always evaluates alternatives until one succeeds. `STOP_ON_FIRST_FAILURE_ATTRIBUTE` controls only which errors are retained when every alternative fails; it does not change logical truth. Composite predicate methods evaluate children through `RuleInterface::validate()`, so custom rules need only implement the published interface.
 
-The `mime_type` and `file` rules support MIME Type Detector 2.x and 3.x nullable MIME value objects and the 1.x string result contract. MIME restrictions are exact allowlists of type/subtype strings; wildcard patterns are not enabled implicitly. Client-supplied file names and MIME declarations are not used to determine the type. MIME detection is heuristic and does not independently establish upload safety.
+The `mime_type` and `file` rules support MIME Type Detector 2.x and 3.x nullable MIME value objects and the 1.x string result contract. MIME restrictions are exact allowlists of concrete type/subtype strings, compared case-insensitively. Wildcard patterns are rejected as configuration errors. Client-supplied file names and MIME declarations are not used to determine the type. MIME detection is heuristic and does not independently establish upload safety.
 
 The stock `file` rule validates upload status before size or MIME access. `MimeType` rejects failed uploads without calling `getStream()`. A configured size limit requires the uploaded file to report a size.
 

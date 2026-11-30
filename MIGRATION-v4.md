@@ -66,3 +66,5 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 - Error collectors snapshot nested collections on insertion/merge. The validation result retains detached messages, not the input context.
 - International codes and IBAN require opt-in packages as described in the README. Header-based image rules are bounded metadata checks, not full image decoding.
 - Application-level DI, Validation App and Skeleton integration with the breaking contracts requires separate verification before deploying this major version.
+
+- MIME allowlists now compare concrete type/subtype names case-insensitively. Wildcard entries are configuration errors; enumerate the permitted concrete types explicitly.

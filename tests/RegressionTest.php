@@ -166,7 +166,7 @@ final class RegressionTest extends TestCase
     {
         $detector = new FinfoDetector();
 
-        foreach ([['text/plain', true], ['image/jpeg', false], ['text/*', false]] as [$allowed, $expected]) {
+        foreach ([['text/plain', true], ['image/jpeg', false], ['TEXT/Plain', true]] as [$allowed, $expected]) {
             foreach ([false, true] as $useValidate) {
                 $stream = $this->createStub(StreamInterface::class);
                 $stream->method('isReadable')->willReturn(true);

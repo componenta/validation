@@ -36,6 +36,8 @@ final class RuleConfigurationSecurityTest extends TestCase
         yield 'partially valid list' => ['file:10MB,image/png,jpg'];
         yield 'empty MIME entry' => ['file:10MB,image/png,'];
         yield 'invalid MIME syntax' => ['mime_type:image/'];
+        yield 'wildcard type' => ['mime_type:*/png'];
+        yield 'wildcard subtype' => ['mime_type:image/*'];
         yield 'parameterized MIME' => ['mime_type:text/plain;charset=UTF-8'];
     }
 
