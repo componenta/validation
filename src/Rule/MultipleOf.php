@@ -25,7 +25,9 @@ final class MultipleOf implements RuleInterface
 
     public function __construct(int|float|string $divisor)
     {
-        $this->divisor = new Divisor($divisor);
+        // Validation supplies its own configurable cumulative work policy.
+        // Do not impose a second, incompatible fixed per-operand ceiling.
+        $this->divisor = new Divisor($divisor, maxInputLength: null);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool

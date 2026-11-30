@@ -55,7 +55,7 @@ final class LessThan implements RuleInterface
 
     private function compare(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other, DateTimeImmutable $now): ?int
     {
-        $numeric = NumericComparator::tryCompare($value, $other);
+        $numeric = NumericComparator::tryCompareDecimal($value, $other);
         if ($numeric !== null) {
             return $numeric;
         }

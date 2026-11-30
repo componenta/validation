@@ -35,7 +35,7 @@ final class Negative implements RuleInterface
 
     public function __invoke(mixed $value): bool
     {
-        $order = NumericComparator::tryCompare($value, 0);
+        $order = NumericComparator::tryCompareDecimal($value, 0);
         return $order !== null && ($this->allowZero ? $order <= 0 : $order < 0);
     }
 
@@ -45,7 +45,7 @@ final class Negative implements RuleInterface
         $violations = [];
         $path = $field->path;
 
-        $order = NumericComparator::tryCompare($value, 0);
+        $order = NumericComparator::tryCompareDecimal($value, 0);
         if ($order === null) {
             $violations[] = new Violation($path, self::NOT_NUMERIC_MESSAGE_ID, [
                 'type' => get_debug_type($value),

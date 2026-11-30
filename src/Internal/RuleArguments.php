@@ -210,7 +210,7 @@ final class RuleArguments
     public static function nativeNumber(string $value): int|float
     {
         $number = NumberParser::tryParse($value);
-        if ($number === null || NumericComparator::compare($number, $value) !== 0) {
+        if ($number === null || NumericComparator::compareDecimal($number, $value) !== 0) {
             throw new InvalidArgumentException('Number cannot be represented exactly as a native value; quote exact decimal strings.');
         }
         return $number;

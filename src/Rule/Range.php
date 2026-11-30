@@ -33,7 +33,7 @@ final class Range implements RuleInterface
         }
         if (($min !== null && !NumericComparator::isNumeric($min))
             || ($max !== null && !NumericComparator::isNumeric($max))
-            || ($min !== null && $max !== null && NumericComparator::compare($min, $max) > 0)) {
+            || ($min !== null && $max !== null && NumericComparator::compareDecimal($min, $max) > 0)) {
             throw new InvalidArgumentException('Numeric range bounds must be valid and ordered.');
         }
     }
@@ -59,8 +59,8 @@ final class Range implements RuleInterface
         if (!NumericComparator::isNumeric($value)) {
             return self::NOT_NUMERIC_MESSAGE_ID;
         }
-        $small = $this->min !== null && NumericComparator::compare($value, $this->min) < 0;
-        $large = $this->max !== null && NumericComparator::compare($value, $this->max) > 0;
+        $small = $this->min !== null && NumericComparator::compareDecimal($value, $this->min) < 0;
+        $large = $this->max !== null && NumericComparator::compareDecimal($value, $this->max) > 0;
         if (!$small && !$large) {
             return null;
         }

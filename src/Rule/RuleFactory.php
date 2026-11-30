@@ -709,7 +709,7 @@ final class RuleFactory implements RuleFactoryInterface
             return $value;
         }
         $parsed = NumberParser::tryParse($value);
-        return $parsed !== null && NumericComparator::compare($parsed, $value) === 0
+        return $parsed !== null && NumericComparator::compareDecimal($parsed, $value) === 0
             ? $parsed
             : $value;
     }
