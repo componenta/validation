@@ -23,7 +23,7 @@ final class MimeType implements RuleInterface
         get => 'mime_type';
     }
 
-    /** @param list<string> $allowed */
+    /** @param list<string|DetectedMimeType> $allowed Exact, parameter-free media types. */
     public function __construct(
         private readonly MimeTypeDetectorInterface $detector,
         array $allowed,
@@ -34,17 +34,27 @@ final class MimeType implements RuleInterface
 
         $types = [];
         foreach ($allowed as $type) {
-            // Only concrete media types are valid in an exact allowlist.
+            // The normalization API intentionally accepts parameters. An
+            // allowlist accepts only bare concrete type/subtype values.
+            if ($type instanceof DetectedMimeType) {
+                if (!$type->parameters->isEmpty()) {
+                    throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
+                }
+                $types[] = $type->value;
+                continue;
+            }
             if (!is_string($type) || DetectedMimeType::tryNormalize($type) !== strtolower($type)) {
                 throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
             }
             $types[] = strtolower($type);
         }
-        $this->allowed = $types;
+        $this->allowed = array_fill_keys($types, true);
+        $this->allowedLabel = implode(', ', $types);
     }
 
-    /** @var non-empty-list<string> */
+    /** @var array<string, true> */
     private readonly array $allowed;
+    private readonly string $allowedLabel;
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
@@ -54,7 +64,7 @@ final class MimeType implements RuleInterface
 
         $mimeType = $this->detect($value);
 
-        return $mimeType !== null && in_array($mimeType, $this->allowed, true);
+        return $mimeType !== null && isset($this->allowed[$mimeType]);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
@@ -80,9 +90,9 @@ final class MimeType implements RuleInterface
         }
 
         $mimeType = $this->detect($value);
-        if ($mimeType === null || !in_array($mimeType, $this->allowed, true)) {
+        if ($mimeType === null || !isset($this->allowed[$mimeType])) {
             $violations[] = new Violation($path, self::INVALID_MIME_TYPE_MESSAGE_ID, [
-                'allowed' => implode(', ', $this->allowed),
+                'allowed' => $this->allowedLabel,
                 'actual' => $mimeType ?? 'unknown',
             ]);
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Internal;
 
+use Componenta\Mime\MimeType;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Validation\Rule\RuleInterface;
@@ -126,8 +127,8 @@ final class RuleArguments
         'password' => [0, []],
         'uploaded_file' => [0, []],
         'file_size' => [1, ['size', '?size']],
-        'mime_type' => [1, [], 'text'],
-        'file' => [0, ['?size'], 'text'],
+        'mime_type' => [1, [], 'mime'],
+        'file' => [0, ['?size'], 'mime'],
         'exists' => [1, ['lookup', 'text']],
         'unique' => [1, ['lookup', 'text']],
     ];
@@ -174,6 +175,7 @@ final class RuleArguments
                 'int' => is_int($value),
                 'key' => is_int($value) || is_string($value),
                 'text', 'field' => is_string($value) && $value !== '',
+                'mime' => $value instanceof MimeType || (is_string($value) && $value !== ''),
                 'date' => (is_string($value) && $value !== '') || $value instanceof DateTimeInterface,
                 'absolute_date' => is_int($value) || (is_string($value) && $value !== '') || $value instanceof DateTimeInterface,
                 'number' => NumericComparator::isNumeric($value),

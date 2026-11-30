@@ -61,6 +61,46 @@ final class MimeRuleContractTest extends TestCase
         }
     }
 
+    public function testNamedAndDirectRulesAcceptConcreteMimeValuesAndCompareExactly(): void
+    {
+        $detector = $this->createStub(MimeTypeDetectorInterface::class);
+        $detector->method('detectMimeType')->willReturn(new DetectedMimeType('TEXT/Plain; charset=UTF-8'));
+        $type = new DetectedMimeType('Text/Plain');
+        $factory = new RuleFactory(detector: $detector);
+        foreach ([
+            new MimeType($detector, [$type, 'application/json']),
+            $factory->createNamed('mime_type', [$type]),
+            $factory->createNamed('file', [null, $type]),
+        ] as $rule) {
+            self::assertTrue(RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment')));
+        }
+
+        $rule = new MimeType($detector, [new DetectedMimeType('text/html'), 'IMAGE/PNG', 'image/png']);
+        $result = RuleHarness::validate($rule, $this->plainTextUpload(), Context::currentPath('attachment'));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertSame(['allowed' => 'text/html, image/png, image/png', 'actual' => 'text/plain'], $result->get('attachment')->placeholders);
+    }
+
+    public function testConfiguredMimeValueParametersAreRejectedBeforeDetection(): void
+    {
+        $detector = $this->createMock(MimeTypeDetectorInterface::class);
+        $detector->expects(self::never())->method('detectMimeType');
+        $type = new DetectedMimeType('text/plain; charset=UTF-8');
+        $factory = new RuleFactory(detector: $detector);
+        foreach ([
+            static fn () => new MimeType($detector, [$type]),
+            static fn () => $factory->createNamed('mime_type', [$type]),
+            static fn () => $factory->createNamed('file', [null, $type]),
+        ] as $create) {
+            try {
+                $create();
+                self::fail('Parameterized MIME type was accepted.');
+            } catch (\InvalidArgumentException $e) {
+                self::assertSame('Invalid MIME type in allowlist.', $e->getMessage());
+            }
+        }
+    }
+
     public function testUndetectedContentIsRejectedWithUnknownActualType(): void
     {
         $detector = $this->createStub(MimeTypeDetectorInterface::class);
