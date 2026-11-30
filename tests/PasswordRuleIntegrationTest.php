@@ -104,7 +104,16 @@ final class PasswordRuleIntegrationTest extends TestCase
             self::assertSame(count(Password::getMessages()), count(array_filter(array_keys($dictionary[$locale]), static fn (string $id): bool => str_starts_with($id, 'validation.password.'))));
             $context = Context::locale($locale)->withCurrentPath('password')->withMessageFormatter($formatter);
             $result = RuleHarness::validate($rule, 'secret', $context);
-            $expected = array_map(static fn (PasswordViolation $v): array => ['validation.password.' . $v->value, []], $violations);
+            $expected = array_map(static fn (PasswordViolation $v): array => [match ($v->name) {
+                'TooShort' => Password::TOO_SHORT_MESSAGE_ID,
+                'TooLong' => Password::TOO_LONG_MESSAGE_ID,
+                'TooManyBytes' => Password::TOO_MANY_BYTES_MESSAGE_ID,
+                'InvalidEncoding' => Password::INVALID_ENCODING_MESSAGE_ID,
+                'ContainsNullByte' => Password::CONTAINS_NULL_BYTE_MESSAGE_ID,
+                'Blocklisted' => Password::BLOCKLISTED_MESSAGE_ID,
+                'InsufficientStrength' => Password::INSUFFICIENT_STRENGTH_MESSAGE_ID,
+                default => Password::INVALID_PASSWORD_MESSAGE_ID,
+            }, []], $violations);
             self::assertSame($expected, $this->messages($result, 'password', $context));
             $formatted = $result->toArray()['password'];
             self::assertCount(count($violations), $formatted);

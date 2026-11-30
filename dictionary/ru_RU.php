@@ -153,6 +153,7 @@ return [
     'validation.password.contains_null_byte' => 'Пароль не должен содержать нулевой байт.',
     'validation.password.blocklisted' => 'Выберите пароль, который не является распространённым, предсказуемым или скомпрометированным.',
     'validation.password.insufficient_strength' => 'Пароль недостаточно стойкий.',
+    'validation.password.invalid' => 'Пароль не соответствует настроенной политике безопасности.',
 
     // Database
     'validation.exists' => 'Выбранное значение для :attribute не существует.',

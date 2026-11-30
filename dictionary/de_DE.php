@@ -136,6 +136,7 @@ return [
     "validation.password.contains_null_byte" => "Das Passwort darf kein Nullbyte enthalten.",
     "validation.password.blocklisted" => "Wählen Sie ein Passwort, das nicht häufig, vorhersehbar oder kompromittiert ist.",
     "validation.password.insufficient_strength" => "Das Passwort ist nicht stark genug.",
+    "validation.password.invalid" => "Das Passwort entspricht nicht der konfigurierten Richtlinie.",
     "validation.exists" => "Das ausgewählte :attribute existiert nicht.",
     "validation.unique" => "Das :attribute ist bereits vergeben.",
     'validation.accepted.not_accepted' => 'Der Wert muss akzeptiert werden.',

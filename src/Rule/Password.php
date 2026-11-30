@@ -24,6 +24,8 @@ final class Password implements RuleInterface
     public const string BLOCKLISTED_MESSAGE_ID = 'validation.password.blocklisted';
     public const string INSUFFICIENT_STRENGTH_MESSAGE_ID = 'validation.password.insufficient_strength';
 
+    public const string INVALID_PASSWORD_MESSAGE_ID = 'validation.password.invalid';
+
     public string $name {
         get => 'password';
     }
@@ -74,6 +76,7 @@ final class Password implements RuleInterface
             PasswordViolation::ContainsNullByte => self::CONTAINS_NULL_BYTE_MESSAGE_ID,
             PasswordViolation::Blocklisted => self::BLOCKLISTED_MESSAGE_ID,
             PasswordViolation::InsufficientStrength => self::INSUFFICIENT_STRENGTH_MESSAGE_ID,
+            default => self::INVALID_PASSWORD_MESSAGE_ID,
         };
     }
 
@@ -88,6 +91,7 @@ final class Password implements RuleInterface
             self::CONTAINS_NULL_BYTE_MESSAGE_ID => 'Password must not contain a null byte.',
             self::BLOCKLISTED_MESSAGE_ID => 'Choose a password that is not common, expected or compromised.',
             self::INSUFFICIENT_STRENGTH_MESSAGE_ID => 'Password is not strong enough.',
+            self::INVALID_PASSWORD_MESSAGE_ID => 'Password does not satisfy the configured policy.',
         ];
     }
 }

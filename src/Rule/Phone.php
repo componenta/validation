@@ -54,6 +54,9 @@ final class Phone implements RuleInterface
                 'region' => $this->region ?? 'international',
                 ...($failure->parseError === null ? [] : ['error' => $failure->parseError]),
             ]),
+            default => $this->failure($field, self::INVALID_PHONE_MESSAGE_ID, [
+                'region' => $this->region ?? 'international',
+            ]),
         };
     }
 

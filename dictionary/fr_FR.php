@@ -136,6 +136,7 @@ return [
     "validation.password.contains_null_byte" => "Le mot de passe ne doit pas contenir d’octet nul.",
     "validation.password.blocklisted" => "Choisissez un mot de passe qui ne soit ni courant, ni prévisible, ni compromis.",
     "validation.password.insufficient_strength" => "Le mot de passe n’est pas assez robuste.",
+    "validation.password.invalid" => "Le mot de passe ne respecte pas la politique configurée.",
     "validation.exists" => "Le :attribute sélectionné n'existe pas.",
     "validation.unique" => "Le :attribute a déjà été pris.",
     'validation.accepted.not_accepted' => 'La valeur doit être acceptée.',

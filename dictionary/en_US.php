@@ -136,6 +136,7 @@ return [
     "validation.password.contains_null_byte" => "Password must not contain a null byte.",
     "validation.password.blocklisted" => "Choose a password that is not common, expected or compromised.",
     "validation.password.insufficient_strength" => "Password is not strong enough.",
+    "validation.password.invalid" => "Password does not satisfy the configured policy.",
     "validation.exists" => "The selected :attribute does not exist.",
     "validation.unique" => "The :attribute has already been taken.",
     "validation.is_boolean.not_boolean" => "The value must be a boolean.",

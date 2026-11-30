@@ -136,6 +136,7 @@ return [
     "validation.password.contains_null_byte" => "La contraseña no debe contener un byte nulo.",
     "validation.password.blocklisted" => "Elija una contraseña que no sea común, predecible ni comprometida.",
     "validation.password.insufficient_strength" => "La contraseña no es lo suficientemente segura.",
+    "validation.password.invalid" => "La contraseña no cumple la política configurada.",
     "validation.exists" => "El :attribute seleccionado no existe.",
     "validation.unique" => "El :attribute ya ha sido tomado.",
 
