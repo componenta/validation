@@ -90,7 +90,7 @@ final class Walker implements WalkerInterface
             $concrete = $parentPath?->child($field) ?? FieldPath::fromSegments([$field]);
             $path = (string) $concrete;
             $visit($path);
-            $rule = $this->resolveRule($path, $rules, $matcher);
+            $rule = $this->resolveRule($concrete, $rules, $matcher);
             $yieldedPaths[$path] = true;
 
             // Containers that only lead to descendant rules are traversal nodes,
@@ -98,7 +98,7 @@ final class Walker implements WalkerInterface
             // SKIP_MISSING_RULES=false behavior for paths such as items.*.sku.
             if ($rule !== null
                 || !is_array($value)
-                || !($matcher ??= new RulePathMatcher($rules))->hasDescendant($path)
+                || !($matcher ??= new RulePathMatcher($rules))->hasDescendant($concrete)
             ) {
                 yield new Target(FieldValue::fromSnapshot($concrete, $value), $rule);
             }
@@ -190,7 +190,7 @@ final class Walker implements WalkerInterface
         $yieldedPaths[$missingPath] = true;
         yield new Target(
             FieldValue::missing($missing),
-            $this->resolveRule($missingPath, $rules, $matcher),
+            $this->resolveRule($missing, $rules, $matcher),
         );
     }
 
@@ -198,12 +198,12 @@ final class Walker implements WalkerInterface
      * @param RuleCollectorInterface<RuleInterface> $rules
      */
     private function resolveRule(
-        string $path,
+        FieldPath $path,
         RuleCollectorInterface $rules,
         ?RulePathMatcher &$matcher,
     ): ?RuleInterface {
-        if ($rules->has($path)) {
-            return $rules->get($path);
+        if ($rules->has($path->value)) {
+            return $rules->get($path->value);
         }
 
         $matcher ??= new RulePathMatcher($rules);

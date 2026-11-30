@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Internal;
 
+use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Rule\RuleCollectorInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Rules;
@@ -34,7 +35,7 @@ final class RulePathMatcher
         return $this->segments[$pattern] ??= PathSyntax::parse($pattern, true);
     }
 
-    public function resolveWildcard(string $path): ?RuleInterface
+    public function resolveWildcard(FieldPath $path): ?RuleInterface
     {
         // Only the built-in collection guarantees stable rule membership for the entire walk.
         $index = $this->rules instanceof Rules ? ($this->wildcardsByDepth ??= $this->indexWildcards()) : null;
@@ -42,7 +43,7 @@ final class RulePathMatcher
             return null;
         }
 
-        $pathSegments = PathSyntax::parse($path);
+        $pathSegments = $path->segments;
         $depth = count($pathSegments);
         $candidates = $index === null ? $this->rules->toArray() : ($index[$depth] ?? []);
         if ($index !== null && count($candidates) > self::MAX_LINEAR_CANDIDATES) {
@@ -76,9 +77,9 @@ final class RulePathMatcher
         return $best;
     }
 
-    public function hasDescendant(string $path): bool
+    public function hasDescendant(FieldPath $path): bool
     {
-        $pathSegments = PathSyntax::parse($path);
+        $pathSegments = $path->segments;
         if ($this->rules instanceof Rules) {
             return ($this->descendants ??= $this->indexDescendants())->hasDescendant($pathSegments);
         }

@@ -121,7 +121,7 @@ final class TraversalContractTest extends TestCase
     {
         // Exercise literal stars, dots, empty and integer-looking segments
         // without deriving the expected answer from the production parser.
-        $alphabet = ['a', 'b', '*', 'a.b', '', '0', '01'];
+        $alphabet = ['a', 'b', '*', 'a.b', 'a\\b', '', '0', '01'];
         $patterns = [
             ['a', 'b'],
             ['a', null, 'a.b'],
@@ -160,9 +160,9 @@ final class TraversalContractTest extends TestCase
                         break;
                     }
                 }
-                $path = FieldPath::fromSegments($prefix)->value;
-                self::assertSame($expected, $stable->hasDescendant($path), $path);
-                self::assertSame($expected, $external->hasDescendant($path), $path);
+                $path = FieldPath::fromSegments($prefix);
+                self::assertSame($expected, $stable->hasDescendant($path), $path->value);
+                self::assertSame($expected, $external->hasDescendant($path), $path->value);
             }
         }
     }
@@ -225,7 +225,7 @@ final class TraversalContractTest extends TestCase
                             }
                         }
                         foreach ($matchers as $matcher) {
-                            self::assertSame($best, $matcher->resolveWildcard($encode($path)), $encode($path));
+                            self::assertSame($best, $matcher->resolveWildcard(FieldPath::fromSegments($path)), $encode($path));
                         }
                     }
                 }

@@ -6,6 +6,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Componenta\Validation\Context;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\History;
 use Componenta\Validation\Internal\RulePathMatcher;
@@ -128,6 +129,7 @@ foreach ([100, 1000, 10000] as $size) {
 
 // A separate matcher workload measures the cost of a large schema without
 // conflating it with missing-target expansion or rule evaluation.
+// Concrete paths are prepared outside timing, as Walker already owns them.
 $wildcardRules = [];
 $required = new Required();
 for ($i = 0; $i < 1000; ++$i) {
@@ -137,7 +139,7 @@ $collection = new Rules($wildcardRules);
 foreach ([1000, 10000] as $size) {
     $paths = [];
     for ($i = 0; $i < $size; ++$i) {
-        $paths[] = 'rows.' . $i . '.f' . ($i % 1000);
+        $paths[] = FieldPath::fromSegments(['rows', $i, 'f' . ($i % 1000)]);
     }
     measure('many wildcard matches', $size, static function () use ($collection, $paths, $required): void {
         $matcher = new RulePathMatcher($collection);
@@ -146,7 +148,7 @@ foreach ([1000, 10000] as $size) {
                 throw new RuntimeException('Incorrect wildcard match.');
             }
         }
-        if ($matcher->resolveWildcard('other.0.f0') !== null) {
+        if ($matcher->resolveWildcard(FieldPath::fromString('other.0.f0')) !== null) {
             throw new RuntimeException('Unrelated path matched a wildcard.');
         }
     });
