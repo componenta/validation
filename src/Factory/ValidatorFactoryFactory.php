@@ -14,10 +14,24 @@ class ValidatorFactoryFactory
 {
     public function __invoke(ContainerInterface $container): ValidatorFactory
     {
-        return new ValidatorFactory(
-            $container,
-            $container->has(RuleFactoryInterface::class) ? $container->get(RuleFactoryInterface::class) : new RuleFactory(),
-            $container->has(WalkerInterface::class) ? $container->get(WalkerInterface::class) : new Walker(),
-        );
+        $rules = $container->has(RuleFactoryInterface::class)
+            ? $container->get(RuleFactoryInterface::class)
+            : new RuleFactory();
+        if (!$rules instanceof RuleFactoryInterface) {
+            throw new \InvalidArgumentException(sprintf(
+                '%s service must implement %s.', RuleFactoryInterface::class, RuleFactoryInterface::class,
+            ));
+        }
+
+        $walker = $container->has(WalkerInterface::class)
+            ? $container->get(WalkerInterface::class)
+            : new Walker();
+        if (!$walker instanceof WalkerInterface) {
+            throw new \InvalidArgumentException(sprintf(
+                '%s service must implement %s.', WalkerInterface::class, WalkerInterface::class,
+            ));
+        }
+
+        return new ValidatorFactory($container, $rules, $walker);
     }
 }

@@ -20,11 +20,21 @@ final readonly class MessageFormatterFactory
 {
     public function __invoke(ContainerInterface $container): MessageFormatter
     {
-        /** @var Config $config */
-        $config = $container->get(Config::class);
-
         if ($container->has(DictionaryInterface::class)) {
-            return new MessageFormatter($container->get(DictionaryInterface::class));
+            $dictionary = $container->get(DictionaryInterface::class);
+            if (!$dictionary instanceof DictionaryInterface) {
+                throw new \InvalidArgumentException(sprintf(
+                    '%s service must implement %s.',
+                    DictionaryInterface::class,
+                    DictionaryInterface::class,
+                ));
+            }
+            return new MessageFormatter($dictionary);
+        }
+
+        $config = $container->get(Config::class);
+        if (!$config instanceof Config) {
+            throw new \InvalidArgumentException('Validation formatter requires a Config service.');
         }
 
         $messages = $config->array(ConfigKey::DICTIONARY, []);

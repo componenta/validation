@@ -17,25 +17,28 @@ final readonly class RuleFactoryFactory
 {
     public function __invoke(ContainerInterface $container): RuleFactory
     {
-        $hasDatabase = $container->has(DatabaseInterface::class);
-        $database = $hasDatabase ? $container->get(DatabaseInterface::class) : null;
-        $hasDetector = $container->has(MimeTypeDetectorInterface::class);
-        $detector = $hasDetector ? $container->get(MimeTypeDetectorInterface::class) : null;
-
-        if ($hasDatabase && !$database instanceof DatabaseInterface) {
-            throw new \InvalidArgumentException(sprintf(
-                '%s service must implement %s.',
-                DatabaseInterface::class,
-                DatabaseInterface::class,
-            ));
+        $database = null;
+        if ($container->has(DatabaseInterface::class)) {
+            $database = $container->get(DatabaseInterface::class);
+            if (!$database instanceof DatabaseInterface) {
+                throw new \InvalidArgumentException(sprintf(
+                    '%s service must implement %s.',
+                    DatabaseInterface::class,
+                    DatabaseInterface::class,
+                ));
+            }
         }
 
-        if ($hasDetector && !$detector instanceof MimeTypeDetectorInterface) {
-            throw new \InvalidArgumentException(sprintf(
-                '%s service must implement %s.',
-                MimeTypeDetectorInterface::class,
-                MimeTypeDetectorInterface::class,
-            ));
+        $detector = null;
+        if ($container->has(MimeTypeDetectorInterface::class)) {
+            $detector = $container->get(MimeTypeDetectorInterface::class);
+            if (!$detector instanceof MimeTypeDetectorInterface) {
+                throw new \InvalidArgumentException(sprintf(
+                    '%s service must implement %s.',
+                    MimeTypeDetectorInterface::class,
+                    MimeTypeDetectorInterface::class,
+                ));
+            }
         }
 
         $passwordValidator = null;
