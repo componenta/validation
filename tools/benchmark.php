@@ -95,6 +95,15 @@ foreach ([100, 1000, 10000] as $size) {
             }
         }
     });
+    $length = $factory->createNamed('length', [2, 4]);
+    measure('length predicate reuse', $size, static function () use ($length, $size): void {
+        for ($i = 0; $i < $size; ++$i) {
+            requireSuccess($length('é中'));
+            if ($length('é') || $length('abcdef')) {
+                throw new RuntimeException('Length predicate lost a bound.');
+            }
+        }
+    });
     measure('nested declaration', $size, static function () use ($size, $factory): void {
         for ($i = 0; $i < $size; ++$i) {
             $rule = $factory->createRule('allof(required,oneof(regex("~^ok$~D"),length(3,5)))');

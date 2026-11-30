@@ -74,36 +74,46 @@ final class Length implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        $length = self::observe($value);
-        return is_int($length) && $this->boundFailure($length) === null;
+        return $this->failure($value) === null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $length = self::observe($field->value);
-        if (!is_int($length)) {
+        $failure = $this->failure($field->value);
+        if ($failure === null) {
+            return true;
+        }
+        if (is_string($failure)) {
             return new Violations(new Violation(
                 $field->path,
-                $length,
-                $length === self::NOT_STRING_MESSAGE_ID ? ['type' => get_debug_type($field->value)] : [],
+                $failure,
+                $failure === self::NOT_STRING_MESSAGE_ID ? ['type' => get_debug_type($field->value)] : [],
             ));
         }
 
-        $id = $this->boundFailure($length);
-        if ($id === null) {
-            return true;
-        }
-
+        // Bounds are already known to have failed. Select diagnostics from
+        // the configured shape, without measuring or comparing again.
+        $id = match (true) {
+            $this->min === null => self::TOO_LONG_MESSAGE_ID,
+            $this->max === null => self::TOO_SHORT_MESSAGE_ID,
+            $this->min === $this->max => self::EXACT_MESSAGE_ID,
+            default => self::OUT_OF_RANGE_MESSAGE_ID,
+        };
         return new Violations(new Violation($field->path, $id, match ($id) {
-            self::EXACT_MESSAGE_ID => ['expected' => $this->min, 'actual' => $length],
-            self::OUT_OF_RANGE_MESSAGE_ID => ['min' => $this->min, 'max' => $this->max, 'actual' => $length],
-            self::TOO_SHORT_MESSAGE_ID => ['min' => $this->min, 'actual' => $length],
-            self::TOO_LONG_MESSAGE_ID => ['max' => $this->max, 'actual' => $length],
+            self::EXACT_MESSAGE_ID => ['expected' => $this->min, 'actual' => $failure],
+            self::OUT_OF_RANGE_MESSAGE_ID => ['min' => $this->min, 'max' => $this->max, 'actual' => $failure],
+            self::TOO_SHORT_MESSAGE_ID => ['min' => $this->min, 'actual' => $failure],
+            self::TOO_LONG_MESSAGE_ID => ['max' => $this->max, 'actual' => $failure],
         }));
     }
 
-    /** @return int<0, max>|self::NOT_STRING_MESSAGE_ID|self::INVALID_ENCODING_MESSAGE_ID */
-    private static function observe(#[\SensitiveParameter] mixed $value): int|string
+    /**
+     * Null on success; a message ID on invalid input; the observed code-point
+     * count on a bound failure. Only failures need diagnostic classification.
+     *
+     * @return int<0, max>|self::NOT_STRING_MESSAGE_ID|self::INVALID_ENCODING_MESSAGE_ID|null
+     */
+    private function failure(#[\SensitiveParameter] mixed $value): int|string|null
     {
         if (!is_string($value)) {
             return self::NOT_STRING_MESSAGE_ID;
@@ -111,20 +121,10 @@ final class Length implements RuleInterface
         if (!mb_check_encoding($value, 'UTF-8')) {
             return self::INVALID_ENCODING_MESSAGE_ID;
         }
-        return mb_strlen($value, 'UTF-8');
-    }
-
-    /** @return self::EXACT_MESSAGE_ID|self::OUT_OF_RANGE_MESSAGE_ID|self::TOO_SHORT_MESSAGE_ID|self::TOO_LONG_MESSAGE_ID|null */
-    private function boundFailure(int $length): ?string
-    {
-        $tooShort = $this->min !== null && $length < $this->min;
-        $tooLong = $this->max !== null && $length > $this->max;
-        if (!$tooShort && !$tooLong) {
-            return null;
-        }
-        if ($this->min !== null && $this->max !== null) {
-            return $this->min === $this->max ? self::EXACT_MESSAGE_ID : self::OUT_OF_RANGE_MESSAGE_ID;
-        }
-        return $tooShort ? self::TOO_SHORT_MESSAGE_ID : self::TOO_LONG_MESSAGE_ID;
+        $length = mb_strlen($value, 'UTF-8');
+        return ($this->min !== null && $length < $this->min)
+            || ($this->max !== null && $length > $this->max)
+            ? $length
+            : null;
     }
 }
