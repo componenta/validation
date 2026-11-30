@@ -135,7 +135,7 @@ final class RuleDiagnosticParityTest extends TestCase
         ];
 
         yield 'timezone identifier' => [
-            new Timezone(), 'timezone', ['UTC', 'Europe/Stockholm', 'US/Eastern'],
+            new Timezone(), 'timezone', ['UTC', 'Europe/Stockholm'],
             array_map(static fn ($value): array => [$value, 'validation.timezone.invalid', []],
                 ['utc', 'europe/Stockholm', '+02:00', 'invalid/zone', '', null, 0]),
             'validation.timezone.invalid',
@@ -170,6 +170,25 @@ final class RuleDiagnosticParityTest extends TestCase
                 ['not a URL', 'validation.url.invalid', []], [42, 'validation.url.not_string', ['type' => 'int']]],
             'validation.url.not_string', ['type' => 'null'],
         ];
+    }
+
+    public function testHistoricalTimezoneAliasesFollowTheInstalledDatabase(): void
+    {
+        $known = \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC);
+        $rule = new Timezone();
+        $validator = new Validator(['input' => $rule]);
+        // System tzdata distributions need not ship the same historical aliases.
+        foreach (['US/Eastern', 'US/Pacific', 'Asia/Calcutta', 'Europe/Kiev'] as $alias) {
+            $expected = in_array($alias, $known, true);
+            self::assertSame($expected, $rule($alias), $alias);
+            $result = $validator->validate(['input' => $alias]);
+            if ($expected) {
+                self::assertTrue($result);
+            } else {
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertSame([['input', ['input'], 'validation.timezone.invalid', []]], RuleHarness::metadata($result));
+            }
+        }
     }
 
     #[DataProvider('dateBounds')]
