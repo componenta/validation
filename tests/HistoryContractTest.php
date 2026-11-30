@@ -13,6 +13,7 @@ use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
 use LogicException;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 
 final class HistoryContractTest extends TestCase
@@ -33,6 +34,58 @@ final class HistoryContractTest extends TestCase
         self::assertSame([], $changed->fields);
         self::assertNull($changed->lastField);
         self::assertSame('replacement', $changed->lastRule);
+    }
+
+    public function testPersistentHistoryAcrossBalancedTreeBoundariesMatchesIndependentLists(): void
+    {
+        $history = new History(['initial'], ['first', 'first']);
+        $rules = ['initial'];
+        $fields = ['first', 'first'];
+        $saved = [];
+        for ($i = 0; $i < 1024; ++$i) {
+            $rule = 'r' . ($i % 11);
+            $field = 'f' . $i;
+            $history = $history->withProcessed($field, $rule);
+            $rules[] = $rule;
+            $fields[] = $field;
+            if ($i < 64 || $i % 31 === 0) {
+                $saved[] = [$history, $rules, $fields];
+            }
+            self::assertSame($rule, $history->lastRule);
+            self::assertSame($field, $history->lastField);
+        }
+
+        self::assertSame($rules, $history->rules);
+        self::assertSame($fields, $history->fields);
+        foreach ($saved as [$snapshot, $expectedRules, $expectedFields]) {
+            self::assertSame($expectedRules, $snapshot->rules);
+            self::assertSame($expectedFields, $snapshot->fields);
+            $branch = $snapshot->withRules(['reset'])->withProcessed('branch', 'next');
+            self::assertSame(['reset', 'next'], $branch->rules);
+            self::assertSame([...$expectedFields, 'branch'], $branch->fields);
+            self::assertSame($expectedRules, $snapshot->rules);
+        }
+    }
+
+    #[RunInSeparateProcess]
+    public function testLargeHistoryCanBeReleasedWithoutRecursingThroughEveryEntry(): void
+    {
+        $history = new History(['seed'], ['first']);
+        $saved = null;
+        for ($i = 0; $i < 250000; ++$i) {
+            $history = $history->withProcessed((string) $i, 'required');
+            if ($i === 99999) {
+                $saved = $history;
+            }
+        }
+
+        self::assertCount(250001, $history->fields);
+        self::assertSame('249999', $history->lastField);
+        self::assertSame('first', $history->fields[0]);
+        self::assertSame('99999', $saved->lastField);
+        self::assertCount(100001, $saved->rules);
+        unset($history, $saved);
+        self::assertTrue(true, 'Large persistent histories were released without terminating PHP.');
     }
 
     public function testReferencesAndReturnedArraysCannotMutateHistory(): void

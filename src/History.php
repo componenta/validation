@@ -29,11 +29,11 @@ final class History
     }
 
     public ?string $lastRule {
-        get => $this->ruleTail?->value;
+        get => $this->ruleTail?->tree->value;
     }
 
     public ?string $lastField {
-        get => $this->fieldTail?->value;
+        get => $this->fieldTail?->tree->value;
     }
 
     /** @param list<string> $rules
@@ -73,8 +73,8 @@ final class History
     public function withProcessed(string $field, string $rule): self
     {
         $next = clone $this;
-        $next->ruleTail = new HistoryEntry($rule, $this->ruleTail);
-        $next->fieldTail = new HistoryEntry($field, $this->fieldTail);
+        $next->ruleTail = HistoryEntry::append($rule, $this->ruleTail);
+        $next->fieldTail = HistoryEntry::append($field, $this->fieldTail);
         return $next;
     }
 
@@ -89,7 +89,7 @@ final class History
             if (!is_string($value)) {
                 throw new InvalidArgumentException('History requires a list of strings.');
             }
-            $tail = new HistoryEntry($value, $tail);
+            $tail = HistoryEntry::append($value, $tail);
         }
         return $tail;
     }
@@ -99,7 +99,7 @@ final class History
     {
         $values = [];
         for ($entry = $tail; $entry !== null; $entry = $entry->previous) {
-            $values[] = $entry->value;
+            $entry->tree->appendNewestFirst($values);
         }
         return array_reverse($values);
     }
