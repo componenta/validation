@@ -40,10 +40,12 @@ final class RegressionTest extends TestCase
     {
         $rule = new OneOf(new Email(), new Url());
 
-        self::assertTrue(RuleHarness::validate($rule, 
+        $field = \Componenta\Validation\Field\FieldValue::present(
+            \Componenta\Validation\Field\FieldPath::fromString('url'),
             'https://example.com',
-            new ValidationOptions(stopOnFirstFailure: true),
-        ));
+        );
+        $context = new \Componenta\Validation\RuleContext(stopOnFirstFailure: true);
+        self::assertTrue($context->evaluate($rule, $field));
     }
 
     public function testCompositesSupportValidateOnlyCustomRules(): void
