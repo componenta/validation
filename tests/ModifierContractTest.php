@@ -147,4 +147,38 @@ final class ModifierContractTest extends TestCase
         $rule = $attribute->buildRule($factory);
         self::assertInstanceOf(Required::class, $rule);
     }
+
+    public function testArrayOfStopsBeforeEvaluatingAnotherItemOnlyInStopFirstMode(): void
+    {
+        $child = new class implements RuleInterface {
+            public string $name { get => 'recorded'; }
+            public array $paths = [];
+
+            public function validate(FieldValue $field, RuleContext $context): true|Violations
+            {
+                $this->paths[] = $field->path->value;
+                if ($field->value === 'ok') {
+                    return true;
+                }
+                return new Violations(new \Componenta\Validation\Error\Violation($field->path, 'custom.rejected'));
+            }
+        };
+        $validator = new Validator(['items' => new \Componenta\Validation\Rule\ArrayOf($child)]);
+        $data = ['items' => ['ok' => 'ok', 'a.b' => 'bad', '*' => 'bad']];
+        $result = $validator->validate($data);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['items.ok', 'items.a\\.b', 'items.\\*'], $child->paths);
+        self::assertSame([
+            ['items.a\\.b', ['items', 'a.b'], 'custom.rejected', []],
+            ['items.\\*', ['items', '*'], 'custom.rejected', []],
+        ], RuleHarness::metadata($result));
+
+        $child->paths = [];
+        $result = $validator->validate($data, new \Componenta\Validation\ValidationOptions(stopOnFirstFailure: true));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['items.ok', 'items.a\\.b'], $child->paths);
+        self::assertSame([
+            ['items.a\\.b', ['items', 'a.b'], 'custom.rejected', []],
+        ], RuleHarness::metadata($result));
+    }
 }

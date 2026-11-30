@@ -119,4 +119,30 @@ final class RuntimeBoundaryContractTest extends TestCase
         self::assertSame(['required' => $rule], $walker->observedRules);
         self::assertSame(1, $walker->advances);
     }
+
+    public function testEmptySchemaIsRejectedBeforeReadingClockOrInput(): void
+    {
+        $clock = $this->createMock(\Psr\Clock\ClockInterface::class);
+        $clock->expects(self::never())->method('now');
+        $input = (static function (): iterable {
+            throw new LogicException('Empty schema consumed the input.');
+            yield 'field' => 1;
+        })();
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('No validation rules provided.');
+        (new Validator([], clock: $clock))->validate($input);
+    }
+
+    public function testUnknownFieldHandlingUsesTheExplicitRunOption(): void
+    {
+        $rule = new Required();
+        $validator = new Validator(['known' => $rule]);
+        $data = ['unknown' => 'present', 'known' => 'present'];
+        self::assertTrue($validator->validate($data));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("No rule defined for field 'unknown'");
+        $validator->validate($data, new ValidationOptions(skipUnknownFields: false));
+    }
 }
