@@ -10,11 +10,11 @@ final class RuleComposer
 {
     public static function all(RuleInterface ...$rules): RuleInterface
     {
-        return match (count($rules)) {
-            0 => throw new InvalidArgumentException('At least one validation rule is required.'),
-            1 => $rules[0],
-            default => new AllOf(...$rules),
-        };
+        if ($rules === []) {
+            throw new InvalidArgumentException('At least one validation rule is required.');
+        }
+        $rules = array_values($rules);
+        return count($rules) === 1 ? $rules[0] : new AllOf(...$rules);
     }
 
     private function __construct() {}
