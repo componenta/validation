@@ -26,4 +26,18 @@ final class RuleHarness
     {
         return MessageFormatter::fromDefaults()->formatAll($violations, 'en_US');
     }
+
+    /** @return list<array{string, list<string>, string, array<string, scalar|null>}> */
+    public static function metadata(Violations $violations): array
+    {
+        return array_map(
+            static fn ($violation): array => [
+                $violation->path->value,
+                $violation->path->segments,
+                $violation->messageId,
+                $violation->parameters,
+            ],
+            $violations->items,
+        );
+    }
 }

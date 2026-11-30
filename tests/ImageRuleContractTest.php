@@ -184,7 +184,15 @@ final class ImageRuleContractTest extends TestCase
         }
     }
 
-    public function testInvalidConstraintsFailAtConstruction(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidConstraints')]
+    public function testInvalidConstraintsFailAtConstruction(string $definition): void
+    {
+        $factory = new RuleFactory();
+        $this->expectException(\InvalidArgumentException::class);
+        $factory->createRule($definition);
+    }
+
+    public static function invalidConstraints(): iterable
     {
         foreach ([
             'image_dimensions(null)', 'image_dimensions(0)', 'image_dimensions(2,1)',
@@ -193,12 +201,7 @@ final class ImageRuleContractTest extends TestCase
             'image_dimensions(null,null,null,null,0)', 'image_dimensions(null,null,null,null,-1)',
             'image_dimensions(null,null,null,null,null)',
         ] as $definition) {
-            try {
-                (new RuleFactory())->createRule($definition);
-                self::fail('Invalid constraints accepted.');
-            } catch (\InvalidArgumentException) {
-                self::assertTrue(true);
-            }
+            yield [$definition];
         }
     }
 

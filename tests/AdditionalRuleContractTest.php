@@ -121,15 +121,23 @@ final class AdditionalRuleContractTest extends TestCase
         self::assertSame('validation.required', $result->groupByPath()['items.1.value'][0]->messageId);
     }
 
-    public function testInvalidLiteralAndStringConfigurationsAreRejected(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidDeclarations')]
+    public function testInvalidLiteralAndStringConfigurationsAreRejected(string $definition, string $message): void
     {
-        foreach (['starts_with("")', 'ends_with()', 'contains(1)', 'ascii(true)', 'literal()', 'literal(required)', 'required_unless("state")', 'prohibited_unless("state",null,true)'] as $definition) {
-            try {
-                (new RuleFactory())->createRule($definition);
-                self::fail('Accepted invalid definition: ' . $definition);
-            } catch (InvalidArgumentException) {
-                self::assertTrue(true);
-            }
-        }
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        (new RuleFactory())->createRule($definition);
+    }
+
+    public static function invalidDeclarations(): iterable
+    {
+        yield 'empty prefix' => ['starts_with("")', 'Invalid argument 1 for starts_with.'];
+        yield 'missing suffix' => ['ends_with()', 'Invalid number of arguments for ends_with.'];
+        yield 'nonstring substring' => ['contains(1)', 'Invalid argument 1 for contains.'];
+        yield 'unexpected ASCII argument' => ['ascii(true)', 'Invalid number of arguments for ascii.'];
+        yield 'missing literal' => ['literal()', 'Invalid number of arguments for literal.'];
+        yield 'rule instead of literal' => ['literal(required)', 'Invalid argument 1 for literal.'];
+        yield 'missing condition operand' => ['required_unless("state")', 'Invalid number of arguments for required_unless.'];
+        yield 'extra condition operand' => ['prohibited_unless("state",null,true)', 'Invalid number of arguments for prohibited_unless.'];
     }
 }

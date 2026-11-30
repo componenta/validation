@@ -70,23 +70,37 @@ final class CollectionRuleContractTest extends TestCase
         self::assertSame(['items.0.value'], array_keys($result->groupByPath()));
     }
 
-    public function testInvalidConfigurationDoesNotSilentlySucceed(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidConfigurations')]
+    public function testInvalidConfigurationDoesNotSilentlySucceed(string $kind, array $arguments, string $message): void
     {
-        foreach ([
-            fn () => new RequiredKeys([]),
-            fn () => new RequiredKeys([1, '1']),
-            fn () => new AllowedKeys([true]),
-            fn () => (new RuleFactory())->createNamed('required_with_all', []),
-            fn () => (new RuleFactory())->createNamed('required_with_all', ['a', 'a']),
-            fn () => (new RuleFactory())->createNamed('required_with_all', ['a', null]),
-            fn () => (new Validator(['value' => (new RuleFactory())->createNamed('required_with_all', ['value'])]))->validate(['value' => 'ok']),
-        ] as $call) {
-            try {
-                $call();
-                self::fail('Invalid configuration accepted.');
-            } catch (InvalidArgumentException) {
-                self::assertTrue(true);
-            }
-        }
+        $factory = new RuleFactory();
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        match ($kind) {
+            'required_keys' => new RequiredKeys($arguments),
+            'allowed_keys' => new AllowedKeys($arguments),
+            default => $factory->createNamed('required_with_all', $arguments),
+        };
+    }
+
+    public static function invalidConfigurations(): iterable
+    {
+        yield 'empty required keys' => ['required_keys', [], 'At least one key is required.'];
+        yield 'coercing duplicate' => ['required_keys', [1, '1'], 'Duplicate array key.'];
+        yield 'boolean key' => ['allowed_keys', [true], 'Array keys must be integers or strings.'];
+        yield 'empty conditions' => ['condition', [], 'Invalid number of arguments for required_with_all.'];
+        yield 'duplicate condition' => ['condition', ['a', 'a'], 'Duplicate field reference.'];
+        yield 'null field reference' => ['condition', ['a', null], 'Invalid argument 2 for required_with_all.'];
+    }
+
+    public function testSelfReferenceFailsAtResolutionRatherThanConstruction(): void
+    {
+        $rule = (new RuleFactory())->createNamed('required_with_all', ['value']);
+        $validator = new Validator(['value' => $rule]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Related fields must resolve to distinct other fields.');
+        $validator->validate(['value' => 'ok']);
     }
 }

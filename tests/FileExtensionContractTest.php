@@ -41,15 +41,18 @@ final class FileExtensionContractTest extends TestCase
         self::assertFalse((new FileExtension('png'))($upload));
     }
 
-    public function testInvalidConfigurationIsRejected(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidExtensions')]
+    public function testInvalidConfigurationIsRejected(string $extension): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('File extensions must be non-empty ASCII alphanumeric strings without a dot.');
+        new FileExtension($extension);
+    }
+
+    public static function invalidExtensions(): iterable
     {
         foreach (['', '.png', '*', 'tar.gz', 'png ', 'a/b'] as $extension) {
-            try {
-                new FileExtension($extension);
-                self::fail('Invalid extension accepted.');
-            } catch (\InvalidArgumentException) {
-                self::assertTrue(true);
-            }
+            yield [$extension];
         }
     }
 

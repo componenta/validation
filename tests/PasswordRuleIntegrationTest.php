@@ -159,20 +159,23 @@ final class PasswordRuleIntegrationTest extends TestCase
         $factory->createRule('password');
     }
 
-    public function testOldParameterizedGrammarAndIntermediateAliasAreRejected(): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('removedPasswordDeclarations')]
+    public function testOldParameterizedGrammarAndIntermediateAliasAreRejected(string $definition, string $message): void
     {
         $factory = new RuleFactory(passwordValidator: new PasswordValidator(new ArrayPasswordBlocklist([])));
         self::assertTrue($factory->has('password'));
         self::assertFalse($factory->has('password_policy'));
 
-        foreach (['password(8)', 'password(8,"all","repeat")', 'password_policy'] as $definition) {
-            try {
-                $factory->createRule($definition);
-                self::fail('Removed password syntax was accepted: ' . $definition);
-            } catch (InvalidArgumentException) {
-                self::assertTrue(true);
-            }
-        }
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        $factory->createRule($definition);
+    }
+
+    public static function removedPasswordDeclarations(): iterable
+    {
+        yield ['password(8)', 'Invalid number of arguments for password.'];
+        yield ['password(8,"all","repeat")', 'Invalid number of arguments for password.'];
+        yield ['password_policy', 'Unknown rule: "password_policy"'];
     }
 
     public function testModernPolicyFactoryAndAttributeIntegration(): void

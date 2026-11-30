@@ -34,7 +34,7 @@ final class RuleDefinitionParserTest extends TestCase
                 self::assertTrue($result);
             } else {
                 self::assertInstanceOf(Violations::class, $result);
-                self::assertEquals($expected->items, $result->items);
+                self::assertSame(RuleHarness::metadata($expected), RuleHarness::metadata($result));
             }
         }
     }

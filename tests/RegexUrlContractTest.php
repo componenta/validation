@@ -60,13 +60,22 @@ final class RegexUrlContractTest extends TestCase
         self::assertFalse($rule('https://example.com' . "\n"));
         self::assertTrue((new Url(['FTP']))('ftp://example.com/a'));
         self::assertTrue((new Url(null))('ftp://example.com/a'));
-        foreach ([[], ['https:'], [''], [42], ['http' => 'https']] as $invalid) {
-            try {
-                new Url($invalid);
-                self::fail('Invalid schemes accepted.');
-            } catch (InvalidArgumentException) {
-                self::assertTrue(true);
-            }
-        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidSchemes')]
+    public function testInvalidSchemeConfigurationIsRejected(array $schemes, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        new Url($schemes);
+    }
+
+    public static function invalidSchemes(): iterable
+    {
+        yield 'empty list' => [[], 'Expected a non-empty list of allowed schemes.'];
+        yield 'colon in scheme' => [['https:'], 'Invalid URL scheme.'];
+        yield 'empty scheme' => [[''], 'Invalid URL scheme.'];
+        yield 'integer scheme' => [[42], 'Invalid URL scheme.'];
+        yield 'non-list' => [['http' => 'https'], 'Expected a non-empty list of allowed schemes.'];
     }
 }

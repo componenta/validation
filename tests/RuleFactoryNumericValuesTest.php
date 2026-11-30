@@ -26,7 +26,7 @@ final class RuleFactoryNumericValuesTest extends TestCase
         self::assertTrue($validator->validate(['value' => $accepted]));
         $errors = $validator->validate(['value' => $rejected]);
         self::assertInstanceOf(Violations::class, $errors);
-        self::assertEquals($expected->items, $errors->items);
+        self::assertSame(RuleHarness::metadata($expected), RuleHarness::metadata($errors));
     }
 
     public static function bounds(): iterable

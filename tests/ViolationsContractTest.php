@@ -44,7 +44,10 @@ final class ViolationsContractTest extends TestCase
         );
         $copy = unserialize(serialize($result));
         self::assertInstanceOf(Violations::class, $copy);
-        self::assertEquals($result->items, $copy->items);
+        self::assertSame([
+            ['0', ['0'], 'first', ['value' => false]],
+            ['0', ['0'], 'second', ['value' => null]],
+        ], RuleHarness::metadata($copy));
         self::assertCount(2, $copy);
     }
 
