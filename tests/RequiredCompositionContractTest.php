@@ -127,12 +127,42 @@ final class RequiredCompositionContractTest extends TestCase
     public static function failureMetadata(): iterable
     {
         $fields = ['a', 'b', 'c'];
-        yield [(new RuleFactory())->createNamed('required_if', ['a', 0]), ['a' => 0], 'validation.required_if', ['field' => 'a', 'value' => '0']];
+        yield [(new RuleFactory())->createNamed('required_if', ['a', 0]), ['a' => 0], 'validation.required_if', ['field' => 'a', 'value' => 0]];
         yield [(new RuleFactory())->createNamed('required_unless', ['a', 0]), ['a' => '0'], 'validation.required_unless', ['field' => 'a']];
         yield [(new RuleFactory())->createNamed('required_with', $fields), ['a' => false, 'b' => '', 'c' => 0], 'validation.required_with', ['fields' => 'a, c']];
         yield [(new RuleFactory())->createNamed('required_with_all', $fields), ['a' => false, 'b' => 0, 'c' => 'yes'], 'validation.required_with_all', ['fields' => 'a, b, c']];
         yield [(new RuleFactory())->createNamed('required_without', $fields), ['a' => false, 'b' => null], 'validation.required_without', ['fields' => 'b, c']];
         yield [(new RuleFactory())->createNamed('required_without_all', $fields), ['a' => null, 'b' => []], 'validation.required_without_all', ['fields' => 'a, b, c']];
+    }
+
+    #[DataProvider('conditionDisplayValues')]
+    public function testConditionalFailuresPreserveTypedParametersAndFormatThem(mixed $expected, string $display): void
+    {
+        $path = FieldPath::fromString('value');
+        $formatter = \Componenta\Validation\Formatter\MessageFormatter::fromDefaults();
+        $factory = new RuleFactory();
+        foreach ([
+            ['required_if', FieldValue::missing($path), 'This field is required because a equals '],
+            ['prohibited_if', FieldValue::present($path, 'filled'), 'This field is prohibited when a is '],
+        ] as [$name, $field, $prefix]) {
+            $rule = $factory->createNamed($name, ['a', $expected]);
+            $result = $rule->validate($field, new RuleContext(['a' => $expected]));
+            self::assertInstanceOf(RuleFailure::class, $result);
+            self::assertCount(1, $result->violations);
+            $violation = $result->violations[0];
+            self::assertSame(['field' => 'a', 'value' => $expected], $violation->parameters);
+            self::assertSame($prefix . $display . '.', $formatter->format($violation, 'en_US'));
+        }
+    }
+
+    public static function conditionDisplayValues(): iterable
+    {
+        yield 'false' => [false, 'false'];
+        yield 'true' => [true, 'true'];
+        yield 'null' => [null, 'NULL'];
+        yield 'zero' => [0, '0'];
+        yield 'string zero' => ['0', '0'];
+        yield 'decimal' => [1.5, '1.5'];
     }
 
     #[DataProvider('relatedRules')]

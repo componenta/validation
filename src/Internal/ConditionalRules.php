@@ -31,7 +31,7 @@ final class ConditionalRules
         $unless = $name === 'required_unless' || $name === 'prohibited_unless';
         $parameters = ['field' => $field];
         if (!$unless) {
-            $parameters['value'] = is_scalar($expected) ? (string) $expected : gettype($expected);
+            $parameters['value'] = is_scalar($expected) || $expected === null ? $expected : gettype($expected);
         }
         $branch = new Callback(static fn (FieldValue $current): true|RuleFailure =>
             $predicate($current->value)
