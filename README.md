@@ -49,7 +49,7 @@ $validator = $factory->createFrom([
 
 `ValidatorInterface::validate()` accepts iterable input, including arrays, rewindable iterators, and one-shot generators. The validator retains a per-call array of values for traversal and cross-field checks. A shared iterable instance is read once per call. Recursive collections raise `InvalidArgumentException`.
 
-`validate()` returns `true` on success or a nonempty immutable `Componenta\Validation\Error\Violations` on rejection. Its `items` preserve global evaluation order; `groupByPath()` groups metadata by canonical field path. Format explicitly using `MessageFormatter::formatAll($result, $locale)`: every field maps to a nonempty list of messages. For a JSON object including numeric field names, encode `(object) $errors`. To throw on rejection, use `(new Componenta\Validation\ValidationEnforcer($validator))->enforce($data, $options)`. Optional `ValidationOptions` controls `stopOnFirstFailure`, `skipUnknownFields` and application attributes only. Every run begins with empty history; formatting does not belong to validation.
+`validate()` returns `true` on success or a nonempty immutable `Componenta\Validation\Error\Violations` on rejection. Its `items` preserve global evaluation order; `groupByPath()` groups metadata by canonical field path. Format explicitly using `MessageFormatter::formatAll($result, $locale)`: every field maps to a nonempty list of messages. For a JSON object including numeric field names, encode `(object) $errors`. To throw on rejection, use `(new Componenta\Validation\ValidationEnforcer($validator))->enforce($data, $options)`. Optional `ValidationOptions` controls `stopOnFirstFailure`, `skipUnknownFields` and application attributes only. Every run begins with empty history; formatting does not belong to validation. A history entry pairs a completed top-level field path with its rule name. `History::lastField` and `lastRule` are constant-time projections; the full `fields` and `rules` lists require linear work. Bundled message templates live only in dictionaries. Missing message IDs or required placeholders are formatting configuration exceptions. Use `::` for a literal colon in a template.
 
 ## Optional services
 
@@ -167,7 +167,7 @@ Use Componenta\Validation\Conditions with When: equals(field, value) checks stri
 
 The former required_if, required_unless, required_with, required_with_all, required_without, required_without_all, prohibited_if and prohibited_unless PHP classes have been replaced by compositions. Their string declarations and createNamed() forms retain the original diagnostic metadata. Use When with Conditions for new programmatic code.
 
-`FilledFields` counts the current field and specified related fields. It accepts inclusive `min` and `max` bounds (at least one is required). Example: `new FilledFields(['email', 'phone'], min: 2, max: 3)` or `filled_fields(2,3,"email","phone")`. An absent bound is `null`. The declarations `exactly_one`, `at_least_one`, and `mutually_exclusive` remain shortcuts for the same rule with the original diagnostics.
+`FilledFields` counts the current field and specified related fields. It accepts inclusive `min` and `max` bounds (at least one is required). Example: `new FilledFields(['email', 'phone'], min: 2, max: 3)` or `filled_fields(2,3,"email","phone")`. An absent bound is `null`. The declarations `exactly_one`, `at_least_one`, and `mutually_exclusive` are shortcuts for the same rule, using the canonical min/max/range diagnostics.
 
 ### Programmatic callbacks (PHP 8.4+)
 
