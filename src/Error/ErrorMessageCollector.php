@@ -63,9 +63,18 @@ final class ErrorMessageCollector implements ErrorMessageCollectorInterface
                 $next->appendOwned($index, $child);
             }
         } else {
-            // Native append uses a free numeric index, not the recursive
-            // number of errors (which may collide with a sparse key).
-            $next->entries[] = $message;
+            // Preserve native append semantics unless the numeric index
+            // space has reached PHP_INT_MAX. In that case reuse a free
+            // non-negative index instead of throwing an engine Error.
+            if (array_key_exists(PHP_INT_MAX, $next->entries)) {
+                $index = 0;
+                while (array_key_exists($index, $next->entries)) {
+                    ++$index;
+                }
+                $next->entries[$index] = $message;
+            } else {
+                $next->entries[] = $message;
+            }
         }
 
         $this->entries[$key] = $next;

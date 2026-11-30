@@ -58,6 +58,53 @@ final class ErrorCollectorSnapshotTest extends TestCase
         self::assertSame([1 => 'first'], $previous->toArray());
     }
 
+    public function testAppendingAfterTheMaximumIntegerKeyPreservesAllMessages(): void
+    {
+        $source = new ErrorMessageCollector();
+        $source->add(PHP_INT_MAX - 1, $this->message('first'));
+        $source->add(0, $this->message('zero'));
+        $result = new ErrorMessageCollector();
+        $result->add('field', $source);
+        $result->add('field', $this->message('maximum'));
+        $previous = $result->get('field');
+
+        $result->add('field', $this->message('overflow'));
+        $result->add('field', $this->message('next'));
+
+        self::assertSame(
+            [PHP_INT_MAX - 1 => 'first', 0 => 'zero', PHP_INT_MAX => 'maximum', 1 => 'overflow', 2 => 'next'],
+            $result->get('field')->toArray(),
+        );
+        self::assertSame(
+            [PHP_INT_MAX - 1 => 'first', 0 => 'zero', PHP_INT_MAX => 'maximum'],
+            $previous->toArray(),
+        );
+        self::assertCount(5, $result);
+        self::assertCount(2, $source);
+    }
+
+    public function testMergeCanAppendToACollectorWithTheMaximumIntegerKey(): void
+    {
+        $nested = new ErrorMessageCollector();
+        $nested->add(PHP_INT_MAX, $this->message('maximum'));
+        $nested->add(1, $this->message('one'));
+        $result = new ErrorMessageCollector();
+        $result->add('field', $nested);
+
+        $incoming = new ErrorMessageCollector();
+        $incoming->add('new', $this->message('new'));
+        $incoming->add('field', $this->message('second'));
+
+        $result->merge($incoming);
+        self::assertSame([
+            'field' => [PHP_INT_MAX => 'maximum', 1 => 'one', 0 => 'second'],
+            'new' => 'new',
+        ], $result->toArray());
+        self::assertCount(4, $result);
+        self::assertSame([PHP_INT_MAX => 'maximum', 1 => 'one'], $nested->toArray());
+        self::assertSame(['new' => 'new', 'field' => 'second'], $incoming->toArray());
+    }
+
     public function testRecursiveCustomCollectorIsRejectedAtomically(): void
     {
         $foreign = new class($this->message('first')) implements ErrorMessageCollectorInterface {
