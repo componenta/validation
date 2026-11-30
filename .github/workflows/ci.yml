@@ -24,10 +24,7 @@ jobs:
       matrix:
         php: ['8.4', '8.5']
         pair:
-          - { config: '3', detector: '1' }
-          - { config: '4', detector: '1' }
-          - { config: '4', detector: '2' }
-          - { config: '4', detector: '3' }
+          - { config: '4', detector: '3.0' }
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -38,7 +35,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring
-          coverage: ${{ matrix.php == '8.5' && matrix.pair.detector == '3' && 'pcov' || 'none' }}
+          coverage: ${{ matrix.php == '8.5' && matrix.pair.detector == '3.0' && 'pcov' || 'none' }}
           tools: composer:v2
 
       - name: Lint source and tests independently of dependencies
@@ -57,45 +54,40 @@ jobs:
           composer config repositories.ip-address git https://github.com/componenta/ip-address.git
           composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#109376b32e011dbfa1cb3fb4fca55ba68f2d90f4 as 2.0.0' 'componenta/number:dev-main#3e0ba52595718c797ce61df6613086992d1ef5e6 as 1.0.0' 'componenta/identity:dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb as 1.1.0' 'componenta/byte:dev-refactor/value-contracts-2026-11-27#ed1a9f314447c4725f68a2c44dcc4420703f1af4 as 2.0.0' 'componenta/clock:dev-refactor/monotonic-standalone-clock-2026-11-29#7e1156638f54c170bb4a3cb8697fafc5b6e7cd36 as 2.0.0' 'componenta/ip-address:dev-feat/ip-network-2026-11-29#ca7bbe3ad55efacaad8c3935e6e847746b391477 as 2.0.0'
 
-      - name: Select unpublished Detector 3 and reader revisions
-        if: matrix.pair.detector == '3'
+      - name: Select unpublished Detector 3.0 and metadata reader revisions
+        if: matrix.pair.detector == '3.0'
         run: |
           composer config repositories.detector git https://github.com/componenta/mimetype-detector.git
+          composer config repositories.mime-type git https://github.com/componenta/mime-type.git
+          composer config repositories.image-metadata git https://github.com/componenta/image-metadata.git
           composer config repositories.file-reader git https://github.com/componenta/file-reader.git
           composer config repositories.stream-reader git https://github.com/componenta/stream-reader.git
           composer config repositories.resource-stream-reader git https://github.com/componenta/resource-stream-reader.git
-          composer require --no-interaction --no-update 'componenta/mimetype-detector:dev-main#c1ccadf2d665a1cdead7d8c77e7cc6364e25b8be as 3.0.0' 'componenta/file-reader:dev-main#9f59d162ea56aad5a13c696ecb82d28dea6db148 as 1.0.0' 'componenta/stream-reader:dev-main#a1ec0bc9cba4afdee9ad0592f5e663b399846736 as 1.0.0' 'componenta/resource-stream-reader:dev-main#f4d885bd7e58967e816959b69d9ff9b874f526b5 as 1.0.0'
-      - name: Install Detector 3 candidate
-        if: matrix.pair.detector == '3'
+          composer require --no-interaction --no-update 'componenta/mimetype-detector:dev-refactor/extract-mime-type#4a851604ffe0391771809121b8b9b8f26d550fa9 as 3.0.0' 'componenta/mime-type:dev-main#d1e680c36045c98184c35cfc7004d04fc04f2a22 as 1.0.0' 'componenta/image-metadata:dev-main#c0ea09810da66e2ef46ae168f63ece13dc8f5801 as 1.0.0' 'componenta/file-reader:dev-main#9f59d162ea56aad5a13c696ecb82d28dea6db148 as 1.0.0' 'componenta/stream-reader:dev-main#a1ec0bc9cba4afdee9ad0592f5e663b399846736 as 1.0.0' 'componenta/resource-stream-reader:dev-main#f4d885bd7e58967e816959b69d9ff9b874f526b5 as 1.0.0'
+      - name: Install Detector 3.0 candidate
+        if: matrix.pair.detector == '3.0'
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
           --no-interaction --no-progress --prefer-dist
-      - name: Install published dependencies
-        if: matrix.pair.detector != '3'
-        run: >-
-          composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
-          --with="componenta/mimetype-detector:^${{ matrix.pair.detector }}.0"
-          --no-interaction --no-progress --prefer-dist
-
       - run: composer show componenta/config
       - run: composer show componenta/mimetype-detector
       - run: composer test
       - run: composer audit --no-dev
 
       - name: Benchmark validation workloads
-        if: matrix.php == '8.5' && matrix.pair.detector == '3'
+        if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: php -d pcov.enabled=0 tools/benchmark.php
       - name: Measure line coverage
-        if: matrix.php == '8.5' && matrix.pair.detector == '3'
+        if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: composer coverage
       - name: Measure mutation score
-        if: matrix.php == '8.5' && matrix.pair.detector == '3'
+        if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: composer mutation
       - name: List remaining mutation locations
-        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3' && hashFiles('infection-report.json') != ''
+        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3.0' && hashFiles('infection-report.json') != ''
         run: php tools/mutation-report.php infection-report.json
       - name: Preserve mutation evidence
-        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3' && hashFiles('infection-report.json') != ''
+        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3.0' && hashFiles('infection-report.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validation-mutation-report

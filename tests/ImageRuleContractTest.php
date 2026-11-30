@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Stdlib\Exception\StreamExceptionInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\AspectRatio;
@@ -45,7 +46,7 @@ final class ImageRuleContractTest extends TestCase
 
     public function testInvalidAndEmptyHeadersAndZeroDimensionsFail(): void
     {
-        foreach (['', 'not an image', '<svg width="16" height="9"/>', $this->png(0, 9), $this->png(16, 0)] as $bytes) {
+        foreach (['', 'not an image', '<svg width="16" height="9"/>', "CWS\x09ftypavif", $this->png(0, 9), $this->png(16, 0)] as $bytes) {
             [$upload, $position] = $this->upload($bytes);
             self::assertFalse((new Image())($upload));
             self::assertFalse((new ImageDimensions(maxWidth: 100))($upload));
@@ -108,8 +109,8 @@ final class ImageRuleContractTest extends TestCase
         try {
             (new Image())($upload);
             self::fail('Infrastructure failure was swallowed.');
-        } catch (RuntimeException $e) {
-            self::assertSame('read failed', $e->getMessage());
+        } catch (StreamExceptionInterface $e) {
+            self::assertSame('read failed', $e->getPrevious()?->getMessage());
             self::assertSame(4, $position->value);
         }
     }
@@ -128,6 +129,17 @@ final class ImageRuleContractTest extends TestCase
                 self::assertTrue(true);
             }
         }
+    }
+
+    public function testIndependentInclusiveBoundsAndExactAspectRatio(): void
+    {
+        [$upload] = $this->upload($this->png(1920, 1080));
+        self::assertTrue((new ImageDimensions(minWidth: 1920, maxWidth: 1920, minHeight: 1080, maxHeight: 1080))($upload));
+        self::assertFalse((new ImageDimensions(minWidth: 1921))($upload));
+        self::assertFalse((new ImageDimensions(maxHeight: 1079))($upload));
+        self::assertTrue((new AspectRatio(16, 9))($upload));
+        self::assertFalse((new AspectRatio(9, 16))($upload));
+        self::assertFalse((new AspectRatio(PHP_INT_MAX, PHP_INT_MAX - 1))($upload));
     }
 
     public function testHeaderReadIsBounded(): void

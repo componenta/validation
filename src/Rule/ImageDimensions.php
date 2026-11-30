@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Image\Metadata\Dimensions;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Internal\ImageMetadataReader;
+use Componenta\Validation\Internal\UploadedImageMetadataReader;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
 
@@ -18,11 +19,14 @@ final class ImageDimensions implements RuleInterface
     public const string MESSAGE_ID = 'validation.image_dimensions';
     public string $name { get => 'image_dimensions'; }
 
+    private readonly Dimensions $minimum;
+    private readonly Dimensions $maximum;
+
     public function __construct(
-        private readonly ?int $minWidth = null,
-        private readonly ?int $maxWidth = null,
-        private readonly ?int $minHeight = null,
-        private readonly ?int $maxHeight = null,
+        ?int $minWidth = null,
+        ?int $maxWidth = null,
+        ?int $minHeight = null,
+        ?int $maxHeight = null,
     ) {
         if ($minWidth === null && $maxWidth === null && $minHeight === null && $maxHeight === null) {
             throw new InvalidArgumentException('Image dimension constraints must not be empty.');
@@ -37,16 +41,16 @@ final class ImageDimensions implements RuleInterface
         ) {
             throw new InvalidArgumentException('Image dimension bounds must be ordered.');
         }
+        $this->minimum = new Dimensions($minWidth ?? 1, $minHeight ?? 1);
+        $this->maximum = new Dimensions($maxWidth ?? PHP_INT_MAX, $maxHeight ?? PHP_INT_MAX);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        $metadata = ImageMetadataReader::inspect($value);
+        $metadata = UploadedImageMetadataReader::inspect($value);
         return $metadata !== null
-            && ($this->minWidth === null || $metadata->width >= $this->minWidth)
-            && ($this->maxWidth === null || $metadata->width <= $this->maxWidth)
-            && ($this->minHeight === null || $metadata->height >= $this->minHeight)
-            && ($this->maxHeight === null || $metadata->height <= $this->maxHeight);
+            && $metadata->dimensions->contains($this->minimum)
+            && $metadata->dimensions->fitsWithin($this->maximum);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
