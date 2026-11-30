@@ -260,6 +260,40 @@ final class TraversalContractTest extends TestCase
         self::assertSame(['section73.name'], array_keys($result->groupByPath()));
     }
 
+    #[DataProvider('collectorModes')]
+    public function testSharedWildcardParentsPreserveMissingOrderAndSpecificity(bool $external): void
+    {
+        $required = new Required();
+        $exact = new IsArray();
+        $rules = self::collector([
+            'groups.*.rows.*.a' => $required,
+            'groups.*.rows.*.b' => $required,
+            'groups.*.rows.*.c' => $required,
+            'groups.0.rows.1.b' => $exact,
+            'empty.*.a' => $required,
+            'empty.*.b' => $required,
+        ], $external);
+        $data = ['groups' => [
+            ['rows' => ['x.y' => ['a' => null, 'b' => 1], 1 => ['a' => 1, 'c' => null], '*' => false]],
+            ['rows' => 'not a collection'],
+            ['rows' => [['a' => 1, 'b' => null, 'c' => 1]]],
+            [],
+        ], 'empty' => []];
+        $missing = [];
+        foreach ((new Walker())->walk($data, $rules, new ValidationBudget()) as $target) {
+            if (!$target->present) {
+                $missing[] = [$target->path, $target->rule];
+            }
+        }
+        self::assertSame([
+            ['groups.0.rows.\*.a', $required],
+            ['groups.0.rows.1.b', $exact],
+            ['groups.0.rows.\*.b', $required],
+            ['groups.0.rows.x\.y.c', $required],
+            ['groups.0.rows.\*.c', $required],
+        ], $missing);
+    }
+
     /** @param array<array-key, RuleInterface> $patterns */
     private static function collector(array $patterns, bool $external): RuleCollectorInterface
     {

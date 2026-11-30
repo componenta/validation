@@ -271,6 +271,49 @@ final class ValidationResourceLimitsTest extends TestCase
         $this->assertExceeded('maxTargets', fn () => $literal->validate($data));
     }
 
+    public function testCompleteWideWildcardRowsDoNotRepeatTheSharedParentTraversal(): void
+    {
+        $required = new Required();
+        $rules = [];
+        $row = [];
+        for ($i = 0; $i < 50; ++$i) {
+            $name = 'f' . $i;
+            $rules['rows.*.' . $name] = $required;
+            $row[$name] = 1;
+        }
+        $data = ['rows' => array_fill(0, 1000, $row)];
+        $validator = new Validator($rules);
+        self::assertTrue($validator->validate($data));
+        // 51,001 actual paths + 1,001 shared prefix visits.
+        self::assertTrue($validator->withLimits(new ValidationLimits(maxTargets: 52002))->validate($data));
+        $this->assertExceeded('maxTargets', fn () =>
+            $validator->withLimits(new ValidationLimits(maxTargets: 52001))->validate($data));
+    }
+
+    public function testSharedWildcardFrontierIsLazyAndReplayedParentsStillSpendBudget(): void
+    {
+        $required = new Required();
+        $validator = new Validator(['rows.*.a' => $required, 'rows.*.b' => $required]);
+        $data = ['rows' => [['b' => 1], ['a' => 1, 'b' => 1], ['a' => 1, 'b' => 1]]];
+        // Nine actual paths, then rows, rows.0 and the missing rows.0.a.
+        $early = $validator->withLimits(new ValidationLimits(maxTargets: 12))
+            ->validate($data, new ValidationOptions(stopOnFirstFailure: true));
+        self::assertInstanceOf(Violations::class, $early);
+        self::assertSame(['rows.0.a'], array_keys($early->groupByPath()));
+        $this->assertExceeded('maxTargets', fn () =>
+            $validator->withLimits(new ValidationLimits(maxTargets: 12))->validate($data));
+
+        // Both literal fields are missing from different parents. Replaying
+        // the cached parents for b must still charge the two visits.
+        $sparse = ['rows' => [['b' => 1], ['a' => 1]]];
+        // 5 actual + 3 first prefix + 1 missing a + 2 replay + 1 missing b.
+        $result = $validator->withLimits(new ValidationLimits(maxTargets: 12))->validate($sparse);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['rows.0.a', 'rows.1.b'], array_keys($result->groupByPath()));
+        $this->assertExceeded('maxTargets', fn () =>
+            $validator->withLimits(new ValidationLimits(maxTargets: 11))->validate($sparse));
+    }
+
     public function testPathBudgetIsSharedByTraversalAndRuleEvaluation(): void
     {
         $validator = new Validator(['x' => new Required()], limits: new ValidationLimits(maxPathBytes: 2));

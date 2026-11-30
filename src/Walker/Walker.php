@@ -26,7 +26,14 @@ final class Walker implements WalkerInterface
 
         yield from $this->walkData($data, $rules, null, $yieldedPaths, $matcher, $budget);
 
-        foreach (array_keys($rules->toArray()) as $pattern) {
+        $patterns = array_keys($rules->toArray());
+        // Retain at most one shared wildcard parent frontier. Complete it
+        // lazily while yielding the first pattern's missing targets.
+        $cachedPrefix = null;
+        $parents = [];
+        $commonKeys = null;
+
+        foreach ($patterns as $position => $pattern) {
             $pattern = (string) $pattern;
             // Concrete paths always escape literal stars, so a pattern
             // already observed verbatim cannot contain an unbound wildcard.
@@ -36,10 +43,58 @@ final class Walker implements WalkerInterface
             $segments = $matcher?->segments($pattern) ?? PathSyntax::parse($pattern, true);
             // A final wildcard only matches existing keys; it cannot synthesize
             // any missing target, regardless of earlier segments.
-            if ($segments[array_key_last($segments)] === null) {
+            $last = count($segments) - 1;
+            if ($segments[$last] === null) {
                 continue;
             }
 
+            // Adjacent terminal literals under the same wildcard prefix
+            // can reuse its expansion, without changing declaration order.
+            if ($last > 0 && $segments[$last - 1] === null) {
+                $prefix = array_slice($segments, 0, $last);
+                $leaf = $segments[$last];
+                if ($prefix === $cachedPrefix) {
+                    // Every matching parent already has this key (including
+                    // explicit null), or there are no matching parents.
+                    if ($commonKeys === null || array_key_exists($leaf, $commonKeys)) {
+                        continue;
+                    }
+                    foreach ($parents as [$path, $value]) {
+                        // A replay of a cached parent is still traversal work.
+                        $budget->visit($path);
+                        yield from $this->walkMissingPattern(
+                            $value, $segments, $last, $path, $rules, $yieldedPaths, $matcher, $budget,
+                        );
+                    }
+                    continue;
+                }
+
+                $next = isset($patterns[$position + 1])
+                    ? ($matcher?->segments((string) $patterns[$position + 1])
+                        ?? PathSyntax::parse((string) $patterns[$position + 1], true))
+                    : [];
+                if (count($next) === count($segments) && $next[$last] !== null
+                    && array_slice($next, 0, $last) === $prefix) {
+                    $cachedPrefix = $prefix;
+                    $parents = [];
+                    $commonKeys = null;
+                    foreach ($this->walkExistingPrefix($data, $prefix, 0, null, $budget) as [$path, $value]) {
+                        $parents[] = [$path, $value];
+                        $keys = is_array($value) ? $value : [];
+                        $commonKeys = $commonKeys === null
+                            ? $keys
+                            : ($commonKeys === [] ? [] : array_intersect_key($commonKeys, $keys));
+                        yield from $this->walkMissingPattern(
+                            $value, $segments, $last, $path, $rules, $yieldedPaths, $matcher, $budget,
+                        );
+                    }
+                    continue;
+                }
+            }
+
+            $cachedPrefix = null;
+            $parents = [];
+            $commonKeys = null;
             yield from $this->walkMissingPattern(
                 $data,
                 $segments,
@@ -89,6 +144,41 @@ final class Walker implements WalkerInterface
             if (is_array($value)) {
                 yield from $this->walkData($value, $rules, $concrete, $yieldedPaths, $matcher, $budget);
             }
+        }
+    }
+
+    /**
+     * Expand an existing prefix ending in a wildcard, in input order.
+     * Missing or scalar branches before the final wildcard cannot bind it.
+     * @param non-empty-list<string|null> $segments
+     * @return Generator<int, array{FieldPath, mixed}>
+     */
+    private function walkExistingPrefix(
+        #[\SensitiveParameter] mixed $value,
+        array $segments,
+        int $index,
+        ?FieldPath $parentPath,
+        TraversalBudgetInterface $budget,
+    ): Generator {
+        if (!is_array($value)) {
+            return;
+        }
+        $segment = $segments[$index];
+        $last = $index === count($segments) - 1;
+        if ($segment === null) {
+            foreach ($value as $key => $child) {
+                $path = $parentPath?->child($key) ?? FieldPath::fromSegments([$key]);
+                $budget->visit($path);
+                if ($last) {
+                    yield [$path, $child];
+                } else {
+                    yield from $this->walkExistingPrefix($child, $segments, $index + 1, $path, $budget);
+                }
+            }
+        } elseif (array_key_exists($segment, $value)) {
+            $path = $parentPath?->child($segment) ?? FieldPath::fromSegments([$segment]);
+            $budget->visit($path);
+            yield from $this->walkExistingPrefix($value[$segment], $segments, $index + 1, $path, $budget);
         }
     }
 

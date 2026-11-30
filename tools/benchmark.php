@@ -251,3 +251,28 @@ foreach ([1000, 10000] as $size) {
         });
     }
 }
+
+// Shared-prefix traversal of a wide, fully populated schema.
+$wideFields = [];
+$wideDefinitions = [];
+for ($i = 0; $i < 50; ++$i) {
+    $wideFields['f' . $i] = 1;
+    $wideDefinitions['rows.*.f' . $i] = $required;
+}
+$wideRows = ['rows' => array_fill(0, 1000, $wideFields)];
+$wideRules = new Rules($wideDefinitions);
+$wideLimits = new \Componenta\Validation\ValidationLimits(maxTargets: 200000);
+measure('wide wildcard walk', 1000, static function () use ($walker, $wideRows, $wideRules, $wideLimits): void {
+    $count = 0;
+    foreach ($walker->walk($wideRows, $wideRules, new ValidationBudget($wideLimits)) as $target) {
+        if ($target->rule !== null) {
+            if (!$target->present) {
+                throw new RuntimeException('Unexpected missing wide wildcard target.');
+            }
+            ++$count;
+        }
+    }
+    if ($count !== 50000) {
+        throw new RuntimeException('Wide traversal lost targets.');
+    }
+});
