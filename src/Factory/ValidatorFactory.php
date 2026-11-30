@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Factory;
 
+use Componenta\Clock\Clock;
+use Componenta\Validation\ValidationLimits;
+use Psr\Clock\ClockInterface;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Validator;
@@ -18,6 +21,8 @@ final readonly class ValidatorFactory implements ValidatorFactoryInterface
         private ContainerInterface $container,
         private RuleFactoryInterface $ruleFactory = new RuleFactory(),
         private WalkerInterface $walker = new Walker(),
+        private ClockInterface $clock = new Clock(),
+        private ValidationLimits $limits = new ValidationLimits(),
     ) {}
 
     public function create(string $cls): ValidatorInterface
@@ -31,6 +36,6 @@ final readonly class ValidatorFactory implements ValidatorFactoryInterface
 
     public function createFrom(array $rules): Validator
     {
-        return new Validator($this->ruleFactory->createRules($rules), $this->walker);
+        return new Validator($this->ruleFactory->createRules($rules), $this->walker, $this->clock, $this->limits);
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Factory;
 
+use Componenta\Clock\Clock;
+use Componenta\Validation\ValidationLimits;
+use Psr\Clock\ClockInterface;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Walker\Walker;
@@ -32,6 +35,24 @@ class ValidatorFactoryFactory
             ));
         }
 
-        return new ValidatorFactory($container, $rules, $walker);
+        $clock = $container->has(ClockInterface::class)
+            ? $container->get(ClockInterface::class)
+            : new Clock();
+        if (!$clock instanceof ClockInterface) {
+            throw new \InvalidArgumentException(sprintf(
+                '%s service must implement %s.', ClockInterface::class, ClockInterface::class,
+            ));
+        }
+
+        $limits = $container->has(ValidationLimits::class)
+            ? $container->get(ValidationLimits::class)
+            : new ValidationLimits();
+        if (!$limits instanceof ValidationLimits) {
+            throw new \InvalidArgumentException(sprintf(
+                '%s service must be an instance of %s.', ValidationLimits::class, ValidationLimits::class,
+            ));
+        }
+
+        return new ValidatorFactory($container, $rules, $walker, $clock, $limits);
     }
 }

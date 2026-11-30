@@ -75,7 +75,7 @@ Apply this rule when establishing or changing credentials, not when verifying ex
 
 ## Resource limits
 
-Each `Validator::validate()` has an independent budget. Override the immutable policy with
+Each `Validator::validate()` has an independent budget. `ValidatorFactory` accepts an optional PSR clock and `ValidationLimits`; `ValidatorFactoryFactory` resolves explicitly registered `Psr\Clock\ClockInterface` and `ValidationLimits` services, otherwise using the same defaults as `Validator`. These settings apply to validators constructed from rules, not to externally supplied validator services. Override the immutable policy with
 `$validator->withLimits(new ValidationLimits(maxInputNodes: 5000, maxRecordLookups: 50))` (import `Componenta\Validation\ValidationLimits`). Defaults:
 
 | Limit | Default | Counts |

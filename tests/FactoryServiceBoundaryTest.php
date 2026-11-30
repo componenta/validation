@@ -15,6 +15,11 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Formatter\DictionaryInterface;
 use Componenta\Validation\Rule\Required;
+use Componenta\Validation\Rule\Callback;
+use Componenta\Validation\RuleContext;
+use Componenta\Validation\ValidationLimits;
+use Componenta\Validation\Exception\ValidationLimitExceeded;
+use Psr\Clock\ClockInterface;
 use Componenta\Validation\Rule\RuleCollectorInterface;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleFactoryInterface;
@@ -56,7 +61,7 @@ final class FactoryServiceBoundaryTest extends TestCase
     {
         $container = $this->container([$id => $value]);
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($id . ' service must implement ' . $id . '.');
+        $this->expectExceptionMessage($id . ($id === ValidationLimits::class ? ' service must be an instance of ' : ' service must implement ') . $id . '.');
         match ($id) {
             DictionaryInterface::class => (new MessageFormatterFactory())($container),
             default => (new ValidatorFactoryFactory())($container),
@@ -65,7 +70,7 @@ final class FactoryServiceBoundaryTest extends TestCase
 
     public static function invalidServices(): iterable
     {
-        foreach ([DictionaryInterface::class, RuleFactoryInterface::class, WalkerInterface::class] as $id) {
+        foreach ([DictionaryInterface::class, RuleFactoryInterface::class, WalkerInterface::class, ClockInterface::class, ValidationLimits::class] as $id) {
             yield [$id, null];
             yield [$id, new \stdClass()];
         }
@@ -102,6 +107,35 @@ final class FactoryServiceBoundaryTest extends TestCase
         $result = $validator->validate([]);
         self::assertInstanceOf(Violations::class, $result);
         self::assertSame('validation.required', $result->items[0]->messageId);
+    }
+
+    public function testCreatedValidatorsUseConfiguredClockAndIndependentRunBudgets(): void
+    {
+        $now = new \DateTimeImmutable('2026-01-02T03:04:05.123456Z');
+        $clock = $this->createMock(ClockInterface::class);
+        $clock->expects(self::exactly(3))->method('now')->willReturn($now);
+        $factory = (new ValidatorFactoryFactory())($this->container([
+            ClockInterface::class => $clock,
+            ValidationLimits::class => new ValidationLimits(maxInputNodes: 1),
+        ]));
+        $calls = 0;
+        $rule = new Callback(static function (FieldValue $field, RuleContext $context) use ($now, &$calls): true {
+            ++$calls;
+            self::assertEquals($now, $context->now);
+            self::assertSame('value', $field->path->value);
+            return true;
+        });
+        $first = $factory->createFrom(['value' => $rule]);
+        $second = $factory->createFrom(['value' => $rule]);
+        self::assertTrue($first->validate(['value' => 1]));
+        self::assertTrue($second->validate(['value' => 2]));
+        try {
+            $first->validate(['value' => 3, 'extra' => 4]);
+            self::fail('Configured input budget was ignored.');
+        } catch (ValidationLimitExceeded $exception) {
+            self::assertSame('maxInputNodes', $exception->limit);
+        }
+        self::assertSame(2, $calls);
     }
 
     private function container(array $services): ContainerInterface

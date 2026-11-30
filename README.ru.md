@@ -75,7 +75,7 @@ $validator = $factory->createFrom([
 
 ## Ограничения ресурсов
 
-Каждый вызов `Validator::validate()` получает собственный бюджет. Для настройки используйте
+Каждый вызов `Validator::validate()` получает собственный бюджет. `ValidatorFactory` принимает часы PSR и `ValidationLimits`; `ValidatorFactoryFactory` использует явно зарегистрированные службы `Psr\Clock\ClockInterface` и `ValidationLimits`, иначе применяет те же значения по умолчанию, что и `Validator`. Настройки действуют на валидаторы, создаваемые из правил, а не на готовые валидаторы из контейнера. Для настройки используйте
 `$validator->withLimits(new ValidationLimits(maxInputNodes: 5000, maxRecordLookups: 50))` (класс `Componenta\Validation\ValidationLimits`).
 
 | Ограничение | По умолчанию | Что учитывается |
