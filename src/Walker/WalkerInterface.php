@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Componenta\Validation\Walker;
 
 use Componenta\Validation\Rule\RuleCollectorInterface;
