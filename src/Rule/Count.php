@@ -105,7 +105,11 @@ final class Count implements RuleInterface
         if (!is_array($value) && !$value instanceof Countable) {
             return null;
         }
-        $count = is_array($value) ? count($value) : $value->count();
+        // Native count() can return a negative value from a broken Countable
+        // implementation; PHPStan's nonnegative return refinement is stronger
+        // than this runtime boundary. Keep the actual integer and check it.
+        /** @var int $count */
+        $count = count($value);
         if ($count < 0) {
             throw new \UnexpectedValueException('Countable returned a negative count.');
         }
