@@ -32,15 +32,14 @@ final class Conditions
     public static function anyFilled(string ...$fields): Closure
     {
         $related = new RelatedFields(array_values($fields));
-        return static fn (FieldValue $field, RuleContext $context): bool => $related->filled($field, $context) !== [];
+        return $related->anyFilled(...);
     }
 
     /** @return Closure(FieldValue, RuleContext): bool */
     public static function allFilled(string ...$fields): Closure
     {
         $related = new RelatedFields(array_values($fields));
-        return static fn (FieldValue $field, RuleContext $context): bool =>
-            count($related->filled($field, $context)) === count($related->references);
+        return $related->allFilled(...);
     }
 
     /**

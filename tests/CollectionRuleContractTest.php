@@ -8,7 +8,6 @@ use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\AllowedKeys;
 use Componenta\Validation\Rule\RequiredKeys;
-use Componenta\Validation\Rule\RequiredWithAll;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -65,7 +64,7 @@ final class CollectionRuleContractTest extends TestCase
 
     public function testRelatedFieldsBindWithinEachItem(): void
     {
-        $validator = new Validator(['items.*.value' => new RequiredWithAll(['items.*.a', 'items.*.b'])]);
+        $validator = new Validator(['items.*.value' => (new RuleFactory())->createNamed('required_with_all', ['items.*.a', 'items.*.b'])]);
         $result = $validator->validate(['items' => [['a' => 0, 'b' => false], ['a' => 'ok', 'b' => ' ']]]);
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         self::assertSame(['items.0.value'], array_keys($result->toArray()));
@@ -77,10 +76,10 @@ final class CollectionRuleContractTest extends TestCase
             fn () => new RequiredKeys([]),
             fn () => new RequiredKeys([1, '1']),
             fn () => new AllowedKeys([true]),
-            fn () => new RequiredWithAll([]),
-            fn () => new RequiredWithAll(['a', 'a']),
-            fn () => new RequiredWithAll(['a', null]),
-            fn () => (new Validator(['value' => new RequiredWithAll('value')]))->validate(['value' => 'ok']),
+            fn () => (new RuleFactory())->createNamed('required_with_all', []),
+            fn () => (new RuleFactory())->createNamed('required_with_all', ['a', 'a']),
+            fn () => (new RuleFactory())->createNamed('required_with_all', ['a', null]),
+            fn () => (new Validator(['value' => (new RuleFactory())->createNamed('required_with_all', ['value'])]))->validate(['value' => 'ok']),
         ] as $call) {
             try {
                 $call();

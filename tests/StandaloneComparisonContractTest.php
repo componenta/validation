@@ -12,8 +12,10 @@ use Componenta\Validation\Rule\Equals;
 use Componenta\Validation\Rule\NotEquals;
 use Componenta\Validation\Rule\In;
 use Componenta\Validation\Rule\NotIn;
-use Componenta\Validation\Rule\RequiredIf;
-use Componenta\Validation\Rule\ProhibitedIf;
+use Componenta\Validation\Conditions;
+use Componenta\Validation\Rule\Required;
+use Componenta\Validation\Rule\Prohibited;
+use Componenta\Validation\Rule\When;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
@@ -113,35 +115,31 @@ final class StandaloneComparisonContractTest extends TestCase
 
     #[DataProvider('conditionalRules')]
     #[RunInSeparateProcess]
-    public function testConditionalPredicatesRejectCyclicComparisonOperands(RuleInterface $rule): void
+    public function testConditionalPredicatesRejectCyclicComparisonOperands(string $class): void
     {
         $cyclic = [];
         $cyclic[0] = &$cyclic;
+        $rule = new When(Conditions::equals('other', [[]]), new $class());
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Validation input cannot contain recursive collections.');
-        $rule('', $cyclic);
+        $rule->validate(FieldValue::present(FieldPath::fromString('value'), ''), new RuleContext(['other' => $cyclic]));
     }
 
     public static function conditionalRules(): iterable
     {
-        yield [new RequiredIf('other', [[]])];
-        yield [new ProhibitedIf('other', [[]])];
+        yield [Required::class];
+        yield [Prohibited::class];
     }
 
     public function testConditionalPredicatesPreserveStrictComparison(): void
     {
-        $required = new RequiredIf('other', [1]);
-        $prohibited = new ProhibitedIf('other', [1]);
-        self::assertFalse($required('', [1]));
-        self::assertTrue($required('', ['1']));
-        self::assertFalse($prohibited('x', [1]));
-        self::assertTrue($prohibited('x', ['1']));
-        foreach ([[1], ['1']] as $other) {
+        $required = new When(Conditions::equals('other', [1]), new Required());
+        $prohibited = new When(Conditions::equals('other', [1]), new Prohibited());
+        $path = FieldPath::fromString('value');
+        foreach ([[[1], false], [['1'], true], [[], true]] as [$other, $success]) {
             $context = new RuleContext(['other' => $other]);
-            $field = FieldValue::present(FieldPath::fromString('value'), '');
-            self::assertSame($required('', $other), $required->validate($field, $context) === true);
-            $field = FieldValue::present(FieldPath::fromString('value'), 'x');
-            self::assertSame($prohibited('x', $other), $prohibited->validate($field, $context) === true);
+            self::assertSame($success, $required->validate(FieldValue::present($path, ''), $context) === true);
+            self::assertSame($success, $prohibited->validate(FieldValue::present($path, 'x'), $context) === true);
         }
     }
 

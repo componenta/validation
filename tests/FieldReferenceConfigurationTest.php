@@ -8,9 +8,7 @@ use Componenta\Validation\Rule\Confirmed;
 use Componenta\Validation\Rule\Equals;
 use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\NotEquals;
-use Componenta\Validation\Rule\ProhibitedIf;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RequiredIf;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Validator;
@@ -57,8 +55,8 @@ final class FieldReferenceConfigurationTest extends TestCase
             'equals' => new Equals($reference),
             'not_equals' => new NotEquals($reference),
             'confirmed' => new Confirmed($reference),
-            'required_if' => new RequiredIf($reference, true),
-            'prohibited_if' => new ProhibitedIf($reference, true),
+            'required_if' => (new RuleFactory())->createNamed('required_if', [$reference, true]),
+            'prohibited_if' => (new RuleFactory())->createNamed('prohibited_if', [$reference, true]),
             'exclude_if' => new ExcludeIf($reference, true, new Required()),
         };
     }

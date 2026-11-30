@@ -7,13 +7,11 @@ namespace Componenta\Validation\Tests;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\ExcludeIf;
+use Componenta\Validation\Conditions;
+use Componenta\Validation\Rule\Prohibited;
 use Componenta\Validation\Rule\In;
 use Componenta\Validation\Rule\NotIn;
-use Componenta\Validation\Rule\ProhibitedIf;
-use Componenta\Validation\Rule\ProhibitedUnless;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RequiredIf;
-use Componenta\Validation\Rule\RequiredUnless;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\When;
 use Componenta\Validation\RuleContext;
@@ -49,10 +47,10 @@ final class RuleConfigurationSnapshotTest extends TestCase
         $missing = FieldValue::missing($path);
         $filled = FieldValue::present($path, 'present');
         $cases = [
-            [new RequiredIf('other', $expected), $missing, false],
-            [new ProhibitedIf('other', $expected), $filled, false],
-            [new RequiredUnless('other', $expected), $missing, true],
-            [new ProhibitedUnless('other', $expected), $filled, true],
+            [new When(Conditions::equals('other', $expected), new Required()), $missing, false],
+            [new When(Conditions::equals('other', $expected), new Prohibited()), $filled, false],
+            [new When(Conditions::not(Conditions::equals('other', $expected)), new Required()), $missing, true],
+            [new When(Conditions::not(Conditions::equals('other', $expected)), new Prohibited()), $filled, true],
             [new ExcludeIf('other', $expected, new Required()), $missing, true],
             [When::forField('other', $expected, new Required()), $missing, false],
         ];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Rule\After;
 use Componenta\Validation\Rule\AllOf;
@@ -13,11 +14,7 @@ use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\Filled;
 use Componenta\Validation\Rule\GreaterThan;
 use Componenta\Validation\Rule\NotEquals;
-use Componenta\Validation\Rule\ProhibitedIf;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RequiredIf;
-use Componenta\Validation\Rule\RequiredWith;
-use Componenta\Validation\Rule\RequiredWithout;
 use Componenta\Validation\Rule\When;
 use Componenta\Validation\Validator;
 use PHPUnit\Framework\TestCase;
@@ -42,13 +39,13 @@ final class CrossFieldResolutionTest extends TestCase
 
     public function testAbsentReferenceDoesNotEqualExplicitNull(): void
     {
-        foreach ([new RequiredIf('profile.state', null), new When('profile.state:null', new Required())] as $rule) {
+        foreach ([(new RuleFactory())->createNamed('required_if', ['profile.state', null]), new When('profile.state:null', new Required())] as $rule) {
             $validator = new Validator(['name' => $rule]);
             self::assertTrue($validator->validate(['profile' => []]));
             self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => ['state' => null]]));
             self::assertTrue($validator->validate(['profile' => ['state' => null], 'name' => 'present']));
         }
-        $validator = new Validator(['name' => new ProhibitedIf('profile.state', null)]);
+        $validator = new Validator(['name' => (new RuleFactory())->createNamed('prohibited_if', ['profile.state', null])]);
         self::assertTrue($validator->validate(['profile' => [], 'name' => 'present']));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => ['state' => null], 'name' => 'present']));
         $validator = new Validator(['name' => new ExcludeIf('profile.state', null, new Required())]);
@@ -81,8 +78,8 @@ final class CrossFieldResolutionTest extends TestCase
     {
         $validator = new Validator([
             'items.*.end' => new GreaterThan('items.*.start'),
-            'items.*.note' => new RequiredWith('items.*.active'),
-            'items.*.fallback' => new RequiredWithout('items.*.active'),
+            'items.*.note' => (new RuleFactory())->createNamed('required_with', ['items.*.active']),
+            'items.*.fallback' => (new RuleFactory())->createNamed('required_without', ['items.*.active']),
         ]);
         self::assertTrue($validator->validate(['items' => [
             ['start' => 1, 'end' => 2, 'active' => false, 'note' => 'present'],

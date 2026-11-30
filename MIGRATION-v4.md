@@ -43,6 +43,14 @@ The Email and Phone rules still check the raw input rather than normalize it. In
 
 Nullable only skips an explicitly present null. Sometimes only skips a missing field. Require both to accept both states. A skipped child is successful, including inside OneOf. ExcludeIf does not remove data. Group modifiers in one Validate declaration when they are intended to wrap multiple checks; they do not affect separate attributes.
 
+## Conditional rule composition
+
+The dedicated PHP classes RequiredIf, RequiredUnless, RequiredWith, RequiredWithAll, RequiredWithout, RequiredWithoutAll, ProhibitedIf and ProhibitedUnless are removed. Their declarative names remain supported by RuleFactory (both call and legacy syntax), including their original rule names, message IDs and parameters. Replace direct attributes with Validate using the corresponding declaration.
+
+For programmatic checks import Componenta\Validation\Conditions and Rule\When. Compose Required or Prohibited with equals(field, value), anyFilled(...fields), allFilled(...fields), or not(condition). For example, new When(Conditions::not(Conditions::allFilled('a', 'b')), new Required()) replaces RequiredWithout. Use the existing RuleFactory::createNamed('required_without', ['a', 'b']) if the legacy diagnostic metadata is required.
+
+The selected branch of a composition consumes a separate rule-evaluation unit. Conditions validate all related references (including duplicate concrete references) even when a boolean result could otherwise short-circuit.
+
 ## Declarative syntax and strict parameters
 
 Prefer explicit call syntax: `required|nullable(email)`, `length(5,255)`, `in("001",1,true,null)`, `when("status","published",required,email)`. Legacy colon syntax is parsed separately. Its groups may contain complete call-syntax children (for example, `allof:required|in("a|b","c")`); quoted delimiters and nested calls remain inside that child. Ordinary legacy parameters still do not support quoting or parentheses as escape mechanisms. Rule names are trimmed and matched case-insensitively. Invalid arity, invalid types, incomplete modifiers and empty pipe members now fail instead of being ignored or coerced. Both declarative dialects reject nesting beyond 64 levels, including legacy nested modifiers. An explicitly supplied empty legacy else branch is invalid. Strings in call syntax are double-quoted JSON strings; use quoted exact decimal bounds when a number does not fit native numeric representation.
@@ -55,7 +63,7 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 
 - Input and rule iterables must yield string or integer keys. Invalid key types are rejected rather than coerced to another field name. Valid duplicate keys retain normal PHP array semantics (the last value wins).
 - Immutable field and context snapshots retain reference-free arrays through PHP copy-on-write. Reference slots are detached and nested iterators materialized where applicable; modified array branches acquire independent storage. This preserves native identity for unchanged shared arrays, including arrays containing `NAN`.
-- Direct comparison predicates (`Equals`, `NotEquals`, `Confirmed`, `Distinct`, `In`, `NotIn`, and the compared operand of `RequiredIf`/`ProhibitedIf`) reject cyclic array input before native PHP comparison, matching the input domain of `FieldValue`. Object/resource identities remain borrowed; loose comparison of objects retains native PHP semantics and requires comparable object graphs.
+- Direct comparison predicates (`Equals`, `NotEquals`, `Confirmed`, `Distinct`, `In`, `NotIn`, and conditional comparisons through `Conditions::equals()`) reject cyclic array input before native PHP comparison, matching the input domain of `FieldValue`. Object/resource identities remain borrowed; loose comparison of objects retains native PHP semantics and requires comparable object graphs.
 - Count treats a negative result from a custom `Countable::count()` as a broken provider contract (`UnexpectedValueException`), not as a valid collection size. Provider exceptions propagate in both invocation modes.
 - Length checks valid UTF-8 code points regardless of process encoding; malformed UTF-8 is rejected. Distinct checks the presence of a configured nested key and uses type-sensitive equality in strict mode.
 - Use DateRange for dates, Range for finite numeric values. Relative date constraints share one run reference time.

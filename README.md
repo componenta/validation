@@ -161,6 +161,8 @@ Pass the name of a class or interface that implements `ValidatorInterface`. `Val
 
 Use Componenta\Validation\Conditions with When: equals(field, value) checks strict equality of a present reference; anyFilled(...fields) and allFilled(...fields) check related field presence and non-empty values; not(condition) negates a boolean predicate. Conditions share wildcard binding with all rules, reject duplicate resolved references, distinguish absent fields from explicit null, and treat false, zero and '0' as filled. They do not produce violations. A When composition returns the selected branch's own diagnostics.
 
+The former required_if, required_unless, required_with, required_with_all, required_without, required_without_all, prohibited_if and prohibited_unless PHP classes have been replaced by compositions. Their string declarations and createNamed() forms retain the original diagnostic metadata. Use When with Conditions for new programmatic code.
+
 ### Programmatic callbacks (PHP 8.4+)
 
 `Componenta\Validation\Rule\Callback` adapts a trusted callable to `RuleInterface`. The callable receives the current `FieldValue` and `RuleContext` and must return `true` or `RuleFailure`. It can be passed directly to `Validator` or nested in any rule composition. When delegating to another rule, use `$context->evaluate($rule, $field)` to share the execution budget. Exceptions and invalid return types propagate. Callables are application code, not values to resolve from user input; the string grammar does not expose arbitrary callable execution.

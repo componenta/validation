@@ -36,6 +36,16 @@ final readonly class RelatedFields
         $this->references = $references;
     }
 
+    public function anyFilled(FieldValue $field, RuleContext $context): bool
+    {
+        return $this->filled($field, $context) !== [];
+    }
+
+    public function allFilled(FieldValue $field, RuleContext $context): bool
+    {
+        return count($this->filled($field, $context)) === count($this->references);
+    }
+
     /** @return list<string> Configured references to filled fields. */
     public function filled(FieldValue $field, RuleContext $context): array
     {

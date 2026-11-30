@@ -23,10 +23,6 @@ use Componenta\Validation\RuleContext;
  */
 final class When implements RuleInterface
 {
-    public string $name {
-        get => 'when';
-    }
-
     /** @var callable(FieldValue, RuleContext): bool */
     private readonly \Closure $callback;
 
@@ -39,7 +35,11 @@ final class When implements RuleInterface
         string|callable $condition,
         private readonly RuleInterface $then,
         private readonly ?RuleInterface $else = null,
+        public readonly string $name = 'when',
     ) {
+        if ($name === '') {
+            throw new \InvalidArgumentException('A conditional rule requires a name.');
+        }
         if (is_string($condition)) {
             if (!str_contains($condition, ':')) {
                 throw new \InvalidArgumentException('When condition must be in "field:value" format.');

@@ -4,20 +4,13 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Conditions;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\Prohibited;
-use Componenta\Validation\Rule\ProhibitedIf;
-use Componenta\Validation\Rule\ProhibitedUnless;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RequiredIf;
-use Componenta\Validation\Rule\RequiredUnless;
-use Componenta\Validation\Rule\RequiredWith;
-use Componenta\Validation\Rule\RequiredWithAll;
-use Componenta\Validation\Rule\RequiredWithout;
-use Componenta\Validation\Rule\RequiredWithoutAll;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\When;
 use Componenta\Validation\RuleContext;
@@ -46,10 +39,10 @@ final class RequiredCompositionContractTest extends TestCase
 
         foreach ([null, false, 0, 'ready'] as $expected) {
             $cases = [
-                [new RequiredIf('state', $expected), When::forField('state', $expected, new Required()), true, true],
-                [new RequiredUnless('state', $expected), new ExcludeIf('state', $expected, new Required()), false, true],
-                [new ProhibitedIf('state', $expected), When::forField('state', $expected, new Prohibited()), true, false],
-                [new ProhibitedUnless('state', $expected), new ExcludeIf('state', $expected, new Prohibited()), false, false],
+                [(new RuleFactory())->createNamed('required_if', ['state', $expected]), When::forField('state', $expected, new Required()), true, true],
+                [(new RuleFactory())->createNamed('required_unless', ['state', $expected]), new ExcludeIf('state', $expected, new Required()), false, true],
+                [(new RuleFactory())->createNamed('prohibited_if', ['state', $expected]), When::forField('state', $expected, new Prohibited()), true, false],
+                [(new RuleFactory())->createNamed('prohibited_unless', ['state', $expected]), new ExcludeIf('state', $expected, new Prohibited()), false, false],
             ];
             foreach ($states as $data) {
                 $context = new RuleContext($data);
@@ -81,10 +74,10 @@ final class RequiredCompositionContractTest extends TestCase
             [['v' => [null]], true],
         ];
         $conditions = [
-            [new RequiredWith($references), Conditions::anyFilled(...$references), static fn (int $n): bool => $n > 0],
-            [new RequiredWithAll($references), Conditions::allFilled(...$references), static fn (int $n): bool => $n === 2],
-            [new RequiredWithout($references), Conditions::not(Conditions::allFilled(...$references)), static fn (int $n): bool => $n < 2],
-            [new RequiredWithoutAll($references), Conditions::not(Conditions::anyFilled(...$references)), static fn (int $n): bool => $n === 0],
+            [(new RuleFactory())->createNamed('required_with', $references), Conditions::anyFilled(...$references), static fn (int $n): bool => $n > 0],
+            [(new RuleFactory())->createNamed('required_with_all', $references), Conditions::allFilled(...$references), static fn (int $n): bool => $n === 2],
+            [(new RuleFactory())->createNamed('required_without', $references), Conditions::not(Conditions::allFilled(...$references)), static fn (int $n): bool => $n < 2],
+            [(new RuleFactory())->createNamed('required_without_all', $references), Conditions::not(Conditions::anyFilled(...$references)), static fn (int $n): bool => $n === 0],
         ];
 
         foreach ($states as [$left, $leftFilled]) {
@@ -122,6 +115,8 @@ final class RequiredCompositionContractTest extends TestCase
     ): void {
         $path = FieldPath::fromString('value');
         $result = $rule->validate(FieldValue::missing($path), new RuleContext($data));
+        self::assertInstanceOf(When::class, $rule);
+        self::assertSame(substr($messageId, strlen('validation.')), $rule->name);
         self::assertInstanceOf(RuleFailure::class, $result);
         self::assertCount(1, $result->violations);
         self::assertSame($path, $result->violations[0]->path);
@@ -132,18 +127,18 @@ final class RequiredCompositionContractTest extends TestCase
     public static function failureMetadata(): iterable
     {
         $fields = ['a', 'b', 'c'];
-        yield [new RequiredIf('a', 0), ['a' => 0], 'validation.required_if', ['field' => 'a', 'value' => '0']];
-        yield [new RequiredUnless('a', 0), ['a' => '0'], 'validation.required_unless', ['field' => 'a']];
-        yield [new RequiredWith($fields), ['a' => false, 'b' => '', 'c' => 0], 'validation.required_with', ['fields' => 'a, c']];
-        yield [new RequiredWithAll($fields), ['a' => false, 'b' => 0, 'c' => 'yes'], 'validation.required_with_all', ['fields' => 'a, b, c']];
-        yield [new RequiredWithout($fields), ['a' => false, 'b' => null], 'validation.required_without', ['fields' => 'b, c']];
-        yield [new RequiredWithoutAll($fields), ['a' => null, 'b' => []], 'validation.required_without_all', ['fields' => 'a, b, c']];
+        yield [(new RuleFactory())->createNamed('required_if', ['a', 0]), ['a' => 0], 'validation.required_if', ['field' => 'a', 'value' => '0']];
+        yield [(new RuleFactory())->createNamed('required_unless', ['a', 0]), ['a' => '0'], 'validation.required_unless', ['field' => 'a']];
+        yield [(new RuleFactory())->createNamed('required_with', $fields), ['a' => false, 'b' => '', 'c' => 0], 'validation.required_with', ['fields' => 'a, c']];
+        yield [(new RuleFactory())->createNamed('required_with_all', $fields), ['a' => false, 'b' => 0, 'c' => 'yes'], 'validation.required_with_all', ['fields' => 'a, b, c']];
+        yield [(new RuleFactory())->createNamed('required_without', $fields), ['a' => false, 'b' => null], 'validation.required_without', ['fields' => 'b, c']];
+        yield [(new RuleFactory())->createNamed('required_without_all', $fields), ['a' => null, 'b' => []], 'validation.required_without_all', ['fields' => 'a, b, c']];
     }
 
     #[DataProvider('relatedRules')]
-    public function testRelatedFieldsRejectDuplicateBoundReferencesEvenWhenAConditionIsAlreadyDecided(string $class): void
+    public function testRelatedFieldsRejectDuplicateBoundReferencesEvenWhenAConditionIsAlreadyDecided(string $name): void
     {
-        $rule = new $class(['items.*.active', 'items.0.active']);
+        $rule = (new RuleFactory())->createNamed($name, ['items.*.active', 'items.0.active']);
         $field = FieldValue::present(FieldPath::fromString('items.0.value'), 'filled');
         $context = new RuleContext(['items' => [['active' => true]]]);
         $this->expectException(InvalidArgumentException::class);
@@ -152,17 +147,17 @@ final class RequiredCompositionContractTest extends TestCase
     }
 
     #[DataProvider('relatedRules')]
-    public function testRelatedFieldsRejectInvalidReferencesAtConstruction(string $class): void
+    public function testRelatedFieldsRejectInvalidReferencesAtConstruction(string $name): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new $class(['a', 'items.*suffix.value']);
+        (new RuleFactory())->createNamed($name, ['a', 'items.*suffix.value']);
     }
 
     public static function relatedRules(): iterable
     {
-        yield [RequiredWith::class];
-        yield [RequiredWithAll::class];
-        yield [RequiredWithout::class];
-        yield [RequiredWithoutAll::class];
+        yield ['required_with'];
+        yield ['required_with_all'];
+        yield ['required_without'];
+        yield ['required_without_all'];
     }
 }
