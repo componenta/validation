@@ -21,17 +21,17 @@ use InvalidArgumentException;
 /** Creates validation rules from the package's declarative string grammar. */
 final class RuleFactory implements RuleFactoryInterface
 {
-    /** @var array<string, callable(array): RuleInterface> */
+    /**
+     * @var array<string, array{
+     *     factory: \Closure(array): RuleInterface,
+     *     signature: array{0: int, 1: list<string>, 2?: string}|null,
+     *     composite: bool
+     * }>
+     */
     private array $factories = [];
 
     /** @var array<string, array{target: string, composite: bool}> */
     private array $aliases = [];
-
-    /** @var array<string, true> */
-    private array $compositeRules = [];
-
-    /** @var array<string, callable(array): RuleInterface> */
-    private array $defaultFactories;
 
     public function __construct(
         private readonly ?DatabaseInterface $database = null,
@@ -40,7 +40,6 @@ final class RuleFactory implements RuleFactoryInterface
         private readonly ImageMetadataReaderInterface $imageMetadataReader = new NativeImageMetadataReader(),
     ) {
         $this->registerDefaults();
-        $this->defaultFactories = $this->factories;
     }
 
     public function createRule(string $definition): RuleInterface
@@ -185,8 +184,13 @@ final class RuleFactory implements RuleFactoryInterface
         return $next;
     }
 
-    private function register(string|array $names, callable $ruleFactory, bool $composite = false): void
-    {
+    /** @param array{0: int, 1: list<string>, 2?: string}|null $signature Null for application-owned argument contracts. */
+    private function register(
+        string|array $names,
+        callable $ruleFactory,
+        bool $composite = false,
+        ?array $signature = null,
+    ): void {
         $names = is_array($names) ? array_values($names) : [$names];
         if ($names === []) {
             throw new InvalidArgumentException('Rule name must be a non-empty string.');
@@ -200,12 +204,11 @@ final class RuleFactory implements RuleFactoryInterface
             return self::registrationName($name);
         }, $names);
         $name = array_shift($names);
-        $this->factories[$name] = \Closure::fromCallable($ruleFactory);
-        if ($composite) {
-            $this->compositeRules[$name] = true;
-        } else {
-            unset($this->compositeRules[$name]);
-        }
+        $this->factories[$name] = [
+            'factory' => \Closure::fromCallable($ruleFactory),
+            'signature' => $signature,
+            'composite' => $composite,
+        ];
 
         foreach ($names as $alias) {
             $this->alias($alias, $name);
@@ -286,8 +289,7 @@ final class RuleFactory implements RuleFactoryInterface
 
         $colon = strpos($definition, ':');
         $name = self::normalizeName($colon === false ? $definition : substr($definition, 0, $colon));
-        $factory = $this->resolveFactory($name);
-        if ($factory === null) {
+        if (!$this->has($name)) {
             throw $this->unavailableRule($name, quoted: true);
         }
 
@@ -328,14 +330,15 @@ final class RuleFactory implements RuleFactoryInterface
 
     private function instantiate(string $name, array $arguments, bool $legacy = false): RuleInterface
     {
-        $factory = $this->resolveFactory($name) ?? throw $this->unavailableRule($name);
+        $canonical = $this->resolveName($name);
+        $registration = $this->factories[$canonical] ?? throw $this->unavailableRule($name);
         if (!array_is_list($arguments)) {
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
         }
-        if ($this->usesDefault($name)) {
-            $arguments = RuleArguments::normalize($this->resolveName($name), $arguments, $legacy);
+        if ($registration['signature'] !== null) {
+            $arguments = RuleArguments::normalize($canonical, $registration['signature'], $arguments, $legacy);
         }
-        return $factory($arguments);
+        return ($registration['factory'])($arguments);
     }
 
     private function unavailableRule(string $name, bool $quoted = false): InvalidArgumentException
@@ -355,13 +358,7 @@ final class RuleFactory implements RuleFactoryInterface
     private function usesDefault(string $name): bool
     {
         $name = $this->resolveName($name);
-        return isset($this->defaultFactories[$name]) && $this->factories[$name] === $this->defaultFactories[$name];
-    }
-
-    /** @return callable(array): RuleInterface|null */
-    private function resolveFactory(string $name): ?callable
-    {
-        return $this->factories[$this->resolveName($name)] ?? null;
+        return isset($this->factories[$name]['signature']);
     }
 
     private function resolveName(string $name): string
@@ -372,10 +369,10 @@ final class RuleFactory implements RuleFactoryInterface
     private function isComposite(string $name): bool
     {
         if (isset($this->factories[$name])) {
-            return isset($this->compositeRules[$name]);
+            return $this->factories[$name]['composite'];
         }
         $alias = $this->aliases[$name] ?? null;
-        return $alias !== null && ($alias['composite'] || isset($this->compositeRules[$alias['target']]));
+        return $alias !== null && ($alias['composite'] || ($this->factories[$alias['target']]['composite'] ?? false));
     }
 
     /** @return list<RuleInterface|string> */
@@ -559,63 +556,63 @@ final class RuleFactory implements RuleFactoryInterface
         $database = $this->database;
         $passwordValidator = $this->passwordValidator;
 
-        $this->register(['allof', 'all_of'], static fn (array $params): RuleInterface => RuleComposer::all(...$params), composite: true);
-        $this->register(['oneof', 'one_of'], static fn (array $params): RuleInterface => new OneOf(...$params), composite: true);
-        $this->register(['arrayof', 'array_of'], static fn (array $params): RuleInterface => new ArrayOf(...$params), composite: true);
+        $this->register(['allof', 'all_of'], static fn (array $params): RuleInterface => RuleComposer::all(...$params), composite: true, signature: [1, [], 'rule']);
+        $this->register(['oneof', 'one_of'], static fn (array $params): RuleInterface => new OneOf(...$params), composite: true, signature: [1, [], 'rule']);
+        $this->register(['arrayof', 'array_of'], static fn (array $params): RuleInterface => new ArrayOf(...$params), composite: true, signature: [1, ['rule']]);
 
-        $this->factories['required'] = static fn (): RuleInterface => new Required();
-        $this->register('nullable', static fn (array $params): RuleInterface => new Nullable(...$params), composite: true);
-        $this->register('sometimes', static fn (array $params): RuleInterface => new Sometimes(...$params), composite: true);
-        $this->register('sequential', static fn (array $params): RuleInterface => new Sequential(...$params), composite: true);
-        $this->factories['present'] = static fn (): RuleInterface => new Present();
-        $this->factories['missing'] = static fn (): RuleInterface => new Missing();
-        $this->factories['is_null'] = static fn (): RuleInterface => new IsNull();
-        $this->factories['not_null'] = static fn (): RuleInterface => new NotNull();
-        $this->factories['filled'] = static fn (): RuleInterface => new Filled();
-        $this->factories['in'] = static fn (array $params): RuleInterface => new In($params);
-        $this->factories['not_in'] = static fn (array $params): RuleInterface => new NotIn($params);
-        $this->factories['accepted'] = static fn (): RuleInterface => new Accepted();
-        $this->factories['starts_with'] = static fn (array $params): RuleInterface => new StartsWith(...$params);
-        $this->factories['ends_with'] = static fn (array $params): RuleInterface => new EndsWith(...$params);
-        $this->factories['contains'] = static fn (array $params): RuleInterface => new Contains(...$params);
-        $this->factories['ascii'] = static fn (array $params): RuleInterface => new Ascii();
-        $this->factories['lowercase'] = static fn (array $params): RuleInterface => new Lowercase();
-        $this->factories['uppercase'] = static fn (array $params): RuleInterface => new Uppercase();
-        $this->factories['hostname'] = static fn (array $params): RuleInterface => new Hostname();
-        $this->factories['mac_address'] = static fn (array $params): RuleInterface => new MacAddress();
-        $this->factories['hex_color'] = static fn (array $params): RuleInterface => new HexColor();
-        $this->factories['semver'] = static fn (): RuleInterface => new SemVer();
-        $this->factories['ulid'] = static fn (): RuleInterface => new Ulid();
-        $this->factories['luhn'] = static fn (): RuleInterface => new Luhn();
-        $this->factories['isbn'] = static fn (): RuleInterface => new Isbn();
-        $this->factories['bic'] = static fn (): RuleInterface => new Bic();
-        $this->factories['country'] = static fn (): RuleInterface => new Country();
-        $this->factories['currency'] = static fn (): RuleInterface => new Currency();
-        $this->factories['language'] = static fn (): RuleInterface => new Language();
-        $this->factories['locale'] = static fn (): RuleInterface => new Locale();
-        $this->factories['iban'] = static fn (): RuleInterface => new Iban();
-        $this->factories['file_extension'] = static fn (array $params): RuleInterface => new FileExtension(...$params);
-        $this->factories['image'] = static fn (): RuleInterface => new Image($reader);
-        $this->factories['image_dimensions'] = static fn (array $params): RuleInterface => new ImageDimensions(...$params, reader: $reader);
-        $this->factories['aspect_ratio'] = static fn (array $params): RuleInterface => new AspectRatio(...$params, reader: $reader);
-        $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
-        $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
-        $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal(...$params);
-        $this->factories['required_unless'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), new Required());
-        $this->factories['prohibited_unless'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), new Prohibited());
+        $this->register('required', static fn (): RuleInterface => new Required(), signature: [0, []]);
+        $this->register('nullable', static fn (array $params): RuleInterface => new Nullable(...$params), composite: true, signature: [1, ['rule']]);
+        $this->register('sometimes', static fn (array $params): RuleInterface => new Sometimes(...$params), composite: true, signature: [1, ['rule']]);
+        $this->register('sequential', static fn (array $params): RuleInterface => new Sequential(...$params), composite: true, signature: [1, [], 'rule']);
+        $this->register('present', static fn (): RuleInterface => new Present(), signature: [0, []]);
+        $this->register('missing', static fn (): RuleInterface => new Missing(), signature: [0, []]);
+        $this->register('is_null', static fn (): RuleInterface => new IsNull(), signature: [0, []]);
+        $this->register('not_null', static fn (): RuleInterface => new NotNull(), signature: [0, []]);
+        $this->register('filled', static fn (): RuleInterface => new Filled(), signature: [0, []]);
+        $this->register('in', static fn (array $params): RuleInterface => new In($params), signature: [1, [], 'value']);
+        $this->register('not_in', static fn (array $params): RuleInterface => new NotIn($params), signature: [1, [], 'value']);
+        $this->register('accepted', static fn (): RuleInterface => new Accepted(), signature: [0, []]);
+        $this->register('starts_with', static fn (array $params): RuleInterface => new StartsWith(...$params), signature: [1, [], 'text']);
+        $this->register('ends_with', static fn (array $params): RuleInterface => new EndsWith(...$params), signature: [1, [], 'text']);
+        $this->register('contains', static fn (array $params): RuleInterface => new Contains(...$params), signature: [1, [], 'text']);
+        $this->register('ascii', static fn (array $params): RuleInterface => new Ascii(), signature: [0, []]);
+        $this->register('lowercase', static fn (array $params): RuleInterface => new Lowercase(), signature: [0, []]);
+        $this->register('uppercase', static fn (array $params): RuleInterface => new Uppercase(), signature: [0, []]);
+        $this->register('hostname', static fn (array $params): RuleInterface => new Hostname(), signature: [0, []]);
+        $this->register('mac_address', static fn (array $params): RuleInterface => new MacAddress(), signature: [0, []]);
+        $this->register('hex_color', static fn (array $params): RuleInterface => new HexColor(), signature: [0, []]);
+        $this->register('semver', static fn (): RuleInterface => new SemVer(), signature: [0, []]);
+        $this->register('ulid', static fn (): RuleInterface => new Ulid(), signature: [0, []]);
+        $this->register('luhn', static fn (): RuleInterface => new Luhn(), signature: [0, []]);
+        $this->register('isbn', static fn (): RuleInterface => new Isbn(), signature: [0, []]);
+        $this->register('bic', static fn (): RuleInterface => new Bic(), signature: [0, []]);
+        $this->register('country', static fn (): RuleInterface => new Country(), signature: [0, []]);
+        $this->register('currency', static fn (): RuleInterface => new Currency(), signature: [0, []]);
+        $this->register('language', static fn (): RuleInterface => new Language(), signature: [0, []]);
+        $this->register('locale', static fn (): RuleInterface => new Locale(), signature: [0, []]);
+        $this->register('iban', static fn (): RuleInterface => new Iban(), signature: [0, []]);
+        $this->register('file_extension', static fn (array $params): RuleInterface => new FileExtension(...$params), signature: [1, [], 'text']);
+        $this->register('image', static fn (): RuleInterface => new Image($reader), signature: [0, []]);
+        $this->register('image_dimensions', static fn (array $params): RuleInterface => new ImageDimensions(...$params, reader: $reader), signature: [1, ['?int', '?int', '?int', '?int', '?int']]);
+        $this->register('aspect_ratio', static fn (array $params): RuleInterface => new AspectRatio(...$params, reader: $reader), signature: [2, ['int', 'int']]);
+        $this->register('declined', static fn (array $params): RuleInterface => new Declined(), signature: [0, []]);
+        $this->register('prohibited', static fn (array $params): RuleInterface => new Prohibited(), signature: [0, []]);
+        $this->register('literal', static fn (array $params): RuleInterface => new Literal(...$params), signature: [1, ['value']]);
+        $this->register('required_unless', static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), new Required()), signature: [2, ['field', 'value']]);
+        $this->register('prohibited_unless', static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), new Prohibited()), signature: [2, ['field', 'value']]);
 
-        $this->factories['string'] = static fn (): RuleInterface => new IsString();
-        $this->factories['int'] = static fn (array $params): RuleInterface => new IsInt(...$params);
-        $this->factories['array'] = static fn (array $params): RuleInterface => new IsArray(...$params);
-        $this->factories['numeric'] = static fn (): RuleInterface => new Numeric();
-        $this->factories['float'] = static fn (array $params): RuleInterface => new IsFloat(...$params);
-        $this->factories['digits'] = static fn (array $params): RuleInterface => new Digits(...$params);
-        $this->factories['decimal'] = static fn (array $params): RuleInterface => new Decimal(...$params);
-        $this->factories['multiple_of'] = static fn (array $params): RuleInterface => new MultipleOf(...$params);
-        $this->factories['json'] = static fn (array $params): RuleInterface => new Json(...$params);
-        $this->factories['enum'] = static fn (array $params): RuleInterface => new Enum(...$params);
+        $this->register('string', static fn (): RuleInterface => new IsString(), signature: [0, []]);
+        $this->register('int', static fn (array $params): RuleInterface => new IsInt(...$params), signature: [0, ['bool']]);
+        $this->register('array', static fn (array $params): RuleInterface => new IsArray(...$params), signature: [0, ['bool']]);
+        $this->register('numeric', static fn (): RuleInterface => new Numeric(), signature: [0, []]);
+        $this->register('float', static fn (array $params): RuleInterface => new IsFloat(...$params), signature: [0, ['bool']]);
+        $this->register('digits', static fn (array $params): RuleInterface => new Digits(...$params), signature: [1, ['int', '?int']]);
+        $this->register('decimal', static fn (array $params): RuleInterface => new Decimal(...$params), signature: [1, ['int', '?int']]);
+        $this->register('multiple_of', static fn (array $params): RuleInterface => new MultipleOf(...$params), signature: [1, ['number']]);
+        $this->register('json', static fn (array $params): RuleInterface => new Json(...$params), signature: [0, ['int']]);
+        $this->register('enum', static fn (array $params): RuleInterface => new Enum(...$params), signature: [1, ['text']]);
         $this->alias('is_float', 'float');
-        $this->factories['boolean'] = static fn (array $params): RuleInterface => new IsBoolean(...$params);
+        $this->register('boolean', static fn (array $params): RuleInterface => new IsBoolean(...$params), signature: [0, ['bool']]);
         $this->alias('integer', 'int');
         $this->alias('is_int', 'int');
         $this->alias('is_string', 'string');
@@ -623,88 +620,88 @@ final class RuleFactory implements RuleFactoryInterface
         $this->alias('bool', 'boolean');
         $this->alias('is_bool', 'boolean');
 
-        $this->factories['email'] = static fn (): RuleInterface => new Email();
-        $this->factories['url'] = static fn (array $params): RuleInterface => $params === [] ? new Url() : new Url($params);
-        $this->factories['regex'] = static fn (array $params): RuleInterface => new Regex(...$params);
-        $this->factories['not_regex'] = static fn (array $params): RuleInterface => new NotRegex(...$params);
-        $this->factories['uuid'] = static fn (array $params): RuleInterface => new Uuid(...$params);
-        $this->factories['ip'] = static fn (array $params): RuleInterface => new Ip(...$params);
-        $this->factories['cidr'] = static fn (array $params): RuleInterface => new Cidr(...$params);
-        $this->factories['alpha'] = static fn (array $params): RuleInterface => new Alpha(...$params);
-        $this->factories['alpha_num'] = static fn (array $params): RuleInterface => new AlphaNumeric(...$params);
-        $this->factories['alpha_dash'] = static fn (array $params): RuleInterface => new AlphaDash(...$params);
-        $this->factories['length'] = static fn (array $params): RuleInterface => new Length(...$params);
-        $this->factories['phone'] = static fn (array $params): RuleInterface => new Phone(...$params);
+        $this->register('email', static fn (): RuleInterface => new Email(), signature: [0, []]);
+        $this->register('url', static fn (array $params): RuleInterface => $params === [] ? new Url() : new Url($params), signature: [0, [], 'text']);
+        $this->register('regex', static fn (array $params): RuleInterface => new Regex(...$params), signature: [1, ['text', '?text']]);
+        $this->register('not_regex', static fn (array $params): RuleInterface => new NotRegex(...$params), signature: [1, ['text', '?text']]);
+        $this->register('uuid', static fn (array $params): RuleInterface => new Uuid(...$params), signature: [0, ['?int', 'bool', 'bool']]);
+        $this->register('ip', static fn (array $params): RuleInterface => new Ip(...$params), signature: [0, ['?int']]);
+        $this->register('cidr', static fn (array $params): RuleInterface => new Cidr(...$params), signature: [0, ['?int', 'bool']]);
+        $this->register('alpha', static fn (array $params): RuleInterface => new Alpha(...$params), signature: [0, ['bool']]);
+        $this->register('alpha_num', static fn (array $params): RuleInterface => new AlphaNumeric(...$params), signature: [0, ['bool']]);
+        $this->register('alpha_dash', static fn (array $params): RuleInterface => new AlphaDash(...$params), signature: [0, ['bool']]);
+        $this->register('length', static fn (array $params): RuleInterface => new Length(...$params), signature: [1, ['?int', '?int', '?int']]);
+        $this->register('phone', static fn (array $params): RuleInterface => new Phone(...$params), signature: [0, ['?text']]);
 
-        $this->factories['range'] = static fn (array $params): RuleInterface => new Range(
+        $this->register('range', static fn (array $params): RuleInterface => new Range(
             min: isset($params[0]) ? self::numericBound($params[0]) : null,
             max: isset($params[1]) ? self::numericBound($params[1]) : null,
-        );
-        $this->factories['min'] = static fn (array $params): RuleInterface => new Range(
+        ), signature: [1, ['?number', '?number']]);
+        $this->register('min', static fn (array $params): RuleInterface => new Range(
             min: isset($params[0]) ? self::numericBound($params[0]) : null,
-        );
-        $this->factories['max'] = static fn (array $params): RuleInterface => new Range(
+        ), signature: [1, ['number']]);
+        $this->register('max', static fn (array $params): RuleInterface => new Range(
             max: isset($params[0]) ? self::numericBound($params[0]) : null,
-        );
-        $this->factories['positive'] = static fn (array $params): RuleInterface => new Positive(...$params);
-        $this->factories['negative'] = static fn (array $params): RuleInterface => new Negative(...$params);
+        ), signature: [1, ['number']]);
+        $this->register('positive', static fn (array $params): RuleInterface => new Positive(...$params), signature: [0, ['bool']]);
+        $this->register('negative', static fn (array $params): RuleInterface => new Negative(...$params), signature: [0, ['bool']]);
 
-        $this->factories['equals'] = static fn (array $params): RuleInterface => new Equals(...$params);
-        $this->factories['not_equals'] = static fn (array $params): RuleInterface => new NotEquals(...$params);
-        $this->factories['gt'] = static fn (array $params): RuleInterface => new GreaterThan(...$params);
-        $this->factories['gte'] = static fn (array $params): RuleInterface => new GreaterThan($params[0], orEqual: true);
-        $this->factories['lt'] = static fn (array $params): RuleInterface => new LessThan(...$params);
-        $this->factories['lte'] = static fn (array $params): RuleInterface => new LessThan($params[0], orEqual: true);
-        $this->factories['confirmed'] = static fn (array $params): RuleInterface => new Confirmed(...$params);
+        $this->register('equals', static fn (array $params): RuleInterface => new Equals(...$params), signature: [1, ['field', 'bool']]);
+        $this->register('not_equals', static fn (array $params): RuleInterface => new NotEquals(...$params), signature: [1, ['field', 'bool']]);
+        $this->register('gt', static fn (array $params): RuleInterface => new GreaterThan(...$params), signature: [1, ['field', 'bool']]);
+        $this->register('gte', static fn (array $params): RuleInterface => new GreaterThan($params[0], orEqual: true), signature: [1, ['field']]);
+        $this->register('lt', static fn (array $params): RuleInterface => new LessThan(...$params), signature: [1, ['field', 'bool']]);
+        $this->register('lte', static fn (array $params): RuleInterface => new LessThan($params[0], orEqual: true), signature: [1, ['field']]);
+        $this->register('confirmed', static fn (array $params): RuleInterface => new Confirmed(...$params), signature: [0, ['field']]);
 
-        $this->factories['date'] = static fn (array $params): RuleInterface => new Date(...$params);
-        $this->factories['date_time'] = static fn (): RuleInterface => new DateTime();
-        $this->factories['date_range'] = static fn (array $params): RuleInterface => new DateRange(...$params);
-        $this->factories['time'] = static fn (): RuleInterface => new Time();
-        $this->factories['timezone'] = static fn (): RuleInterface => new Timezone();
-        $this->factories['date_format'] = static fn (array $params): RuleInterface => new DateFormat(...$params);
-        $this->factories['before'] = static fn (array $params): RuleInterface => new Before(...$params);
-        $this->factories['before_or_equal'] = static fn (array $params): RuleInterface => new Before(
+        $this->register('date', static fn (array $params): RuleInterface => new Date(...$params), signature: [0, ['bool']]);
+        $this->register('date_time', static fn (): RuleInterface => new DateTime(), signature: [0, []]);
+        $this->register('date_range', static fn (array $params): RuleInterface => new DateRange(...$params), signature: [1, ['?absolute_date', '?absolute_date', 'text']]);
+        $this->register('time', static fn (): RuleInterface => new Time(), signature: [0, []]);
+        $this->register('timezone', static fn (): RuleInterface => new Timezone(), signature: [0, []]);
+        $this->register('date_format', static fn (array $params): RuleInterface => new DateFormat(...$params), signature: [1, ['text']]);
+        $this->register('before', static fn (array $params): RuleInterface => new Before(...$params), signature: [1, ['date', 'bool', 'int']]);
+        $this->register('before_or_equal', static fn (array $params): RuleInterface => new Before(
             $params[0], orEqual: true, graceMinutes: $params[1] ?? 0,
-        );
-        $this->factories['after'] = static fn (array $params): RuleInterface => new After(...$params);
-        $this->factories['after_or_equal'] = static fn (array $params): RuleInterface => new After(
+        ), signature: [1, ['date', 'int']]);
+        $this->register('after', static fn (array $params): RuleInterface => new After(...$params), signature: [1, ['date', 'bool', 'int']]);
+        $this->register('after_or_equal', static fn (array $params): RuleInterface => new After(
             $params[0], orEqual: true, graceMinutes: $params[1] ?? 0,
-        );
+        ), signature: [1, ['date', 'int']]);
 
-        $this->factories['count'] = static fn (array $params): RuleInterface => new Count(...$params);
-        $this->factories['required_with_all'] = static fn (array $params): RuleInterface => new When(Conditions::allFilled(...$params), new Required());
-        $this->factories['required_without_all'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::anyFilled(...$params)), new Required());
-        $this->factories['exactly_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1, max: 1);
-        $this->factories['at_least_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1);
-        $this->factories['mutually_exclusive'] = static fn (array $params): RuleInterface => new FilledFields($params, max: 1);
-        $this->factories['filled_fields'] = static fn (array $params): RuleInterface => new FilledFields(array_slice($params, 2), min: $params[0], max: $params[1]);
-        $this->factories['required_keys'] = static fn (array $params): RuleInterface => new RequiredKeys($params);
-        $this->factories['allowed_keys'] = static fn (array $params): RuleInterface => new AllowedKeys($params);
-        $this->factories['distinct'] = static fn (array $params): RuleInterface => new Distinct(...$params);
+        $this->register('count', static fn (array $params): RuleInterface => new Count(...$params), signature: [1, ['?int', '?int', '?int']]);
+        $this->register('required_with_all', static fn (array $params): RuleInterface => new When(Conditions::allFilled(...$params), new Required()), signature: [1, [], 'field']);
+        $this->register('required_without_all', static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::anyFilled(...$params)), new Required()), signature: [1, [], 'field']);
+        $this->register('exactly_one', static fn (array $params): RuleInterface => new FilledFields($params, min: 1, max: 1), signature: [1, [], 'field']);
+        $this->register('at_least_one', static fn (array $params): RuleInterface => new FilledFields($params, min: 1), signature: [1, [], 'field']);
+        $this->register('mutually_exclusive', static fn (array $params): RuleInterface => new FilledFields($params, max: 1), signature: [1, [], 'field']);
+        $this->register('filled_fields', static fn (array $params): RuleInterface => new FilledFields(array_slice($params, 2), min: $params[0], max: $params[1]), signature: [3, ['?int', '?int'], 'field']);
+        $this->register('required_keys', static fn (array $params): RuleInterface => new RequiredKeys($params), signature: [1, [], 'key']);
+        $this->register('allowed_keys', static fn (array $params): RuleInterface => new AllowedKeys($params), signature: [0, [], 'key']);
+        $this->register('distinct', static fn (array $params): RuleInterface => new Distinct(...$params), signature: [0, ['?field', 'bool', 'bool']]);
 
-        $this->factories['required_if'] = static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Required());
-        $this->factories['required_with'] = static fn (array $params): RuleInterface => new When(Conditions::anyFilled(...$params), new Required());
-        $this->factories['required_without'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::allFilled(...$params)), new Required());
-        $this->factories['prohibited_if'] = static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Prohibited());
-        $this->factories['exclude_if'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), $params[2]);
-        $this->factories['when'] = static fn (array $params): RuleInterface => self::createWhenRule($params);
+        $this->register('required_if', static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Required()), signature: [2, ['field', 'value']]);
+        $this->register('required_with', static fn (array $params): RuleInterface => new When(Conditions::anyFilled(...$params), new Required()), signature: [1, [], 'field']);
+        $this->register('required_without', static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::allFilled(...$params)), new Required()), signature: [1, [], 'field']);
+        $this->register('prohibited_if', static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Prohibited()), signature: [2, ['field', 'value']]);
+        $this->register('exclude_if', static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), $params[2]), signature: [3, ['field', 'value', 'rule']]);
+        $this->register('when', static fn (array $params): RuleInterface => self::createWhenRule($params), signature: [3, ['field', 'value', 'rule', '?rule']]);
 
         if ($passwordValidator !== null) {
-            $this->factories['password'] = static fn (): RuleInterface => new Password($passwordValidator);
+            $this->register('password', static fn (): RuleInterface => new Password($passwordValidator), signature: [0, []]);
         }
 
-        $this->factories['uploaded_file'] = static fn (): RuleInterface => new UploadedFile();
-        $this->factories['file_size'] = static fn (array $params): RuleInterface => new FileSize(
+        $this->register('uploaded_file', static fn (): RuleInterface => new UploadedFile(), signature: [0, []]);
+        $this->register('file_size', static fn (array $params): RuleInterface => new FileSize(
             max: FileSize::parseSize($params[0]),
             min: isset($params[1]) ? FileSize::parseSize($params[1]) : 0,
-        );
+        ), signature: [1, ['size', '?size']]);
 
         if ($detector !== null) {
-            $this->factories['mime_type'] = static fn (array $params): RuleInterface => new MimeType($detector, $params);
+            $this->register('mime_type', static fn (array $params): RuleInterface => new MimeType($detector, $params), signature: [1, [], 'mime']);
         }
 
-        $this->factories['file'] = static function (array $params) use ($detector): RuleInterface {
+        $this->register('file', static function (array $params) use ($detector): RuleInterface {
             $rules = [new UploadedFile()];
             if (isset($params[0])) {
                 $rules[] = new FileSize(max: FileSize::parseSize($params[0]));
@@ -720,10 +717,10 @@ final class RuleFactory implements RuleFactoryInterface
             }
 
             return count($rules) === 1 ? $rules[0] : new Sequential(...$rules);
-        };
+        }, signature: [0, ['?size'], 'mime']);
 
-        $this->factories['exists'] = static fn (array $params): RuleInterface => new Exists(self::recordLookup($database, $params));
-        $this->factories['unique'] = static fn (array $params): RuleInterface => new Unique(self::recordLookup($database, $params));
+        $this->register('exists', static fn (array $params): RuleInterface => new Exists(self::recordLookup($database, $params)), signature: [1, ['lookup', 'text']]);
+        $this->register('unique', static fn (array $params): RuleInterface => new Unique(self::recordLookup($database, $params)), signature: [1, ['lookup', 'text']]);
     }
 
     private static function recordLookup(?DatabaseInterface $database, array $params): RecordLookupInterface
