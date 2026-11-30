@@ -20,7 +20,7 @@ final class RuleArguments
      * Minimum arity, fixed parameter types and optional variadic type.
      * A question mark admits null.
      */
-    public static function normalize(string $name, array $signature, array $arguments, bool $legacy = false): array
+    public static function normalize(string $name, array $signature, array $arguments): array
     {
         [$min, $types, $variadic] = array_pad($signature, 3, null);
         $count = count($arguments);
@@ -32,27 +32,9 @@ final class RuleArguments
             $type = $types[$index] ?? $variadic;
             $nullable = str_starts_with($type, '?');
             $type = ltrim($type, '?');
-            if ($legacy && $nullable && $value === '') {
-                $value = null;
-            }
-            // Historically file:0,MIME meant no size bound. Call syntax and
-            // named construction distinguish null (unbounded) from zero.
-            if ($legacy && $name === 'file' && $index === 0 && $value === '0') {
-                $value = null;
-            }
             if ($nullable && $value === null) {
                 $arguments[$index] = null;
                 continue;
-            }
-
-            if ($legacy && is_string($value)) {
-                $value = match ($type) {
-                    'int' => self::integer($value),
-                    'bool' => self::boolean($name, $value),
-                    'value' => in_array($name, ['required_if', 'prohibited_if', 'required_unless', 'prohibited_unless', 'exclude_if', 'when'], true)
-                        ? self::conditionValue($value) : $value,
-                    default => $value,
-                };
             }
 
             $valid = match ($type) {
@@ -83,18 +65,6 @@ final class RuleArguments
         return $arguments;
     }
 
-    public static function conditionValue(string $value): mixed
-    {
-        return match (strtolower($value)) {
-            'true' => true,
-            'false' => false,
-            'null' => null,
-            default => is_numeric($value)
-                ? self::nativeNumber($value)
-                : $value,
-        };
-    }
-
     /** Parse a native numeric literal without losing its decimal value. */
     public static function nativeNumber(string $value): int|float
     {
@@ -103,31 +73,5 @@ final class RuleArguments
             throw new InvalidArgumentException('Number cannot be represented exactly as a native value; quote exact decimal strings.');
         }
         return $number;
-    }
-
-    private static function integer(string $value): int
-    {
-        if (preg_match('/\A[+-]?[0-9]+\z/', $value) !== 1) {
-            throw new InvalidArgumentException('Expected an integer argument.');
-        }
-        return NumberParser::tryParseInt($value) ?? throw new InvalidArgumentException('Integer argument is outside the native range.');
-    }
-
-    private static function boolean(string $name, string $value): bool
-    {
-        $true = match ($name) {
-            'int', 'float', 'boolean' => ['true', '1', 'strict'],
-            'array' => ['true', '1', 'list'],
-            'alpha', 'alpha_num', 'alpha_dash' => ['true', '1', 'ascii'],
-            default => ['true', '1'],
-        };
-        $value = strtolower($value);
-        if (in_array($value, $true, true)) {
-            return true;
-        }
-        if (in_array($value, ['false', '0'], true)) {
-            return false;
-        }
-        throw new InvalidArgumentException('Expected a boolean argument for ' . $name . '.');
     }
 }

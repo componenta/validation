@@ -61,7 +61,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         }
     }
 
-    public function testExistingAliasesUseTheReplacementFactoryAndItsParameterMode(): void
+    public function testExistingAliasesUseTheReplacementFactory(): void
     {
         $factory = new RuleFactory();
         $factory = $factory->withAlias('either', 'oneof');
@@ -76,15 +76,15 @@ final class CompositeRuleRegistrationTest extends TestCase
     }
 
     #[DataProvider('registrationOrders')]
-    public function testAnOwnRegistrationTakesPriorityOverCompositeAliasMetadata(bool $aliasFirst): void
+    public function testAnOwnRegistrationTakesPriorityOverAnAlias(bool $aliasFirst): void
     {
         $factory = new RuleFactory();
         if ($aliasFirst) {
-            $factory = $factory->withAlias('choice', 'oneof', composite: true);
+            $factory = $factory->withAlias('choice', 'oneof');
         }
         $factory = $factory->withFactory('choice', static fn (array $arguments): In => new In($arguments));
         if (!$aliasFirst) {
-            $factory = $factory->withAlias('choice', 'oneof', composite: true);
+            $factory = $factory->withAlias('choice', 'oneof');
         }
         $validator = new Validator(['value' => $factory->createRule('choice("email","url")')]);
 
@@ -124,7 +124,7 @@ final class CompositeRuleRegistrationTest extends TestCase
     {
         $factory = new RuleFactory();
         $factory = $factory->withAlias('both', 'allof');
-        $factory = $factory->withFactory('allof', static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
+        $factory = $factory->withFactory('allof', static fn (array $rules): OneOf => new OneOf(...$rules));
 
         foreach (['allof', 'all_of', 'both'] as $name) {
             $validator = new Validator(['value' => $factory->createRule($name . '(email,length(2,3))')]);
@@ -138,7 +138,7 @@ final class CompositeRuleRegistrationTest extends TestCase
     {
         $factory = new RuleFactory();
         $factory = $factory->withAlias('items', 'arrayof');
-        $factory = $factory->withFactory('arrayof', static fn (array $rules): RuleInterface => RuleComposer::all(...$rules), composite: true);
+        $factory = $factory->withFactory('arrayof', static fn (array $rules): RuleInterface => RuleComposer::all(...$rules));
 
         foreach (['arrayof', 'array_of', 'items'] as $name) {
             $validator = new Validator(['value' => $factory->createRule($name . '(email|length(5,255))')]);
@@ -147,11 +147,11 @@ final class CompositeRuleRegistrationTest extends TestCase
         }
     }
 
-    public function testAnExplicitCompositeAliasStillParsesNestedParametersForACustomFactory(): void
+    public function testAnAliasPassesNestedRulesToACustomFactory(): void
     {
         $factory = new RuleFactory();
         $factory = $factory->withFactory('custom', static fn (array $rules): OneOf => new OneOf(...$rules));
-        $factory = $factory->withAlias('choice', 'custom', composite: true);
+        $factory = $factory->withAlias('choice', 'custom');
         $validator = new Validator(['value' => $factory->createRule('choice(email,url)')]);
 
         self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);

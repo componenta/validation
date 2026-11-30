@@ -19,18 +19,11 @@ final class RuleDefinitionParser
 
     private function __construct(private readonly string $source) {}
 
-    public static function supports(string $definition): bool
-    {
-        // Choose the dialect before parsing; do not retry invalid call syntax
-        // as legacy syntax. A colon preceding a call belongs to legacy syntax.
-        return preg_match('/\A\s*[A-Za-z_][A-Za-z0-9_-]*(?:\s*\|\s*[A-Za-z_][A-Za-z0-9_-]*)*\s*\(/', $definition) === 1;
-    }
-
     /** @return non-empty-list<array{name: string, arguments: list<mixed>}> */
-    public static function parse(string $definition, int $depth = 0): array
+    public static function parse(string $definition): array
     {
         $parser = new self($definition);
-        $rules = $parser->sequence($depth);
+        $rules = $parser->sequence(0);
         if ($parser->peek() !== null) {
             throw $parser->syntaxError('Unexpected token.');
         }

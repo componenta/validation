@@ -24,9 +24,9 @@ final class NestedRuleSyntaxTest extends TestCase
     public function testCustomCompositePreservesParameterizedChildren(string $name, bool $withEmail): void
     {
         $factory = new RuleFactory();
-        $factory = $factory->withFactory(['any', 'either'], static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
+        $factory = $factory->withFactory(['any', 'either'], static fn (array $rules): OneOf => new OneOf(...$rules));
         $factory = $factory->withFactory('custom', static fn (array $rules): OneOf => new OneOf(...$rules));
-        $factory = $factory->withAlias('choice', 'custom', composite: true);
+        $factory = $factory->withAlias('choice', 'custom');
         $definition = $name . '(' . ($withEmail ? 'email,' : '') . 'length(2,3))';
         $expected = new Validator(['value' => $withEmail
             ? new OneOf(new Email(), new Length(2, 3))
@@ -59,7 +59,7 @@ final class NestedRuleSyntaxTest extends TestCase
         $factory = new RuleFactory();
         $factory = $factory->withAlias('items', 'arrayof');
         $factory = $factory->withAlias('pattern', 'regex');
-        $factory = $factory->withFactory('every', static fn (array $rules): AllOf => new AllOf(...$rules), composite: true);
+        $factory = $factory->withFactory('every', static fn (array $rules): AllOf => new AllOf(...$rules));
         $expected = new Validator(['value' => new AllOf(new ArrayOf(new Regex($pattern)), new Required())]);
         $validator = new Validator(['value' => $factory->createRule(sprintf($template, json_encode($pattern, JSON_THROW_ON_ERROR)))]);
 
@@ -93,7 +93,7 @@ final class NestedRuleSyntaxTest extends TestCase
     {
         $failure = new DomainException('custom child creation failed');
         $factory = new RuleFactory();
-        $factory = $factory->withFactory('any', static fn (array $rules): OneOf => new OneOf(...$rules), composite: true);
+        $factory = $factory->withFactory('any', static fn (array $rules): OneOf => new OneOf(...$rules));
         $factory = $factory->withFactory('broken', static function (array $arguments) use ($failure): never {
             throw $failure;
         });

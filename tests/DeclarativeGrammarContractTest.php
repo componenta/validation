@@ -15,10 +15,10 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-final class LegacyGrammarContractTest extends TestCase
+final class DeclarativeGrammarContractTest extends TestCase
 {
     #[DataProvider('declarations')]
-    public function testLegacyGroupsPreserveNestedCallsAndLiteralDelimiters(string $definition, array $accepted, array $rejected): void
+    public function testGroupsPreserveNestedCallsAndLiteralDelimiters(string $definition, array $accepted, array $rejected): void
     {
         $rule = (new RuleFactory())->createRule($definition);
         $path = FieldPath::fromString('value');
@@ -36,35 +36,35 @@ final class LegacyGrammarContractTest extends TestCase
     public static function declarations(): iterable
     {
         yield 'call in conjunction' => [
-            'allof:required|in("red|blue","a,b","x(y)")',
+            'allof(required,in("red|blue","a,b","x(y)"))',
             ['red|blue', 'a,b', 'x(y)'], ['red', ''],
         ];
         yield 'call in alternatives' => [
-            'oneof:literal("a|b")|length:2,2',
+            'oneof(literal("a|b"),length(2,2))',
             ['a|b', 'xy'], ['a', 'abcd'],
         ];
         yield 'nested call pipe' => [
-            'allof:required|nullable(oneof(literal("a|b"),literal("x")))',
+            'allof(required,nullable(oneof(literal("a|b"),literal("x"))))',
             ['a|b', 'x'], [null, 'y', ''],
         ];
-        yield 'call followed by legacy sibling' => [
-            'allof:in("a|b","long")|length:3,3',
+        yield 'call followed by sibling' => [
+            'allof(in("a|b","long"),length(3,3))',
             ['a|b'], ['long', 'a'],
         ];
         yield 'escaped quote and backslash' => [
-            'allof:required|in("a\"|b","c\\\\|d")',
+            'allof(required,in("a\"|b","c\\\\|d"))',
             ['a"|b', 'c\|d'], ['a', 'c'],
         ];
-        yield 'normalized legacy names' => [
-            ' ALL_OF :  REQUIRED | LENGTH : 2,3 ',
+        yield 'normalized rule names' => [
+            ' ALL_OF ( REQUIRED , LENGTH ( 2,3 ) ) ',
             ['ab', 'abc'], ['', 'a', 'abcd'],
         ];
         yield 'regex alias grammar with a spaced name' => [
-            'allof: REGEX : ~^(red|blue)$~i | length:3,3',
+            'allof( REGEX ( "~^(red|blue)$~i" ), length(3,3))',
             ['RED'], ['blue', 'green'],
         ];
-        yield 'ordinary legacy parentheses do not protect pipes' => [
-            'allof:in:x(y),z|length:1,3',
+        yield 'literal parentheses are preserved' => [
+            'allof(in("x(y)","z"),length(1,3))',
             ['z'], ['x(y)', 'other'],
         ];
     }
@@ -78,11 +78,11 @@ final class LegacyGrammarContractTest extends TestCase
             self::assertTrue($factory->has($name));
             self::assertTrue(($factory->createNamed($name, ['x']))('x'));
         }
-        self::assertTrue(($factory->createRule(' ALT : x,y'))('y'));
+        self::assertTrue(($factory->createRule(' ALT ("x","y")'))('y'));
         self::assertFalse($factory->has('unknown'));
     }
 
-    public function testLegacyModifierPreservesOrderAndScopeAcrossMixedChildren(): void
+    public function testModifierPreservesOrderAndScopeAcrossMixedChildren(): void
     {
         $factory = new RuleFactory();
         $spy = new \stdClass();
@@ -99,7 +99,7 @@ final class LegacyGrammarContractTest extends TestCase
                 };
             });
         }
-        $rule = $factory->createRule('allof:first|nullable|second()|third');
+        $rule = $factory->createRule('allof(first,nullable(second()|third))');
         $field = FieldPath::fromString('value');
         self::assertTrue($rule->validate(FieldValue::present($field, null), new RuleContext()));
         self::assertSame(['first'], $spy->calls);
@@ -109,7 +109,7 @@ final class LegacyGrammarContractTest extends TestCase
     }
 
     #[DataProvider('invalidDeclarations')]
-    public function testMalformedMixedExpressionsCannotSilentlyDropRules(string $definition): void
+    public function testMalformedExpressionsCannotSilentlyDropRules(string $definition): void
     {
         $this->expectException(InvalidArgumentException::class);
         (new RuleFactory())->createRule($definition);
@@ -117,13 +117,13 @@ final class LegacyGrammarContractTest extends TestCase
 
     public static function invalidDeclarations(): iterable
     {
-        yield ['allof:required|in("a|b"'];
-        yield ['allof:required|in("a|b")|'];
-        yield ['allof:required||in("a|b")'];
-        yield ['allof:required|in("a|b"))'];
-        yield ['allof:required|in("a\q|b")'];
-        yield ['allof:exclude_if:flag,true'];
-        yield ['allof:exclude_if:,true|required'];
-        yield ['allof:exclude_if:flag,true,false|required'];
+        yield ['allof(required,in("a|b"'];
+        yield ['allof(required,in("a|b"))|'];
+        yield ['allof(required||in("a|b"))'];
+        yield ['allof(required,in("a|b")))'];
+        yield ['allof(required,in("a\q|b"))'];
+        yield ['allof(exclude_if("flag",true))'];
+        yield ['allof(exclude_if("",true,required))'];
+        yield ['allof(exclude_if("flag",true,false,required))'];
     }
 }

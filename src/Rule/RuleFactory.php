@@ -24,13 +24,12 @@ final class RuleFactory implements RuleFactoryInterface
     /**
      * @var array<string, array{
      *     factory: \Closure(array): RuleInterface,
-     *     signature: array{0: int, 1: list<string>, 2?: string}|null,
-     *     composite: bool
+     *     signature: array{0: int, 1: list<string>, 2?: string}|null
      * }>
      */
     private array $factories = [];
 
-    /** @var array<string, array{target: string, composite: bool}> */
+    /** @var array<string, string> */
     private array $aliases = [];
 
     public function __construct(
@@ -44,35 +43,10 @@ final class RuleFactory implements RuleFactoryInterface
 
     public function createRule(string $definition): RuleInterface
     {
-        return $this->createDefinition($definition, 0);
-    }
-
-    private function createDefinition(string $definition, int $depth): RuleInterface
-    {
-        self::assertDepth($depth);
-        $definition = trim($definition);
-        if ($definition === '') {
+        if (trim($definition, " \t\r\n\v\f") === '') {
             throw new InvalidArgumentException('Rule definition cannot be empty.');
         }
-
-        if (RuleDefinitionParser::supports($definition)) {
-            return $this->buildSequence(RuleDefinitionParser::parse($definition, $depth));
-        }
-
-        $colon = strpos($definition, ':');
-        $name = self::normalizeName($colon === false ? $definition : substr($definition, 0, $colon));
-        if ($colon !== false && $this->isComposite($name)) {
-            return $this->createSingleRule($definition, $depth);
-        }
-
-        return $this->composeLegacy($this->splitByPipe($definition), $depth);
-    }
-
-    private static function assertDepth(int $depth): void
-    {
-        if ($depth > RuleDefinitionParser::MAX_DEPTH) {
-            throw new InvalidArgumentException('Rule nesting limit exceeded.');
-        }
+        return $this->buildSequence(RuleDefinitionParser::parse($definition));
     }
 
     /** @param non-empty-list<array{name: string, arguments: list<mixed>}> $sequence */
@@ -90,97 +64,23 @@ final class RuleFactory implements RuleFactoryInterface
     }
 
     /**
-     * Lower legacy pipe modifiers at the declaration boundary. There are no
-     * marker rules in the execution tree. An exclusion condition wraps its whole legacy
-     * group; Nullable/Sometimes wrap only the suffix after the modifier.
-     *
-     * @param non-empty-list<string> $parts
-     */
-    private function composeLegacy(array $parts, int $depth, ?string $group = null): RuleInterface
-    {
-        $guards = [];
-        $children = [];
-        foreach ($parts as $part) {
-            $colon = strpos($part, ':');
-            $name = strtolower(trim($colon === false ? $part : substr($part, 0, $colon)));
-            if ($this->resolveName($name) === 'exclude_if' && $this->usesDefault($name)) {
-                if ($colon === false) {
-                    throw new InvalidArgumentException('exclude_if requires a field, expected value and a wrapped rule.');
-                }
-                $arguments = $this->splitByComma(substr($part, $colon + 1));
-                if (count($arguments) !== 2 || $arguments[0] === '') {
-                    throw new InvalidArgumentException('exclude_if requires a field, expected value and a wrapped rule.');
-                }
-                $guards[] = [$arguments[0], RuleArguments::conditionValue($arguments[1])];
-            } else {
-                $children[] = $part;
-            }
-        }
-        if ($children === []) {
-            throw new InvalidArgumentException('A modifier requires a wrapped rule.');
-        }
-
-        // Prefix guards and suffix modifiers also create nested runtime
-        // rules, even though the legacy pipe syntax has no parentheses.
-        $guardDepth = $depth + count($guards);
-        self::assertDepth($guardDepth);
-        if ($group === null || $group === 'allof') {
-            $childDepth = $guardDepth;
-            $prepared = [];
-            foreach ($children as $part) {
-                $name = strtolower($part);
-                $canonical = $this->resolveName($name);
-                if (in_array($canonical, ['nullable', 'sometimes'], true) && $this->usesDefault($name)) {
-                    self::assertDepth(++$childDepth);
-                    $prepared[] = $canonical;
-                } else {
-                    $prepared[] = $this->createSingleRule($part, $childDepth);
-                }
-            }
-            $rules = [];
-            foreach (array_reverse($prepared) as $part) {
-                if (is_string($part)) {
-                    if ($rules === []) {
-                        throw new InvalidArgumentException($part . ' requires a following rule.');
-                    }
-                    $inner = RuleComposer::all(...array_reverse($rules));
-                    $rules = [$part === 'nullable' ? new Nullable($inner) : new Sometimes($inner)];
-                } else {
-                    $rules[] = $part;
-                }
-            }
-            $result = RuleComposer::all(...array_reverse($rules));
-        } else {
-            $rules = array_map(fn (string $child): RuleInterface => $this->createDefinition($child, $guardDepth), $children);
-            $result = $this->createNamed($group, $rules);
-        }
-
-        foreach (array_reverse($guards) as [$field, $expected]) {
-            $result = $this->createNamed('exclude_if', [$field, $expected, $result]);
-        }
-
-        return $result;
-    }
-
-    /**
      * @param string|array<array-key, mixed> $names A rule name or names starting with the canonical name.
      * @param callable(array): RuleInterface $ruleFactory
      */
     public function withFactory(
         string|array $names,
         callable $ruleFactory,
-        bool $composite = false,
     ): self {
         $next = clone $this;
-        $next->register($names, $ruleFactory, $composite);
+        $next->register($names, $ruleFactory);
         return $next;
     }
 
     /** Create an independent factory with an additional alias. */
-    public function withAlias(string $alias, string $target, bool $composite = false): self
+    public function withAlias(string $alias, string $target): self
     {
         $next = clone $this;
-        $next->alias($alias, $target, $composite);
+        $next->alias($alias, $target);
         return $next;
     }
 
@@ -188,7 +88,6 @@ final class RuleFactory implements RuleFactoryInterface
     private function register(
         string|array $names,
         callable $ruleFactory,
-        bool $composite = false,
         ?array $signature = null,
     ): void {
         $names = is_array($names) ? array_values($names) : [$names];
@@ -207,7 +106,6 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories[$name] = [
             'factory' => \Closure::fromCallable($ruleFactory),
             'signature' => $signature,
-            'composite' => $composite,
         ];
 
         foreach ($names as $alias) {
@@ -215,7 +113,7 @@ final class RuleFactory implements RuleFactoryInterface
         }
     }
 
-    private function alias(string $alias, string $target, bool $composite = false): void
+    private function alias(string $alias, string $target): void
     {
         $alias = self::registrationName($alias);
         $target = self::registrationName($target);
@@ -224,7 +122,7 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $target));
         }
 
-        $this->aliases[$alias] = ['target' => $target, 'composite' => $composite];
+        $this->aliases[$alias] = $target;
     }
 
     private static function registrationName(string $name): string
@@ -279,74 +177,26 @@ final class RuleFactory implements RuleFactoryInterface
         }
     }
 
-    private function createSingleRule(string $definition, int $depth): RuleInterface
-    {
-        self::assertDepth($depth);
-        $definition = trim($definition);
-        if (RuleDefinitionParser::supports($definition)) {
-            return $this->buildSequence(RuleDefinitionParser::parse($definition, $depth));
-        }
-
-        $colon = strpos($definition, ':');
-        $name = self::normalizeName($colon === false ? $definition : substr($definition, 0, $colon));
-        if (!$this->has($name)) {
-            throw $this->unavailableRule($name, quoted: true);
-        }
-
-        $canonical = $this->resolveName($name);
-        if ($colon !== false && $this->usesDefault($name)
-            && in_array($canonical, ['allof', 'oneof', 'sequential'], true)
-        ) {
-            return $this->composeLegacy($this->splitCompositeRules(substr($definition, $colon + 1)), $depth + 1, $canonical);
-        }
-
-        $params = $colon === false
-            ? []
-            : $this->parseParams(substr($definition, $colon + 1), $name, $depth);
-
-        if ($this->usesDefault($name)) {
-            if ($canonical === 'when') {
-                if (count($params) < 2 || count($params) > 3 || !str_contains($params[0], ':')
-                    || (count($params) === 3 && $params[2] === '')
-                ) {
-                    throw new InvalidArgumentException('when requires a condition and one or two branches.');
-                }
-                [$field, $expected] = explode(':', $params[0], 2);
-                $params = [
-                    $field,
-                    RuleArguments::conditionValue($expected),
-                    $this->createDefinition($params[1], $depth + 1),
-                    isset($params[2]) ? $this->createDefinition($params[2], $depth + 1) : null,
-                ];
-            }
-        }
-        return $this->instantiate($name, $params, legacy: $canonical !== 'when');
-    }
-
     public function createNamed(string $name, array $arguments = []): RuleInterface
     {
-        return $this->instantiate(self::normalizeName($name), $arguments);
-    }
-
-    private function instantiate(string $name, array $arguments, bool $legacy = false): RuleInterface
-    {
+        $name = self::normalizeName($name);
         $canonical = $this->resolveName($name);
         $registration = $this->factories[$canonical] ?? throw $this->unavailableRule($name);
         if (!array_is_list($arguments)) {
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
         }
         if ($registration['signature'] !== null) {
-            $arguments = RuleArguments::normalize($canonical, $registration['signature'], $arguments, $legacy);
+            $arguments = RuleArguments::normalize($canonical, $registration['signature'], $arguments);
         }
         return ($registration['factory'])($arguments);
     }
 
-    private function unavailableRule(string $name, bool $quoted = false): InvalidArgumentException
+    private function unavailableRule(string $name): InvalidArgumentException
     {
         return new InvalidArgumentException(match ($name) {
             'password' => 'The password rule requires a configured password validator.',
             'mime_type' => 'The mime_type rule requires a configured MIME detector.',
-            default => $quoted ? sprintf('Unknown rule: "%s"', $name) : 'Unknown rule: ' . $name,
+            default => sprintf('Unknown rule: "%s"', $name),
         });
     }
 
@@ -355,195 +205,9 @@ final class RuleFactory implements RuleFactoryInterface
         return strtolower(trim($name));
     }
 
-    private function usesDefault(string $name): bool
-    {
-        $name = $this->resolveName($name);
-        return isset($this->factories[$name]['signature']);
-    }
-
     private function resolveName(string $name): string
     {
-        return isset($this->factories[$name]) ? $name : ($this->aliases[$name]['target'] ?? $name);
-    }
-
-    private function isComposite(string $name): bool
-    {
-        if (isset($this->factories[$name])) {
-            return $this->factories[$name]['composite'];
-        }
-        $alias = $this->aliases[$name] ?? null;
-        return $alias !== null && ($alias['composite'] || ($this->factories[$alias['target']]['composite'] ?? false));
-    }
-
-    /** @return list<RuleInterface|string> */
-    private function parseParams(string $content, string $parentRule, int $depth): array
-    {
-        $name = $this->resolveName($parentRule);
-        if (in_array($name, ['regex', 'not_regex'], true)) {
-            return [$content];
-        }
-
-        $nested = $this->isComposite($parentRule);
-        if ($nested && in_array($name, ['arrayof', 'array_of', 'nullable', 'sometimes'], true)) {
-            return [$this->createDefinition($content, $depth + 1)];
-        }
-        if ($nested) {
-            return array_map(fn (string $child): RuleInterface => $this->createDefinition($child, $depth + 1), $this->splitCompositeRules($content));
-        }
-
-        return $this->splitByComma($content);
-    }
-
-    /** @return non-empty-list<string> */
-    private function splitCompositeRules(string $content): array
-    {
-        $content = trim($content);
-        if ($content === '') {
-            throw new InvalidArgumentException('Composite rule requires at least one nested rule.');
-        }
-
-        if (str_contains($content, '|')) {
-            return $this->splitByPipe($content);
-        }
-
-        if (!str_contains($content, ',') || RuleDefinitionParser::supports($content)) {
-            return [$content];
-        }
-
-        $children = array_map('trim', explode(',', $content));
-
-        if (count($children) > 1 && array_all(
-            $children,
-            fn (string $child): bool => !str_contains($child, ':') && $this->has($child),
-        )) {
-            return $children;
-        }
-
-        // Parameterized nested rules must use the unambiguous pipe separator,
-        // for example: oneof:email|length:2,100.
-        return [$content];
-    }
-
-    /** @return non-empty-list<string> */
-    private function splitByPipe(string $content): array
-    {
-        $parts = [];
-        $length = strlen($content);
-        $offset = 0;
-        do {
-            $offset += strspn($content, " \t\n\r\0\v", $offset);
-            $separator = strpos($content, '|', $offset);
-
-            // Recognize a nested call or regex only at a rule boundary.
-            // Parentheses and quotes in ordinary legacy parameters remain
-            // literal; they do not change the meaning of a pipe.
-            $nestedStart = $offset;
-            while ($nestedStart < $length) {
-                if (preg_match('/\G\s*[A-Za-z_][A-Za-z0-9_-]*\s*\(/', $content, $match, 0, $nestedStart) === 1) {
-                    $opening = $nestedStart + strlen($match[0]) - 1;
-                    $separator = strpos($content, '|', $this->findCallEnd($content, $opening) + 1);
-                    break;
-                }
-
-                $colon = $nestedStart + strcspn($content, ':|', $nestedStart);
-                if ($colon === $length || $content[$colon] !== ':') {
-                    break;
-                }
-                $name = self::normalizeName(substr($content, $nestedStart, $colon - $nestedStart));
-                if (in_array($this->resolveName($name), ['regex', 'not_regex'], true)) {
-                    $regexEnd = $this->findRegexEnd($content, $colon + 1);
-                    $separator = $regexEnd === false ? false : strpos($content, '|', $regexEnd + 1);
-                    break;
-                }
-                if (!$this->isComposite($name)) {
-                    break;
-                }
-                $nestedStart = $colon + 1;
-            }
-
-            $part = trim($separator === false
-                ? substr($content, $offset)
-                : substr($content, $offset, $separator - $offset));
-            if ($part === '') {
-                throw new InvalidArgumentException($offset === 0
-                    ? 'Empty rule in pipe sequence.'
-                    : 'A pipe must be followed by a rule.');
-            }
-            $parts[] = $part;
-            if ($separator === false) {
-                return $parts;
-            }
-            $offset = $separator + 1;
-        } while (true);
-    }
-
-    /** Find the end of a nested call without interpreting any arguments. */
-    private function findCallEnd(string $content, int $opening): int
-    {
-        $depth = 1;
-        $quoted = false;
-        $escaped = false;
-        for ($index = $opening + 1, $length = strlen($content); $index < $length; ++$index) {
-            $character = $content[$index];
-            if ($quoted) {
-                if (!$escaped && $character === '"') {
-                    $quoted = false;
-                }
-                $escaped = !$escaped && $character === '\\';
-                continue;
-            }
-            if ($character === '"') {
-                $quoted = true;
-            } elseif ($character === '(') {
-                ++$depth;
-            } elseif ($character === ')' && --$depth === 0) {
-                return $index;
-            }
-        }
-        throw new InvalidArgumentException('Unterminated rule call.');
-    }
-
-    /** @return list<string> */
-    private function splitByComma(string $content): array
-    {
-        if (str_contains($content, '|')) {
-            return [$content];
-        }
-
-        return array_map('trim', explode(',', $content));
-    }
-
-    private function findRegexEnd(string $content, int $start): int|false
-    {
-        $start += strspn($content, " \t\n\r\v\f", $start);
-        if (!isset($content[$start])) {
-            return false;
-        }
-
-        $opening = $content[$start];
-        $closing = match ($opening) {
-            '(' => ')',
-            '[' => ']',
-            '{' => '}',
-            '<' => '>',
-            default => $opening,
-        };
-        $depth = 1;
-        $escaped = false;
-
-        for ($index = $start + 1, $length = strlen($content); $index < $length; $index++) {
-            $character = $content[$index];
-            if (!$escaped && $opening !== $closing && $character === $opening) {
-                $depth++;
-            }
-            if (!$escaped && $character === $closing && --$depth === 0) {
-                return $index;
-            }
-
-            $escaped = !$escaped && $character === '\\';
-        }
-
-        return false;
+        return isset($this->factories[$name]) ? $name : ($this->aliases[$name] ?? $name);
     }
 
     private function registerDefaults(): void
@@ -556,14 +220,14 @@ final class RuleFactory implements RuleFactoryInterface
         $database = $this->database;
         $passwordValidator = $this->passwordValidator;
 
-        $this->register(['allof', 'all_of'], static fn (array $params): RuleInterface => RuleComposer::all(...$params), composite: true, signature: [1, [], 'rule']);
-        $this->register(['oneof', 'one_of'], static fn (array $params): RuleInterface => new OneOf(...$params), composite: true, signature: [1, [], 'rule']);
-        $this->register(['arrayof', 'array_of'], static fn (array $params): RuleInterface => new ArrayOf(...$params), composite: true, signature: [1, ['rule']]);
+        $this->register(['allof', 'all_of'], static fn (array $params): RuleInterface => RuleComposer::all(...$params), signature: [1, [], 'rule']);
+        $this->register(['oneof', 'one_of'], static fn (array $params): RuleInterface => new OneOf(...$params), signature: [1, [], 'rule']);
+        $this->register(['arrayof', 'array_of'], static fn (array $params): RuleInterface => new ArrayOf(...$params), signature: [1, ['rule']]);
 
         $this->register('required', static fn (): RuleInterface => new Required(), signature: [0, []]);
-        $this->register('nullable', static fn (array $params): RuleInterface => new Nullable(...$params), composite: true, signature: [1, ['rule']]);
-        $this->register('sometimes', static fn (array $params): RuleInterface => new Sometimes(...$params), composite: true, signature: [1, ['rule']]);
-        $this->register('sequential', static fn (array $params): RuleInterface => new Sequential(...$params), composite: true, signature: [1, [], 'rule']);
+        $this->register('nullable', static fn (array $params): RuleInterface => new Nullable(...$params), signature: [1, ['rule']]);
+        $this->register('sometimes', static fn (array $params): RuleInterface => new Sometimes(...$params), signature: [1, ['rule']]);
+        $this->register('sequential', static fn (array $params): RuleInterface => new Sequential(...$params), signature: [1, [], 'rule']);
         $this->register('present', static fn (): RuleInterface => new Present(), signature: [0, []]);
         $this->register('missing', static fn (): RuleInterface => new Missing(), signature: [0, []]);
         $this->register('is_null', static fn (): RuleInterface => new IsNull(), signature: [0, []]);

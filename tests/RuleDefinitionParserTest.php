@@ -87,8 +87,8 @@ final class RuleDefinitionParserTest extends TestCase
     {
         foreach ([
             'required|', '|required', 'required||email', 'required:ignored',
-            'length:garbage,3', 'length:1,2,3,4', 'length:1.5,3', 'int:maybe',
-            'oneof:email,,url', 'arrayof()', 'nullable()', 'sometimes()',
+            'length("garbage",3)', 'length(1.5,3)', 'int("maybe")',
+            'oneof(email,,url)', 'arrayof()', 'nullable()', 'sometimes()',
             'arrayof(email,required)', 'oneof()', 'required(1)', 'length(true,3)',
             'length(1,2,3,4)', 'length(1,2,)', 'length(1,2', 'length(1,2))',
             'length(1,2)|', 'length(1,2)||email', 'in("unterminated)',
@@ -130,7 +130,7 @@ final class RuleDefinitionParserTest extends TestCase
     }
 
     #[DataProvider('nestedDefinitions')]
-    public function testBothDialectsEnforceTheSameNestingBoundary(string $accepted, string $rejected): void
+    public function testNestedCallsEnforceTheSameNestingBoundary(string $accepted, string $rejected): void
     {
         $factory = new RuleFactory();
         $rule = $factory->createRule($accepted);
@@ -146,23 +146,42 @@ final class RuleDefinitionParserTest extends TestCase
             str_repeat('arrayof(', 64) . 'required' . str_repeat(')', 64),
             str_repeat('arrayof(', 65) . 'required' . str_repeat(')', 65),
         ];
-        yield 'legacy colon syntax' => [
-            str_repeat('arrayof:', 64) . 'required',
-            str_repeat('arrayof:', 65) . 'required',
+        yield 'nested nullable calls' => [
+            str_repeat('nullable(', 64) . 'email' . str_repeat(')', 64),
+            str_repeat('nullable(', 65) . 'email' . str_repeat(')', 65),
         ];
-        yield 'legacy suffix modifiers' => [
-            str_repeat('nullable|', 64) . 'email',
-            str_repeat('nullable|', 65) . 'email',
-        ];
-        yield 'mixed nested dialects' => [
-            str_repeat('arrayof:', 32) . str_repeat('arrayof(', 32) . 'required' . str_repeat(')', 32),
-            str_repeat('arrayof:', 32) . str_repeat('arrayof(', 33) . 'required' . str_repeat(')', 33),
+        yield 'mixed nested calls' => [
+            str_repeat('arrayof(', 32) . str_repeat('nullable(', 32) . 'required' . str_repeat(')', 64),
+            str_repeat('arrayof(', 32) . str_repeat('nullable(', 33) . 'required' . str_repeat(')', 65),
         ];
     }
 
-    public function testExplicitEmptyLegacyElseBranchIsRejected(): void
+    public function testExplicitEmptyElseBranchIsRejected(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        (new RuleFactory())->createRule('when:enabled:true,required,');
+        (new RuleFactory())->createRule('when("enabled",true,required,)');
+    }
+
+    #[DataProvider('removedDefinitions')]
+    public function testRemovedSyntaxIsRejected(string $definition): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new RuleFactory())->createRule($definition);
+    }
+
+    public static function removedDefinitions(): iterable
+    {
+        yield ['length:1,3'];
+        yield ['nullable|email'];
+        yield ['required|sometimes|email'];
+        yield ['oneof:email,url'];
+        yield ['exclude_if:draft,true|required'];
+        yield ['allof:required|in("a,b")'];
+        yield ['int:strict'];
+        yield ['file:0'];
+        yield ['required_if:other,true'];
+        yield ['when:enabled:true,required,email'];
+        yield ['in:001,1'];
+        yield ["required\0"];
     }
 }
