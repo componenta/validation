@@ -33,7 +33,6 @@ final class Walker implements WalkerInterface
     public function walkMaterialized(#[\SensitiveParameter] array $data, RuleCollectorInterface $rules, ?Closure $visit = null): Generator
     {
         $visit ??= (new ValidationBudget())->target(...);
-        $ruleCache = [];
         $yieldedPaths = [];
         $matcher = null;
 
@@ -42,21 +41,28 @@ final class Walker implements WalkerInterface
             PathSyntax::parse((string) $pattern, true);
         }
 
-        yield from $this->walkData($data, $rules, null, $ruleCache, $yieldedPaths, $matcher, $visit);
+        yield from $this->walkData($data, $rules, null, $yieldedPaths, $matcher, $visit);
 
         foreach (array_keys($rules->toArray()) as $pattern) {
             $pattern = (string) $pattern;
-            if (isset($yieldedPaths[$pattern]) && !in_array(null, PathSyntax::parse($pattern, true), true)) {
+            // Concrete paths always escape literal stars, so a pattern
+            // already observed verbatim cannot contain an unbound wildcard.
+            if (isset($yieldedPaths[$pattern])) {
+                continue;
+            }
+            $segments = $matcher?->segments($pattern) ?? PathSyntax::parse($pattern, true);
+            // A final wildcard only matches existing keys; it cannot synthesize
+            // any missing target, regardless of earlier segments.
+            if ($segments[array_key_last($segments)] === null) {
                 continue;
             }
 
             yield from $this->walkMissingPattern(
                 $data,
-                $matcher?->segments($pattern) ?? PathSyntax::parse($pattern, true),
+                $segments,
                 0,
                 null,
                 $rules,
-                $ruleCache,
                 $yieldedPaths,
                 $matcher,
                 $visit,
@@ -67,7 +73,6 @@ final class Walker implements WalkerInterface
     /**
      * @param array<array-key, mixed> $data
      * @param RuleCollectorInterface<RuleInterface> $rules
-     * @param array<array-key, RuleInterface|null> $ruleCache
      * @param array<array-key, true> $yieldedPaths
      * @return Generator<int, Target>
      */
@@ -75,7 +80,6 @@ final class Walker implements WalkerInterface
         #[\SensitiveParameter] array $data,
         RuleCollectorInterface $rules,
         ?FieldPath $parentPath,
-        array &$ruleCache,
         array &$yieldedPaths,
         ?RulePathMatcher &$matcher,
         Closure $visit,
@@ -86,7 +90,7 @@ final class Walker implements WalkerInterface
             $concrete = $parentPath?->child($field) ?? FieldPath::fromSegments([$field]);
             $path = (string) $concrete;
             $visit($path);
-            $rule = $this->resolveRule($path, $rules, $ruleCache, $matcher);
+            $rule = $this->resolveRule($path, $rules, $matcher);
             $yieldedPaths[$path] = true;
 
             // Containers that only lead to descendant rules are traversal nodes,
@@ -100,7 +104,7 @@ final class Walker implements WalkerInterface
             }
 
             if (is_array($value)) {
-                yield from $this->walkData($value, $rules, $concrete, $ruleCache, $yieldedPaths, $matcher, $visit);
+                yield from $this->walkData($value, $rules, $concrete, $yieldedPaths, $matcher, $visit);
             }
         }
     }
@@ -108,7 +112,6 @@ final class Walker implements WalkerInterface
     /**
      * @param non-empty-list<string|null> $segments
      * @param RuleCollectorInterface<RuleInterface> $rules
-     * @param array<array-key, RuleInterface|null> $ruleCache
      * @param array<array-key, true> $yieldedPaths
      * @return Generator<int, Target>
      */
@@ -118,7 +121,6 @@ final class Walker implements WalkerInterface
         int $index,
         ?FieldPath $parentPath,
         RuleCollectorInterface $rules,
-        array &$ruleCache,
         array &$yieldedPaths,
         ?RulePathMatcher &$matcher,
         Closure $visit,
@@ -144,7 +146,6 @@ final class Walker implements WalkerInterface
                     $index + 1,
                     $path,
                     $rules,
-                    $ruleCache,
                     $yieldedPaths,
                     $matcher,
                     $visit,
@@ -154,9 +155,9 @@ final class Walker implements WalkerInterface
             return;
         }
 
-        $path = $parentPath?->child($segment) ?? FieldPath::fromSegments([$segment]);
         if (is_array($value) && array_key_exists($segment, $value)) {
             if (!$last) {
+                $path = $parentPath?->child($segment) ?? FieldPath::fromSegments([$segment]);
                 $visit($path->value);
                 yield from $this->walkMissingPattern(
                     $value[$segment],
@@ -164,7 +165,6 @@ final class Walker implements WalkerInterface
                     $index + 1,
                     $path,
                     $rules,
-                    $ruleCache,
                     $yieldedPaths,
                     $matcher,
                     $visit,
@@ -179,7 +179,8 @@ final class Walker implements WalkerInterface
             return;
         }
 
-        $missingPath = (string) FieldPath::fromSegments([...($parentPath?->segments ?? []), ...$remaining]);
+        $missing = FieldPath::fromSegments([...($parentPath?->segments ?? []), ...$remaining]);
+        $missingPath = $missing->value;
 
         if (isset($yieldedPaths[$missingPath])) {
             return;
@@ -188,31 +189,25 @@ final class Walker implements WalkerInterface
         $visit($missingPath);
         $yieldedPaths[$missingPath] = true;
         yield new Target(
-            FieldValue::missing(FieldPath::fromString($missingPath)),
-            $this->resolveRule($missingPath, $rules, $ruleCache, $matcher),
+            FieldValue::missing($missing),
+            $this->resolveRule($missingPath, $rules, $matcher),
         );
     }
 
     /**
      * @param RuleCollectorInterface<RuleInterface> $rules
-     * @param array<array-key, RuleInterface|null> $ruleCache
      */
     private function resolveRule(
         string $path,
         RuleCollectorInterface $rules,
-        array &$ruleCache,
         ?RulePathMatcher &$matcher,
     ): ?RuleInterface {
-        if (array_key_exists($path, $ruleCache)) {
-            return $ruleCache[$path];
-        }
-
         if ($rules->has($path)) {
-            return $ruleCache[$path] = $rules->get($path);
+            return $rules->get($path);
         }
 
         $matcher ??= new RulePathMatcher($rules);
 
-        return $ruleCache[$path] = $matcher->resolveWildcard($path);
+        return $matcher->resolveWildcard($path);
     }
 }

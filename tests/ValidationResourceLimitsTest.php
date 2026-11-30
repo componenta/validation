@@ -216,6 +216,19 @@ final class ValidationResourceLimitsTest extends TestCase
         $this->assertExceeded('maxTargets', fn () => $validator->validate(['other' => 1]));
     }
 
+    public function testFinalWildcardDoesNotSpendBudgetOnImpossibleMissingTargets(): void
+    {
+        $data = ['items' => [['a' => 1], ['b' => 2]]];
+        $validator = new Validator(['items.*.*' => new Required()], limits: new ValidationLimits(maxTargets: 5));
+        self::assertTrue($validator->validate($data));
+        $this->assertExceeded('maxTargets', fn () =>
+            $validator->withLimits(new ValidationLimits(maxTargets: 4))->validate($data));
+
+        // A terminal literal still creates required missing-field targets.
+        $literal = new Validator(['items.*.name' => new Required()], limits: new ValidationLimits(maxTargets: 5));
+        $this->assertExceeded('maxTargets', fn () => $literal->validate($data));
+    }
+
     public function testPathBudgetIsSharedByTraversalAndRuleEvaluation(): void
     {
         $validator = new Validator(['x' => new Required()], limits: new ValidationLimits(maxPathBytes: 2));

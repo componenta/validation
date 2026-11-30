@@ -20,6 +20,7 @@ use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
+use Componenta\Validation\Walker\Walker;
 
 function measure(string $name, int $size, Closure $operation): void
 {
@@ -149,4 +150,27 @@ foreach ([1000, 10000] as $size) {
             throw new RuntimeException('Unrelated path matched a wildcard.');
         }
     });
+}
+
+
+// Compare traversal alone for terminal wildcards, present and absent literals.
+$walker = new Walker();
+foreach ([1000, 10000] as $size) {
+    $rows = ['rows' => array_fill(0, $size, ['a' => 1, 'b' => 2])];
+    foreach ([
+        'terminal wildcard walk' => ['rows.*.*' => $required],
+        'present literal walk' => ['rows.*.a' => $required, 'rows.*.b' => $required],
+        'missing literal walk' => ['rows.*.a' => $required, 'rows.*.missing' => $required],
+    ] as $label => $definitions) {
+        $rules = new Rules($definitions);
+        measure($label, $size, static function () use ($walker, $rows, $rules, $size): void {
+            $count = 0;
+            foreach ($walker->walk($rows, $rules) as $target) {
+                $count += (int) ($target->rule !== null);
+            }
+            if ($count !== 2 * $size) {
+                throw new RuntimeException('Incorrect traversal target count.');
+            }
+        });
+    }
 }

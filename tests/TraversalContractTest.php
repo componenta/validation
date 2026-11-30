@@ -93,6 +93,24 @@ final class TraversalContractTest extends TestCase
         self::assertSame($wildcard, $targets[1]->rule);
     }
 
+    #[DataProvider('collectorModes')]
+    public function testFinalWildcardNeverInventsKeysButEscapedLiteralStarsRemainRequired(bool $external): void
+    {
+        $wildcard = new Required();
+        $literal = new Email();
+        $rules = self::collector([
+            'rows.*.*' => $wildcard,
+            'rows.*.\*' => $literal,
+            'rows.1.\*' => $literal,
+        ], $external);
+        $targets = iterator_to_array((new Walker())->walk([
+            'rows' => [['*' => 'ok'], ['other' => 1]],
+        ], $rules), false);
+        self::assertSame(['rows.0.\*', 'rows.1.other', 'rows.1.\*'], array_map(static fn ($target): string => $target->path, $targets));
+        self::assertSame([true, true, false], array_map(static fn ($target): bool => $target->present, $targets));
+        self::assertSame([$literal, $wildcard, $literal], array_map(static fn ($target) => $target->rule, $targets));
+    }
+
     public static function collectorModes(): iterable
     {
         yield 'stable' => [false];
