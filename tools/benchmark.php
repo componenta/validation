@@ -8,6 +8,8 @@ use Componenta\Validation\Context;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\History;
+use Componenta\Validation\Internal\RulePathMatcher;
+use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Distinct;
 use Componenta\Validation\Rule\Email;
@@ -118,6 +120,33 @@ foreach ([100, 1000, 10000] as $size) {
         $result = $errors->validate([]);
         if (!$result instanceof ErrorMessageCollectorInterface || count($result) !== $size) {
             throw new RuntimeException('Incorrect failure count.');
+        }
+    });
+}
+
+
+// A separate matcher workload measures the cost of a large schema without
+// conflating it with missing-target expansion or rule evaluation.
+$wildcardRules = [];
+$required = new Required();
+for ($i = 0; $i < 1000; ++$i) {
+    $wildcardRules['rows.*.f' . $i] = $required;
+}
+$collection = new Rules($wildcardRules);
+foreach ([1000, 10000] as $size) {
+    $paths = [];
+    for ($i = 0; $i < $size; ++$i) {
+        $paths[] = 'rows.' . $i . '.f' . ($i % 1000);
+    }
+    measure('many wildcard matches', $size, static function () use ($collection, $paths, $required): void {
+        $matcher = new RulePathMatcher($collection);
+        foreach ($paths as $path) {
+            if ($matcher->resolveWildcard($path) !== $required) {
+                throw new RuntimeException('Incorrect wildcard match.');
+            }
+        }
+        if ($matcher->resolveWildcard('other.0.f0') !== null) {
+            throw new RuntimeException('Unrelated path matched a wildcard.');
         }
     });
 }

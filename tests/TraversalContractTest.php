@@ -149,6 +149,72 @@ final class TraversalContractTest extends TestCase
         }
     }
 
+    public function testWildcardIndexMatchesIndependentSpecificityAndOrderOracle(): void
+    {
+        $patterns = [
+            [null, '0', 'value'],
+            ['items', null, 'value'],
+            ['items', '0', null],
+            [null, null, 'value'],
+            ['other', null, 'value'],
+            ['items', null, '*'],
+            ['items', null, 'a.b'],
+            ['items', null, ''],
+            ['items', null, '01'],
+            ['items', '0', 'value'],
+            ['items', null, 'value', 'leaf'],
+            [null, 'a\b', null],
+        ];
+        $alphabet = ['items', 'other', 'value', '0', '01', '*', 'a.b', 'a\b', ''];
+        $encode = static fn (array $segments): string => implode('.', array_map(
+            static fn (?string $segment): string => $segment === null
+                ? '*'
+                : strtr($segment, ['\\' => '\\\\', '.' => '\.', '*' => '\*']),
+            $segments,
+        ));
+        foreach ([$patterns, array_reverse($patterns), array_slice($patterns, 0, 4)] as $ordered) {
+            $rules = [];
+            foreach ($ordered as $pattern) {
+                $rules[$encode($pattern)] = new Required();
+            }
+            $matchers = [
+                new RulePathMatcher(new Rules($rules)),
+                new RulePathMatcher(self::collector($rules, true)),
+            ];
+            foreach ($alphabet as $first) {
+                foreach ($alphabet as $second) {
+                    foreach ($alphabet as $third) {
+                        $path = [$first, $second, $third];
+                        $best = null;
+                        $specificity = -1;
+                        foreach ($ordered as $pattern) {
+                            if (count($pattern) !== 3 || !in_array(null, $pattern, true)) {
+                                continue;
+                            }
+                            $score = 0;
+                            foreach ($pattern as $position => $segment) {
+                                if ($segment === null) {
+                                    continue;
+                                }
+                                if ($segment !== $path[$position]) {
+                                    continue 2;
+                                }
+                                ++$score;
+                            }
+                            if ($score > $specificity) {
+                                $best = $rules[$encode($pattern)];
+                                $specificity = $score;
+                            }
+                        }
+                        foreach ($matchers as $matcher) {
+                            self::assertSame($best, $matcher->resolveWildcard($encode($path)), $encode($path));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public function testExternalCollectorValidatesAllPathsBeforeYieldingAnyTarget(): void
     {
         $collector = $this->createStub(RuleCollectorInterface::class);

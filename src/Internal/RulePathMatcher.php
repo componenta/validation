@@ -11,6 +11,9 @@ use Componenta\Validation\Rule\Rules;
 /** @internal Matches rule paths during one traversal. */
 final class RulePathMatcher
 {
+    // Small depth buckets are cheaper to scan than to walk a trie.
+    private const int MAX_LINEAR_CANDIDATES = 4;
+
     /** @var array<array-key, non-empty-list<string|null>> */
     private array $segments = [];
 
@@ -42,6 +45,9 @@ final class RulePathMatcher
         $pathSegments = PathSyntax::parse($path);
         $depth = count($pathSegments);
         $candidates = $index === null ? $this->rules->toArray() : ($index[$depth] ?? []);
+        if ($index !== null && count($candidates) > self::MAX_LINEAR_CANDIDATES) {
+            return ($this->descendants ??= $this->indexDescendants())->resolveWildcard($pathSegments);
+        }
         $best = null;
         $bestSpecificity = -1;
 
@@ -100,8 +106,9 @@ final class RulePathMatcher
     private function indexDescendants(): RulePathPrefixIndex
     {
         $index = new RulePathPrefixIndex();
-        foreach (array_keys($this->rules->toArray()) as $pattern) {
-            $index->insert($this->segments((string) $pattern));
+        $order = 0;
+        foreach ($this->rules->toArray() as $pattern => $rule) {
+            $index->insert($this->segments((string) $pattern), $rule, $order++);
         }
         return $index;
     }
