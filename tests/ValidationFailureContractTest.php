@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationEnforcer;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -50,7 +50,7 @@ final class ValidationFailureContractTest extends TestCase
 
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Validation failed: name');
-        $validator->validate([], Context::throwOnFailure());
+        (new ValidationEnforcer($validator))->enforce([]);
     }
 
     public function testABuiltInRuleFormatsItsErrorsWithADefaultContext(): void

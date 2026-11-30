@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Attribute\Callback;
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Provider\AttributeValidationProvider;
@@ -57,7 +56,7 @@ final class CallbackAttributeTest extends TestCase
         $formatErrors = $validator->validate(['invite_code' => 'abc123']);
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $formatErrors);
         self::assertSame('validation.regex.no_match', $formatErrors->get('invite_code')->messageId);
-        $missingErrors = $validator->validate([], Context::stopOnFirstFailure());
+        $missingErrors = $validator->validate([], new ValidationOptions(stopOnFirstFailure: true));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $missingErrors);
         self::assertSame('validation.required', $missingErrors->get('invite_code')->messageId);
     }

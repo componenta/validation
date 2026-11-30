@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\Violation;
@@ -24,7 +25,7 @@ final class DetachedErrorContractTest extends TestCase
     public function testErrorsDoNotRetainInputHistoryOrCustomAttributes(): void
     {
         $secret = 'secret-password-test-value';
-        $context = new Context(['private' => 'private-context-test-value']);
+        $context = new ValidationOptions(attributes: ['private' => 'private-context-test-value']);
         $validator = new Validator([
             'name' => new Required(),
             'tokens' => new Distinct(),

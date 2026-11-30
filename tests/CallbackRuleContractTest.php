@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Exception\ValidationLimitExceeded;
@@ -74,7 +74,7 @@ final class CallbackRuleContractTest extends TestCase
     {
         $validator = new Validator(['value' => new Callback(static fn (): Violations => new Violations())]);
         $this->expectException(\ArgumentCountError::class);
-        $validator->validate(['value' => 'x'], Context::stopOnFirstFailure());
+        $validator->validate(['value' => 'x'], new ValidationOptions(stopOnFirstFailure: true));
     }
 
     #[DataProvider('invalidResults')]

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\Required;
@@ -24,28 +23,32 @@ final class ValidationOptionSafetyTest extends TestCase
             throw new \LogicException('Input must not be consumed on invalid configuration.');
             yield 'name' => 'ok';
         })();
-        $this->expectException(InvalidArgumentException::class);
-        $validator->validate($data, new Context([$key => $value]));
+        $this->expectException(\TypeError::class);
+        $validator->validate($data, new ValidationOptions(...[$key => $value]));
     }
 
     public static function invalidOptions(): iterable
     {
-        foreach ([
-            ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE,
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
-            ContextInterface::THROW_ON_FAILURE_ATTRIBUTE,
-        ] as $key) {
+        foreach (['stopOnFirstFailure', 'skipUnknownFields'] as $key) {
             foreach (['false', '0', 1, null, []] as $value) {
                 yield [$key, $value];
             }
         }
-        yield [ContextInterface::LOCALE_ATTRIBUTE, null];
-        yield [ContextInterface::LOCALE_ATTRIBUTE, ''];
-        yield [ContextInterface::LOCALE_ATTRIBUTE, []];
-        yield [ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE, null];
-        yield [ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE, 'formatter'];
-        yield [ContextInterface::VALIDATION_RULES_ATTRIBUTE, null];
-        yield [ContextInterface::VALIDATION_RULES_ATTRIBUTE, 'required'];
+        yield ['attributes', null];
+        yield ['attributes', 'metadata'];
+    }
+
+    public function testUnknownAttributeKeysDoNotBecomeExecutionSettings(): void
+    {
+        $validator = new Validator(['name' => new Required()]);
+        $options = new ValidationOptions(attributes: [
+            'THROW_ON_FAILURE' => true,
+            'VALIDATION_RULES' => ['name' => 'invalid'],
+            'PROCESSED_FIELDS' => ['invented'],
+        ]);
+        $result = $validator->validate([], $options);
+        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $result);
+        self::assertCount(1, $result);
     }
 
     #[DataProvider('invalidLocales')]

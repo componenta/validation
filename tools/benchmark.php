@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-use Componenta\Validation\Context;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
@@ -81,7 +81,7 @@ foreach ([100, 1000, 10000] as $size) {
         $branchRules[$key . '.value'] = $required;
     }
     $branchValidator = new Validator($branchRules);
-    $strictOptions = Context::skipMissingRules(false);
+    $strictOptions = new ValidationOptions(skipUnknownFields: false);
     $incomplete = $branches;
     $incomplete['branch_0'] = [];
     $result = $branchValidator->validate($incomplete, $strictOptions);

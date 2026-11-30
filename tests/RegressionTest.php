@@ -7,9 +7,9 @@ namespace Componenta\Validation\Tests;
 use Componenta\Detector\FinfoDetector;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Attribute\Validate;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
@@ -42,7 +42,7 @@ final class RegressionTest extends TestCase
 
         self::assertTrue(RuleHarness::validate($rule, 
             'https://example.com',
-            Context::stopOnFirstFailure(),
+            new ValidationOptions(stopOnFirstFailure: true),
         ));
     }
 
@@ -100,7 +100,7 @@ final class RegressionTest extends TestCase
 
         self::assertTrue($validator->validate(
             ['items' => [['sku' => 'ok']]],
-            Context::skipMissingRules(false),
+            new ValidationOptions(skipUnknownFields: false),
         ));
     }
 
@@ -286,7 +286,7 @@ final class DelegatedDto {}
 
 final class DelegatedValidator implements ValidatorInterface
 {
-    public function validate(iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface
+    public function validate(iterable $data, ?ValidationOptions $options = null): true|ErrorMessageCollectorInterface
     {
         return true;
     }

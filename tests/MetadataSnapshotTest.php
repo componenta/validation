@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
@@ -25,7 +26,7 @@ final class MetadataSnapshotTest extends TestCase
             yield 1;
         })();
         $metadata = ['nested' => ['token' => &$token], 'object' => $object, 'generator' => $generator];
-        $options = new Context(['metadata' => $metadata]);
+        $options = new ValidationOptions(attributes: ['metadata' => $metadata]);
         $standalone = new RuleContext(attributes: $metadata);
         $token = 'changed';
 
@@ -53,7 +54,7 @@ final class MetadataSnapshotTest extends TestCase
         $recursive = [];
         $recursive['self'] = &$recursive;
         $this->expectException(InvalidArgumentException::class);
-        new Context(['recursive' => $recursive]);
+        new ValidationOptions(attributes: ['recursive' => $recursive]);
     }
 
     public function testRuntimeContextCannotBeReinitializedOrConsumeNewInput(): void
@@ -74,7 +75,7 @@ final class MetadataSnapshotTest extends TestCase
 
     public function testDebugOutputDoesNotPrintMetadataValues(): void
     {
-        $context = new Context(['meta' => ['password' => 'hidden-debug-test-value']]);
+        $context = new ValidationOptions(attributes: ['meta' => ['password' => 'hidden-debug-test-value']]);
         self::assertStringNotContainsString('hidden-debug-test-value', print_r($context, true));
     }
 }

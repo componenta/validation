@@ -8,7 +8,6 @@ use Componenta\Clock\Clock;
 use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
-use Componenta\Validation\Exception\ValidationException;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Formatter\MessageFormatterInterface;
 use Componenta\Validation\Rule\RuleCollectorInterface;
@@ -69,71 +68,21 @@ final readonly class Validator implements ValidatorInterface
         return new self($this->rules, $this->walker, $this->formatter, $this->locale, $this->clock, $limits);
     }
 
-    public function validate(#[\SensitiveParameter] iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface
+    public function validate(#[\SensitiveParameter] iterable $data, ?ValidationOptions $options = null): true|ErrorMessageCollectorInterface
     {
-        $default = [
-            ContextInterface::VALIDATION_RULES_ATTRIBUTE => $this->rules,
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE => false,
-            ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE => true,
-            ContextInterface::THROW_ON_FAILURE_ATTRIBUTE => false,
-            ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE => $this->formatter,
-            ContextInterface::LOCALE_ATTRIBUTE => $this->locale,
-        ];
-
-        $options = array_replace($default, $context?->attributes ?? []);
-        foreach ([
-            ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE,
-            ContextInterface::THROW_ON_FAILURE_ATTRIBUTE,
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
-        ] as $key) {
-            if (!is_bool($options[$key])) {
-                throw new InvalidArgumentException('Validation option ' . $key . ' must be a boolean.');
-            }
-        }
-        $formatter = $options[ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE];
-        if (!$formatter instanceof MessageFormatterInterface) {
-            throw new InvalidArgumentException('Invalid message formatter.');
-        }
-        $locale = $options[ContextInterface::LOCALE_ATTRIBUTE];
-        if (!is_string($locale) || $locale === '') {
-            throw new InvalidArgumentException('Validation locale must be a non-empty string.');
-        }
-        $rules = $options[ContextInterface::VALIDATION_RULES_ATTRIBUTE];
-        if (!is_iterable($rules)) {
-            throw new InvalidArgumentException('Validation rules must be iterable.');
-        }
-        $rules = $rules instanceof Rules ? $rules : new Rules($rules);
+        $options ??= new ValidationOptions();
+        $rules = $this->rules;
         if ($rules->count() === 0) {
             throw new LogicException('No validation rules provided.');
         }
 
         $messages = null;
-        $skipMissing = $options[ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE];
-        $throwOnFailure = $options[ContextInterface::THROW_ON_FAILURE_ATTRIBUTE];
-        $stopOnFirstFailure = $options[ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE];
-        $context = new Context($options);
-        $history = $context->history;
-        $attributes = array_diff_key($context->attributes, array_fill_keys([
-            ContextInterface::VALIDATION_RULES_ATTRIBUTE,
-            ContextInterface::VALIDATION_DATA_ATTRIBUTE,
-            ContextInterface::STOP_ON_FIRST_FAILURE_ATTRIBUTE,
-            ContextInterface::SKIP_MISSING_RULES_ATTRIBUTE,
-            ContextInterface::THROW_ON_FAILURE_ATTRIBUTE,
-            ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE,
-            ContextInterface::LOCALE_ATTRIBUTE,
-            ContextInterface::CURRENT_PATH_ATTRIBUTE,
-            ContextInterface::CURRENT_FIELD_ATTRIBUTE,
-            ContextInterface::CURRENT_RULE_ATTRIBUTE,
-            ContextInterface::PROCESSED_RULES_ATTRIBUTE,
-            ContextInterface::PROCESSED_FIELDS_ATTRIBUTE,
-            ContextInterface::LAST_PROCESSED_RULE_ATTRIBUTE,
-            ContextInterface::LAST_PROCESSED_FIELD_ATTRIBUTE,
-        ], true));
+        $history = new History();
         $baseContext = new RuleContext(
             $data,
             $history,
-            $stopOnFirstFailure,
-            attributes: $attributes,
+            $options->stopOnFirstFailure,
+            attributes: $options->attributes,
             rules: $rules->toArray(),
             now: $this->clock->now(),
             limits: $this->limits,
@@ -143,7 +92,7 @@ final readonly class Validator implements ValidatorInterface
         $violationCount = 0;
         foreach ($targets as $target) {
             if ($target->rule === null) {
-                if ($skipMissing) {
+                if ($options->skipUnknownFields) {
                     continue;
                 }
                 throw new LogicException("No rule defined for field '$target->path'");
@@ -161,9 +110,9 @@ final readonly class Validator implements ValidatorInterface
             $baseContext->budget->checkViolationCount($violationCount);
             $messages ??= [];
             foreach ($result->items as $violation) {
-                $messages[$violation->path->value][] = new ErrorMessage($violation, $locale, $formatter);
+                $messages[$violation->path->value][] = new ErrorMessage($violation, $this->locale, $this->formatter);
             }
-            if ($stopOnFirstFailure) {
+            if ($options->stopOnFirstFailure) {
                 break;
             }
         }
@@ -185,10 +134,6 @@ final readonly class Validator implements ValidatorInterface
                 $nested->add($index, $message);
             }
             $errors->add($path, $nested);
-        }
-
-        if ($throwOnFailure) {
-            throw new ValidationException($errors);
         }
 
         return $errors;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Exception\ValidationLimitExceeded;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
@@ -53,7 +53,7 @@ final class ValidationResourceLimitsTest extends TestCase
             }
         })();
         $validator = new Validator(['name' => new Required()], limits: new ValidationLimits(maxInputNodes: 2));
-        $this->assertExceeded('maxInputNodes', fn () => $validator->validate($data, Context::stopOnFirstFailure()));
+        $this->assertExceeded('maxInputNodes', fn () => $validator->validate($data, new ValidationOptions(stopOnFirstFailure: true)));
         self::assertSame(3, $yields);
         self::assertTrue($validator->validate(['name' => 'ok', 'other' => 1]));
         self::assertTrue($validator->validate(['name' => 'ok']));
@@ -265,7 +265,7 @@ final class ValidationResourceLimitsTest extends TestCase
         $this->assertExceeded('maxViolations', fn () => $array->validate(['x' => ['', '']]));
         $separate = new Validator(['x' => $required, 'y' => $required], limits: $limits);
         $this->assertExceeded('maxViolations', fn () => $separate->validate(['x' => '', 'y' => '']));
-        self::assertCount(1, $separate->validate(['x' => '', 'y' => ''], Context::stopOnFirstFailure()));
+        self::assertCount(1, $separate->validate(['x' => '', 'y' => ''], new ValidationOptions(stopOnFirstFailure: true)));
         self::assertCount(2, $separate->withLimits(new ValidationLimits(maxViolations: 2))->validate(['x' => '', 'y' => '']));
     }
 

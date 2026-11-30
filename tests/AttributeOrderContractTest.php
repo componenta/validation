@@ -6,8 +6,8 @@ namespace Componenta\Validation\Tests;
 
 use Attribute;
 use Componenta\Validation\Attribute\RuleAttribute;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\Validate;
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Factory\ValidatorFactory;
@@ -51,7 +51,7 @@ final class AttributeOrderContractTest extends TestCase
         self::assertCount(3, $result);
 
         $events = [];
-        $result = $validator->validate(['value' => ''], Context::stopOnFirstFailure());
+        $result = $validator->validate(['value' => ''], new ValidationOptions(stopOnFirstFailure: true));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         self::assertSame(['dependency'], $events);
         self::assertCount(1, $result);

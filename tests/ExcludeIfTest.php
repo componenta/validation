@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\ExcludeIf;
@@ -25,7 +24,7 @@ final class ExcludeIfTest extends TestCase
     {
         $validator = new Validator(['title' => $rule]);
 
-        self::assertTrue($validator->validate(['is_draft' => true], Context::stopOnFirstFailure()));
+        self::assertTrue($validator->validate(['is_draft' => true], new ValidationOptions(stopOnFirstFailure: true)));
         foreach ([false, 'true'] as $inactive) {
             $errors = $validator->validate(['is_draft' => $inactive]);
             self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);

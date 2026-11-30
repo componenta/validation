@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
@@ -42,7 +41,7 @@ final class RuleContextContractTest extends TestCase
             }
         };
         $validator = new Validator(['first' => $observer, 'second' => $observer], clock: $clock);
-        self::assertTrue($validator->validate(['first' => null], Context::stopOnFirstFailure()));
+        self::assertTrue($validator->validate(['first' => null], new ValidationOptions(stopOnFirstFailure: true)));
         [$first, $second] = $observer->contexts;
         self::assertSame(1, $clock->calls);
         self::assertTrue($observer->fields[0]->present);

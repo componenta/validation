@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Rule\IsNull;
@@ -94,22 +93,19 @@ final class NestedValidationTest extends TestCase
                 return true;
             }
         };
-        $initial = new Context([
-            ContextInterface::PROCESSED_FIELDS_ATTRIBUTE => ['seed'],
-            ContextInterface::PROCESSED_RULES_ATTRIBUTE => ['previous'],
-        ]);
+        $initial = new ValidationOptions(attributes: ['request' => 'example']);
         $validator = new Validator(['first' => $rule, 'second' => $rule]);
 
         self::assertTrue($validator->validate(['first' => 1, 'second' => 2], $initial));
 
         [$first, $second] = $rule->observed;
-        self::assertSame([], $first->attributes);
+        self::assertSame(['request' => 'example'], $first->attributes);
         self::assertSame('first', (string) $rule->fields[0]->path);
-        self::assertSame(['seed'], $first->history->fields);
-        self::assertSame(['previous'], $first->history->rules);
+        self::assertSame([], $first->history->fields);
+        self::assertSame([], $first->history->rules);
         self::assertSame('second', (string) $rule->fields[1]->path);
-        self::assertSame(['seed', 'first'], $second->history->fields);
-        self::assertSame(['previous', 'observe'], $second->history->rules);
+        self::assertSame(['first'], $second->history->fields);
+        self::assertSame(['observe'], $second->history->rules);
         self::assertSame('first', $second->history->lastField);
         self::assertSame('observe', $second->history->lastRule);
     }

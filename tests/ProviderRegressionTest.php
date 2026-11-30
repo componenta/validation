@@ -3,9 +3,9 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Attribute\Validate;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Provider\AttributeValidationProvider;
@@ -51,7 +51,7 @@ final class ProviderRegressionTest extends TestCase
     public function testValidatedByResolvesAnInterfaceServiceId(): void
     {
         $validator = new class implements DelegatedValidatorContract {
-            public function validate(iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface { return true; }
+            public function validate(iterable $data, ?ValidationOptions $options = null): true|ErrorMessageCollectorInterface { return true; }
         };
         $provider = self::provider([DelegatedValidatorContract::class => $validator]);
         self::assertSame($validator, $provider->provide(InterfaceDelegatedDto::class));

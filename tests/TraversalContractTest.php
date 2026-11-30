@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
@@ -253,9 +253,9 @@ final class TraversalContractTest extends TestCase
             $rules['section' . $i . '.name'] = new Required();
         }
         $validator = new Validator($rules);
-        self::assertTrue($validator->validate($data, Context::skipMissingRules(false)));
+        self::assertTrue($validator->validate($data, new ValidationOptions(skipUnknownFields: false)));
         $data['section73'] = [];
-        $result = $validator->validate($data, Context::skipMissingRules(false));
+        $result = $validator->validate($data, new ValidationOptions(skipUnknownFields: false));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         self::assertSame(['section73.name'], array_keys($result->toArray()));
     }

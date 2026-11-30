@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
-use Componenta\Validation\ContextInterface;
+use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
@@ -116,8 +115,8 @@ final class RuntimeBoundaryContractTest extends TestCase
                 yield 'field' => 42;
             })();
         })();
-        $context = (new Context())->withValidationRules(['required' => $rule])->withStopOnFirstFailure();
-        $validator = new Validator(['unused' => new Required()], walker: $walker);
+        $context = new ValidationOptions(stopOnFirstFailure: true);
+        $validator = new Validator(['required' => $rule], walker: $walker);
         $result = $validator->validate($data, $context);
 
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
