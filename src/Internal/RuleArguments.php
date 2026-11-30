@@ -41,6 +41,7 @@ final class RuleArguments
                 'bool' => is_bool($value),
                 'int' => is_int($value),
                 'key' => is_int($value) || is_string($value),
+                'path' => is_string($value),
                 'text', 'field' => is_string($value) && $value !== '',
                 'mime' => $value instanceof MimeType || (is_string($value) && $value !== ''),
                 'date' => (is_string($value) && $value !== '') || $value instanceof DateTimeInterface,

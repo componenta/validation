@@ -342,7 +342,7 @@ final class RuleFactory implements RuleFactoryInterface
         $this->register('filled_fields', static fn (array $params): RuleInterface => new FilledFields(array_slice($params, 2), min: $params[0], max: $params[1]), signature: [3, ['?int', '?int'], 'field']);
         $this->register('required_keys', static fn (array $params): RuleInterface => new RequiredKeys($params), signature: [1, [], 'key']);
         $this->register('allowed_keys', static fn (array $params): RuleInterface => new AllowedKeys($params), signature: [0, [], 'key']);
-        $this->register('distinct', static fn (array $params): RuleInterface => new Distinct(...$params), signature: [0, ['?field', 'bool', 'bool']]);
+        $this->register('distinct', static fn (array $params): RuleInterface => new Distinct(...$params), signature: [0, ['?path', 'bool', 'bool']]);
 
         $this->register('required_if', static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Required()), signature: [2, ['field', 'value']]);
         $this->register('required_with', static fn (array $params): RuleInterface => new When(Conditions::anyFilled(...$params), new Required()), signature: [1, [], 'field']);

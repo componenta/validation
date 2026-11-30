@@ -146,4 +146,60 @@ final class DistinctContractTest extends TestCase
         self::assertFalse($rule([0, 'text', false]));
         self::assertTrue($rule([0, 'text']));
     }
+
+    public function testConcreteKeySelectionsHaveTheSameMeaningInAllConstructionModes(): void
+    {
+        $factory = new RuleFactory();
+        foreach ([
+            ['', '', false],
+            ['a\\.b', 'a.b', false],
+            ['\\*', '*', false],
+            ['0', 0, true],
+        ] as [$path, $key, $strict]) {
+            $rules = [
+                new Distinct($path, $strict),
+                $factory->createNamed('distinct', [$path, $strict]),
+                $factory->createRule('distinct(' . json_encode($path, JSON_THROW_ON_ERROR) . ',' . ($strict ? 'true' : 'false') . ')'),
+            ];
+
+            foreach ($rules as $rule) {
+                $validator = new Validator(['items' => $rule]);
+                foreach ([
+                    [ [[$key => 1], [$key => 2]], true, null ],
+                    [ [[$key => 1], [$key => 1]], false, Distinct::DUPLICATES_MESSAGE_ID ],
+                    [ [[$key => 1], []], false, Distinct::MISSING_KEY_MESSAGE_ID ],
+                    [ [[$key => null], [$key => null]], false, Distinct::DUPLICATES_MESSAGE_ID ],
+                    [ [[$key => 1], [$key => '1']], $strict, $strict ? null : Distinct::DUPLICATES_MESSAGE_ID ],
+                ] as [$items, $expected, $message]) {
+                    self::assertSame($expected, $rule($items));
+                    $result = $validator->validate(['items' => $items]);
+                    if ($expected) {
+                        self::assertTrue($result);
+                    } else {
+                        self::assertInstanceOf(Violations::class, $result);
+                        self::assertCount(1, $result);
+                        self::assertSame($message, $result->items[0]->messageId);
+                        self::assertSame('items', $result->items[0]->path->value);
+                    }
+                }
+            }
+        }
+    }
+
+    public function testWildcardIsNotAConcreteDistinctKey(): void
+    {
+        $factory = new RuleFactory();
+        foreach ([
+            static fn () => new Distinct('*'),
+            static fn () => $factory->createNamed('distinct', ['*']),
+            static fn () => $factory->createRule('distinct("*")'),
+        ] as $construct) {
+            try {
+                $construct();
+                self::fail('Unescaped wildcard accepted as a concrete key.');
+            } catch (\InvalidArgumentException $exception) {
+                self::assertStringContainsString('wildcard', $exception->getMessage());
+            }
+        }
+    }
 }
