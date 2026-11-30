@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\ValidationOptions;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Rule\IsNull;
 use Componenta\Validation\Rule\Required;
@@ -39,8 +39,8 @@ final class NestedValidationTest extends TestCase
 
         $result = $outer->validate($data);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['email'], array_keys($result->toArray()));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['email'], array_keys($result->groupByPath()));
         self::assertTrue($outer->validate(['nested' => 'run', 'email' => 'present']));
     }
 
@@ -72,8 +72,8 @@ final class NestedValidationTest extends TestCase
         $second->resume();
 
         $result = $first->getReturn();
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['email'], array_keys($result->toArray()));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['email'], array_keys($result->groupByPath()));
         self::assertTrue($second->getReturn());
     }
 

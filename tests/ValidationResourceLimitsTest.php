@@ -282,7 +282,7 @@ final class ValidationResourceLimitsTest extends TestCase
         self::assertTrue($decimal->validate(['x' => '0.3']));
         $this->assertExceeded('maxDivisibilityWork', fn () => $decimal->validate(['x' => '0.31']));
         $result = $decimal->withLimits(new ValidationLimits(maxDivisibilityWork: null))->validate(['x' => '0.31']);
-        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $result);
     }
 
     public function testDivisibilityBudgetCannotTurnUnevaluatedAlternativesIntoSuccess(): void
@@ -296,8 +296,8 @@ final class ValidationResourceLimitsTest extends TestCase
     {
         $validator = new Validator(['x' => new MultipleOf(3)], limits: new ValidationLimits(maxDivisibilityWork: 0));
         self::assertTrue($validator->validate(['x' => 12]));
-        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $validator->validate(['x' => true]));
-        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $validator->validate(['x' => 4]));
+        self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $validator->validate(['x' => true]));
+        self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $validator->validate(['x' => 4]));
         $this->assertExceeded('maxDivisibilityWork', fn () => $validator->validate(['x' => '12']));
     }
 
@@ -311,7 +311,7 @@ final class ValidationResourceLimitsTest extends TestCase
         self::assertTrue($rule($divisible));
         self::assertFalse($rule($notDivisible));
         self::assertTrue($validator->validate(['value' => $divisible]));
-        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class,
+        self::assertInstanceOf(\Componenta\Validation\Error\Violations::class,
             $validator->validate(['value' => $notDivisible]));
         $this->assertExceeded('maxDivisibilityWork', fn () =>
             $validator->withLimits(new ValidationLimits(maxDivisibilityWork: 4097))->validate(['value' => $divisible]));

@@ -8,7 +8,7 @@ use Componenta\Validation\Attribute\Field;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Factory\ValidatorFactoryInterface;
 use Componenta\Validation\Provider\AttributeValidationProvider;
@@ -39,8 +39,8 @@ final class NativeAttributeProviderTest extends TestCase
         self::assertNotNull($validator);
         self::assertTrue($validator->validate(['explicit' => 'ok', 'alias_only' => 'ok']));
         $errors = $validator->validate(['original' => 'ok', 'ignored_alias' => 'ok']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['explicit', 'alias_only'], array_keys($errors->toArray()));
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['explicit', 'alias_only'], array_keys($errors->groupByPath()));
         self::assertNull($provider->provide(NativeNoValidationDto::class));
     }
 

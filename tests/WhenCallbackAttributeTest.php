@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Attribute\WhenCallback;
 use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Rule\Email;
@@ -36,8 +36,8 @@ final class WhenCallbackAttributeTest extends TestCase
 
         self::assertSame([], $calls);
         $errors = $validator->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.required', $errors->get('note')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.required', $errors->groupByPath()['note'][0]->messageId);
         self::assertTrue($validator->validate(['note' => 'ready']));
         self::assertSame([[null, 'note'], ['ready', 'note']], $calls);
     }
@@ -64,11 +64,11 @@ final class WhenCallbackAttributeTest extends TestCase
         self::assertTrue($validator->validate(['value' => 'ada@example.com']));
         self::assertTrue($validator->validate(['value' => 42]));
         $errors = $validator->validate(['value' => 'invalid']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.email.invalid', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.email.invalid', $errors->groupByPath()['value'][0]->messageId);
         $errors = $validator->validate(['value' => 4.2]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.is_int.not_int', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.is_int.not_int', $errors->groupByPath()['value'][0]->messageId);
         self::assertSame([
             ['then', 'ada@example.com', 'value'],
             ['else', 42, 'value'],
@@ -97,10 +97,10 @@ final class WhenCallbackAttributeTest extends TestCase
 
         self::assertTrue($validator->validate([]));
         $errors = $validator->validate(['publish' => true, 'email' => 'invalid']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['email', 'summary'], array_keys($errors->toArray()));
-        self::assertSame('validation.email.invalid', $errors->get('email')->messageId);
-        self::assertSame('validation.required', $errors->get('summary')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['email', 'summary'], array_keys($errors->groupByPath()));
+        self::assertSame('validation.email.invalid', $errors->groupByPath()['email'][0]->messageId);
+        self::assertSame('validation.required', $errors->groupByPath()['summary'][0]->messageId);
         self::assertTrue($validator->validate(['publish' => true, 'email' => 'ada@example.com', 'summary' => 'Ready']));
     }
 
@@ -113,11 +113,11 @@ final class WhenCallbackAttributeTest extends TestCase
         self::assertTrue($validator->validate(['publish' => true, 'value' => 'ada@example.com']));
         self::assertTrue($validator->validate(['value' => 42]));
         $errors = $validator->validate(['publish' => true, 'value' => 'invalid']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.email.invalid', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.email.invalid', $errors->groupByPath()['value'][0]->messageId);
         $errors = $validator->validate(['value' => 'ada@example.com']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.is_int.not_int', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.is_int.not_int', $errors->groupByPath()['value'][0]->messageId);
     }
 
     #[RequiresPhp('>=8.5.13')]
@@ -128,8 +128,8 @@ final class WhenCallbackAttributeTest extends TestCase
         $optional = $this->provide(TraitOptionalWhenCallbackDto::class);
 
         $errors = $required->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.required', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.required', $errors->groupByPath()['value'][0]->messageId);
         self::assertTrue($optional->validate([]));
         self::assertTrue($required->validate(['value' => 'ready']));
     }

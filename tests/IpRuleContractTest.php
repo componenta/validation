@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Cidr;
 use Componenta\Validation\Rule\Ip;
 use Componenta\Validation\Rule\RuleFactory;
@@ -26,7 +26,7 @@ final class IpRuleContractTest extends TestCase
         }
         foreach ($rejected as $value) {
             self::assertFalse($rule($value));
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => $value]));
+            self::assertInstanceOf(Violations::class, $validator->validate(['value' => $value]));
         }
     }
 

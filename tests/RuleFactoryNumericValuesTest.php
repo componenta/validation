@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Range;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Validator;
@@ -19,14 +19,14 @@ final class RuleFactoryNumericValuesTest extends TestCase
         $control = new Validator(['value' => $controlRule]);
         self::assertTrue($control->validate(['value' => $accepted]));
         $expected = $control->validate(['value' => $rejected]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $expected);
+        self::assertInstanceOf(Violations::class, $expected);
 
         $validator = new Validator(['value' => (new RuleFactory())->createRule($definition)]);
 
         self::assertTrue($validator->validate(['value' => $accepted]));
         $errors = $validator->validate(['value' => $rejected]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame($expected->toArray(), $errors->toArray());
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertEquals($expected->items, $errors->items);
     }
 
     public static function bounds(): iterable
@@ -49,14 +49,14 @@ final class RuleFactoryNumericValuesTest extends TestCase
         $prohibited = new Validator(['value' => $factory->createRule('prohibited_if:level,' . $literal)]);
 
         $missing = $required->validate(['level' => $active]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $missing);
-        self::assertSame('validation.required_if', $missing->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $missing);
+        self::assertSame('validation.required_if', $missing->groupByPath()['value'][0]->messageId);
         self::assertTrue($required->validate(['level' => $active, 'value' => 'present']));
         self::assertTrue($required->validate(['level' => $inactive]));
 
         $unexpected = $prohibited->validate(['level' => $active, 'value' => 'present']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $unexpected);
-        self::assertSame('validation.prohibited_if', $unexpected->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $unexpected);
+        self::assertSame('validation.prohibited_if', $unexpected->groupByPath()['value'][0]->messageId);
         self::assertTrue($prohibited->validate(['level' => $active]));
         self::assertTrue($prohibited->validate(['level' => $inactive, 'value' => 'present']));
     }

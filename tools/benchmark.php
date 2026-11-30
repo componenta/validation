@@ -6,7 +6,7 @@ require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Internal\ValidationBudget;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\History;
@@ -18,7 +18,6 @@ use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\IsInt;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
@@ -85,7 +84,7 @@ foreach ([100, 1000, 10000] as $size) {
     $incomplete = $branches;
     $incomplete['branch_0'] = [];
     $result = $branchValidator->validate($incomplete, $strictOptions);
-    if (!$result instanceof ErrorMessageCollectorInterface || array_keys($result->toArray()) !== ['branch_0.value']) {
+    if (!$result instanceof Violations || array_keys($result->groupByPath()) !== ['branch_0.value']) {
         throw new RuntimeException('Exact branch benchmark did not enforce the rule.');
     }
     measure('many exact branches', $size, static fn () => requireSuccess($branchValidator->validate($branches, $strictOptions)));
@@ -121,7 +120,7 @@ foreach ([100, 1000, 10000] as $size) {
     $errors = new Validator(['value' => new AllOf(...array_fill(0, $size, $required))]);
     measure('same-path failures', $size, static function () use ($errors, $size): void {
         $result = $errors->validate([]);
-        if (!$result instanceof ErrorMessageCollectorInterface || count($result) !== $size) {
+        if (!$result instanceof Violations || count($result) !== $size) {
             throw new RuntimeException('Incorrect failure count.');
         }
     });

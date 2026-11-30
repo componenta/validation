@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Exception\ValidationException;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\ValidationEnforcer;
@@ -28,14 +28,14 @@ final class ValidationEnforcerContractTest extends TestCase
     public function testFailureThrowsWithTheExactResultWithoutRevalidating(): void
     {
         $result = (new Validator(['name' => new Required()]))->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         $validator = $this->createMock(ValidatorInterface::class);
         $validator->expects(self::once())->method('validate')->with([], null)->willReturn($result);
         try {
             (new ValidationEnforcer($validator))->enforce([]);
             self::fail('Rejection was not enforced.');
         } catch (ValidationException $exception) {
-            self::assertSame($result, $exception->errors);
+            self::assertSame($result, $exception->violations);
         }
     }
 

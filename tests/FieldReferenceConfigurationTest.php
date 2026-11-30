@@ -44,8 +44,8 @@ final class FieldReferenceConfigurationTest extends TestCase
                 ['literal.key' => '7', 'match' => '7'],
             ]]));
             $result = $validator->validate(['items' => [['literal.key' => 7, 'match' => '7']]]);
-            self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $result);
-            self::assertSame(['items.0.match'], array_keys($result->toArray()));
+            self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $result);
+            self::assertSame(['items.0.match'], array_keys($result->groupByPath()));
         }
     }
 

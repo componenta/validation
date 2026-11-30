@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Validator;
@@ -24,7 +24,7 @@ final class ValidatorFactoryTest extends TestCase
         self::assertInstanceOf(Validator::class, $validator);
         self::assertTrue($validator->validate(['email' => 'user@example.com']));
         self::assertInstanceOf(
-            ErrorMessageCollectorInterface::class,
+            Violations::class,
             $validator->validate(['email' => 'bad']),
         );
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
@@ -22,8 +22,8 @@ final class ValidationDataContractTest extends TestCase
 
         $errors = $validator->validate([1 => ['name' => 'Ada']]);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame([0], array_keys($errors->toArray()));
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame([0], array_keys($errors->groupByPath()));
     }
 
     public function testMaterializingAnInputLeavesTheCallersReferenceIntact(): void

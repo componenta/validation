@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
 use Componenta\Validation\ContextInterface;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\History;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleInterface;
@@ -149,7 +149,7 @@ final class HistoryContractTest extends TestCase
         };
         $validator = new Validator(['first' => new Required(), 'second' => $observer, 'third' => $observer]);
         $result = $validator->validate(['first' => '', 'second' => 2, 'third' => 3]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertSame(['first'], $observer->contexts[0]->history->fields);
         self::assertSame(['required'], $observer->contexts[0]->history->rules);
         self::assertSame(['first', 'second'], $observer->contexts[1]->history->fields);

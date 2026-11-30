@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\ArrayOf;
 use Componenta\Validation\Rule\Email;
@@ -39,8 +39,8 @@ final class NestedRuleSyntaxTest extends TestCase
             if ($control === true) {
                 self::assertTrue($result);
             } else {
-                self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-                self::assertSame($control->toArray(), $result->toArray());
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertSame(RuleHarness::messages($control), RuleHarness::messages($result));
             }
         }
     }
@@ -69,8 +69,8 @@ final class NestedRuleSyntaxTest extends TestCase
             if ($control === true) {
                 self::assertTrue($result);
             } else {
-                self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-                self::assertSame($control->toArray(), $result->toArray());
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertSame(RuleHarness::messages($control), RuleHarness::messages($result));
             }
         }
     }

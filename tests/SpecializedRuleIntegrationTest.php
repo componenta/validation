@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\Phone;
 use Componenta\Validation\Rule\RuleFactory;
@@ -80,16 +80,16 @@ final class SpecializedRuleIntegrationTest extends TestCase
         $result = RuleHarness::validate($rule, $value, $context);
 
         self::assertFalse($rule($value));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertCount(1, $result);
-        $error = $result->get('contact.phone');
-        self::assertInstanceOf(ErrorMessage::class, $error);
+        $error = $result->groupByPath()['contact.phone'][0];
+        self::assertInstanceOf(Violation::class, $error);
         self::assertSame(Phone::INVALID_PHONE_MESSAGE_ID, $error->messageId);
-        self::assertSame('contact.phone', (string) $error->violation->path);
-        self::assertSame(['region', 'error'], array_keys($error->placeholders));
-        self::assertSame($region ?? 'international', $error->placeholders['region']);
-        self::assertIsString($error->placeholders['error']);
-        self::assertNotSame('', $error->placeholders['error']);
+        self::assertSame('contact.phone', (string) $error->path);
+        self::assertSame(['region', 'error'], array_keys($error->parameters));
+        self::assertSame($region ?? 'international', $error->parameters['region']);
+        self::assertIsString($error->parameters['error']);
+        self::assertNotSame('', $error->parameters['error']);
     }
 
     public static function phoneParseFailures(): iterable
@@ -111,14 +111,14 @@ final class SpecializedRuleIntegrationTest extends TestCase
         foreach ([new Email(), new Phone()] as $rule) {
             self::assertFalse($rule($value));
             $result = RuleHarness::validate($rule, $value, new Context());
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-            $error = $result->get($rule->name);
-            self::assertInstanceOf(ErrorMessage::class, $error);
+            self::assertInstanceOf(Violations::class, $result);
+            $error = $result->groupByPath()[$rule->name][0];
+            self::assertInstanceOf(Violation::class, $error);
             self::assertSame(
                 $rule instanceof Email ? Email::NOT_STRING_MESSAGE_ID : Phone::NOT_STRING_MESSAGE_ID,
                 $error->messageId,
             );
-            self::assertSame(['type' => get_debug_type($value)], $error->placeholders);
+            self::assertSame(['type' => get_debug_type($value)], $error->parameters);
         }
     }
 
@@ -134,10 +134,10 @@ final class SpecializedRuleIntegrationTest extends TestCase
         self::assertFalse($phone('+14155552671'));
 
         $result = RuleHarness::validate($phone, '+14155552671', new Context());
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertSame([
-            'phone' => 'Phone number must be from GB region, but US was detected.',
-        ], $result->toArray());
+            'phone' => ['Phone number must be from GB region, but US was detected.'],
+        ], RuleHarness::messages($result));
     }
 
     private function assertRuleResult(
@@ -156,12 +156,12 @@ final class SpecializedRuleIntegrationTest extends TestCase
             return;
         }
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertCount(1, $result);
-        $error = $result->get('contact.value');
-        self::assertInstanceOf(ErrorMessage::class, $error);
-        self::assertSame('contact.value', (string) $error->violation->path);
+        $error = $result->groupByPath()['contact.value'][0];
+        self::assertInstanceOf(Violation::class, $error);
+        self::assertSame('contact.value', (string) $error->path);
         self::assertSame($messageId, $error->messageId);
-        self::assertSame($placeholders, $error->placeholders);
+        self::assertSame($placeholders, $error->parameters);
     }
 }

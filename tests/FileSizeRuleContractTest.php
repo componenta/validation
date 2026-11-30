@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\FileSize;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\UploadedFile;
@@ -58,8 +58,8 @@ final class FileSizeRuleContractTest extends TestCase
         $rule = new FileSize(max: 1024);
         self::assertFalse($rule($file));
         $errors = RuleHarness::validate($rule, $file, Context::currentPath('upload'));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(UploadedFile::UPLOAD_ERROR_MESSAGE_ID, $errors->get('upload')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(UploadedFile::UPLOAD_ERROR_MESSAGE_ID, $errors->groupByPath()['upload'][0]->messageId);
     }
 
     #[DataProvider('boundedFileSizes')]

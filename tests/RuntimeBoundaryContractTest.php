@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\ValidationOptions;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\History;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleCollectorInterface;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
@@ -114,8 +113,8 @@ final class RuntimeBoundaryContractTest extends TestCase
         $validator = new Validator(['required' => $rule], walker: $walker);
         $result = $validator->validate($data, $context);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['required' => 'This field is required.'], $result->toArray());
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['required' => ['This field is required.']], RuleHarness::messages($result));
         self::assertSame(['nested' => ['field' => 42]], $walker->observedData);
         self::assertSame(['required' => $rule], $walker->observedRules);
         self::assertSame(1, $walker->advances);

@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Context;
 use Componenta\Validation\ValidationOptions;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Formatter\Dictionary;
@@ -33,12 +31,12 @@ final class DetachedErrorContractTest extends TestCase
         ]);
 
         $result = $validator->validate(['name' => '', 'password' => $secret, 'tokens' => [$secret, $secret], 'number' => 923456789], $context);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame('Duplicate values found.', $result->toArray()['tokens']);
-        self::assertSame([], $result->get('tokens')->violation->parameters);
-        self::assertArrayNotHasKey('actual', $result->get('number')->violation->parameters);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['Duplicate values found.'], RuleHarness::messages($result)['tokens']);
+        self::assertSame([], $result->groupByPath()['tokens'][0]->parameters);
+        self::assertArrayNotHasKey('actual', $result->groupByPath()['number'][0]->parameters);
 
-        foreach ([serialize($result), var_export($result->toArray(), true), print_r($result, true)] as $representation) {
+        foreach ([serialize($result), var_export(RuleHarness::messages($result), true), print_r($result, true)] as $representation) {
             self::assertStringNotContainsString($secret, $representation);
             self::assertStringNotContainsString('private-context-test-value', $representation);
             self::assertStringNotContainsString('923456789', $representation);
@@ -49,36 +47,38 @@ final class DetachedErrorContractTest extends TestCase
     {
         $dictionary = new Dictionary(['en_US' => ['validation.required' => 'Original :attribute']]);
         $formatter = new MessageFormatter($dictionary);
-        $result = (new Validator(['name' => new Required()], formatter: $formatter))->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        $result = (new Validator(['name' => new Required()]))->validate([]);
+        self::assertInstanceOf(Violations::class, $result);
 
         $changed = new MessageFormatter($dictionary->withMessages('en_US', ['validation.required' => 'Changed :attribute']));
-        self::assertSame(['name' => 'Original name'], $result->toArray());
-        $other = (new Validator(['name' => new Required()], formatter: $changed))->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $other);
-        self::assertSame(['name' => 'Changed name'], $other->toArray());
+        self::assertSame(['name' => ['Original name']], $formatter->formatAll($result, 'en_US'));
+        self::assertSame(['name' => ['Changed name']], $changed->formatAll($result, 'en_US'));
+        self::assertSame(['name' => ['Original name']], $formatter->formatAll($result, 'en_US'));
 
-        $violation = $result->get('name')->violation;
+        $violation = $result->items[0];
         self::assertSame('name', (string) $violation->path);
         self::assertSame('validation.required', $violation->messageId);
     }
 
-    public function testConfiguredFormatterIsLazyAndReceivesNoExecutionContext(): void
+    public function testValidationNeverRequiresFormattingAndRetainsNoFormatter(): void
     {
         $formatter = new class implements MessageFormatterInterface {
-            public int $calls = 0;
+            public array $calls = [];
             public function format(Violation $violation, string $locale): string
             {
-                ++$this->calls;
+                $this->calls[] = [$violation, $locale];
                 return $locale . ':' . $violation->path . ':' . $violation->messageId;
             }
         };
-        $context = Context::messageFormatter($formatter)->withAttribute('secret', 'unrelated');
-        $message = new ErrorMessage(new Violation(FieldPath::fromString('field'), 'example.failure'), formatter: $formatter);
-        self::assertSame(0, $formatter->calls);
-        self::assertSame('en_US:field:example.failure', $message->toString());
-        self::assertSame('en_US:field:example.failure', $message->toString());
-        self::assertSame(1, $formatter->calls);
+        $rule = new \Componenta\Validation\Rule\Callback(static fn ($field, $context): Violations =>
+            new Violations(new Violation($field->path, 'custom.unregistered')));
+        $result = (new Validator(['field' => $rule]))->validate(['field' => 'private']);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame([], $formatter->calls);
+        self::assertSame('custom.unregistered', $result->items[0]->messageId);
+        self::assertStringNotContainsString('private', serialize($result));
+        self::assertSame('custom:field:custom.unregistered', $formatter->format($result->items[0], 'custom'));
+        self::assertSame([[$result->items[0], 'custom']], $formatter->calls);
     }
 
     public function testViolationRejectsObjectParametersAndDetachesScalarReferences(): void

@@ -5,7 +5,7 @@ namespace Componenta\Validation\Tests;
 use Componenta\Config\Config;
 use Componenta\Config\Environment;
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidationProviderFactory;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Factory\ValidatorFactoryInterface;
@@ -34,9 +34,9 @@ final class ProviderContractTest extends TestCase
         self::assertNotNull($validator);
         self::assertTrue($validator->validate(['name' => 'Ada']));
         $errors = $validator->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['name'], array_keys($errors->toArray()));
-        self::assertSame('validation.required', $errors->get('name')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['name'], array_keys($errors->groupByPath()));
+        self::assertSame('validation.required', $errors->groupByPath()['name'][0]->messageId);
         self::assertNull($provider->provide('unknown-validation-entry'));
     }
 

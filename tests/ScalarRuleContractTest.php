@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Decimal;
 use Componenta\Validation\Rule\Digits;
 use Componenta\Validation\Rule\Enum;
@@ -35,10 +35,10 @@ final class ScalarRuleContractTest extends TestCase
         foreach ($rejected as $value) {
             self::assertFalse($rule($value));
             $errors = $validator->validate(['value' => $value]);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-            self::assertNotSame('', $errors->toArray()['value']);
+            self::assertInstanceOf(Violations::class, $errors);
+            self::assertNotSame('', RuleHarness::messages($errors)['value'][0]);
         }
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate([]));
+        self::assertInstanceOf(Violations::class, $validator->validate([]));
     }
 
     public static function cases(): iterable

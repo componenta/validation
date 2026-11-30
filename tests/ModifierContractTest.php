@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\AllOf;
@@ -18,7 +18,6 @@ use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Present;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Sequential;
 use Componenta\Validation\Rule\Sometimes;
@@ -38,7 +37,7 @@ final class ModifierContractTest extends TestCase
             self::assertTrue($validator->validate($data));
         }
         foreach ($rejected as $data) {
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate($data));
+            self::assertInstanceOf(Violations::class, $validator->validate($data));
         }
     }
 
@@ -98,7 +97,7 @@ final class ModifierContractTest extends TestCase
         foreach ([new When($condition, new Required()), new When($condition, new Required(), new IsNull())] as $rule) {
             $validator = new Validator(['value' => $rule]);
             self::assertTrue($validator->validate(['active' => true, 'value' => 'ok']));
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['active' => true]));
+            self::assertInstanceOf(Violations::class, $validator->validate(['active' => true]));
             self::assertTrue($validator->validate(['active' => false, 'value' => null]));
         }
 
@@ -113,7 +112,7 @@ final class ModifierContractTest extends TestCase
         self::assertSame('conditional_value', $rule->name);
         $validator = new Validator(['value' => $rule]);
         self::assertTrue($validator->validate(['enabled' => false, 'value' => null]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['enabled' => false, 'value' => 'not null']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['enabled' => false, 'value' => 'not null']));
         self::assertTrue($validator->validate(['enabled' => true, 'value' => 'present']));
         $this->expectException(\InvalidArgumentException::class);
         new When($condition, new Required(), name: '');

@@ -8,14 +8,13 @@ use Attribute;
 use Componenta\Validation\Attribute\RuleAttribute;
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\Validate;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use PHPUnit\Framework\TestCase;
@@ -46,13 +45,13 @@ final class AttributeOrderContractTest extends TestCase
         self::assertNotNull($validator);
 
         $result = $validator->validate(['value' => '']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertSame(['dependency', 'definition'], $events);
         self::assertCount(3, $result);
 
         $events = [];
         $result = $validator->validate(['value' => ''], new ValidationOptions(stopOnFirstFailure: true));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertSame(['dependency'], $events);
         self::assertCount(1, $result);
     }

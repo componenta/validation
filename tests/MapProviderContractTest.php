@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Factory\ValidatorFactoryInterface;
 use Componenta\Validation\Provider\MapValidationProvider;
@@ -86,7 +86,7 @@ final class MapProviderContractTest extends TestCase
         foreach ($providers as $provider) {
             $validator = $provider->provide(ApplicationRulesDto::class);
             self::assertTrue($validator->validate(['name' => 'Ada']));
-            self::assertSame('validation.required', $validator->validate([])->get('name')->messageId);
+            self::assertSame('validation.required', $validator->validate([])->groupByPath()['name'][0]->messageId);
         }
     }
 
@@ -105,8 +105,8 @@ final class MapProviderContractTest extends TestCase
 
         self::assertNotNull($validator);
         $errors = $validator->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['name'], array_keys($errors->toArray()));
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['name'], array_keys($errors->groupByPath()));
     }
 
     public function testProvidesRulesAndValidatorServicesWithoutLoadingDtoClasses(): void
@@ -129,7 +129,7 @@ final class MapProviderContractTest extends TestCase
 
         $validator = $provider->provide('\UNLOADED\RegistrationDto');
         self::assertTrue($validator->validate(['email' => 'user@example.com', 'age' => 25]));
-        self::assertSame(['email', 'age'], array_keys($validator->validate([])->toArray()));
+        self::assertSame(['email', 'age'], array_keys($validator->validate([])->groupByPath()));
         self::assertSame($service, $provider->provide('Unloaded\ServiceDto'));
         self::assertSame($service, $provider->provide('Unloaded\ServiceDto'));
         self::assertNull($provider->provide('Unloaded\EmptyDto'));

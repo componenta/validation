@@ -7,9 +7,7 @@ namespace Componenta\Validation\Tests;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Context;
 use Componenta\Validation\ValidationEnforcer;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Exception\ValidationException;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
@@ -39,14 +37,14 @@ final class ValidationFailureContractTest extends TestCase
 
         $errors = $validator->validate(['field' => 'value']);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
+        self::assertInstanceOf(Violations::class, $errors);
         self::assertCount(1, $errors);
-        self::assertSame(['field' => 'The value is invalid.'], $errors->toArray());
+        self::assertSame(['field' => ['The value is invalid.']], RuleHarness::messages($errors));
     }
 
     public function testThrowOnFailureDoesNotRequireFormattingTheErrors(): void
     {
-        $validator = new Validator(['name' => new Required()], formatter: new MessageFormatter(new Dictionary([])));
+        $validator = new Validator(['name' => new Required()]);
 
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Validation failed: name');
@@ -59,17 +57,16 @@ final class ValidationFailureContractTest extends TestCase
 
         $errors = RuleHarness::validate($rule, '', Context::currentPath('name'));
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['name' => 'This field is required.'], $errors->toArray());
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['name' => ['This field is required.']], RuleHarness::messages($errors));
     }
 
     public function testFormatPreservesTheLiteralTextInPlaceholderValues(): void
     {
         $formatter = new MessageFormatter(new Dictionary(['en_US' => ['test.message' => ':min / :minimum']]));
-        $context = Context::messageFormatter($formatter);
-        $message = new ErrorMessage(new \Componenta\Validation\Error\Violation(\Componenta\Validation\Field\FieldPath::fromString('field'), 'test.message', ['min' => ':minimum', 'minimum' => '10']), formatter: $formatter);
+        $violation = new \Componenta\Validation\Error\Violation(\Componenta\Validation\Field\FieldPath::fromString('field'), 'test.message', ['min' => ':minimum', 'minimum' => '10']);
 
-        self::assertSame(':minimum / 10', $message->toString());
+        self::assertSame(':minimum / 10', $formatter->format($violation, 'en_US'));
     }
 
     #[DataProvider('bundledLocales')]
@@ -82,15 +79,15 @@ final class ValidationFailureContractTest extends TestCase
             'missing' => new UploadedFile(),
             'mime' => new MimeType($this->createStub(MimeTypeDetectorInterface::class), ['text/plain']),
             'flag' => new IsBoolean(),
-        ], formatter: new MessageFormatter(Dictionary::fromDefaults([$locale])), locale: $locale);
+        ]);
 
         $errors = $validator->validate(['document' => 'not a file', 'missing' => $upload, 'mime' => $upload, 'flag' => 'undefined']);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        $messages = $errors->toArray();
+        self::assertInstanceOf(Violations::class, $errors);
+        $messages = MessageFormatter::fromDefaults([$locale])->formatAll($errors, $locale);
         self::assertSame(['document', 'missing', 'mime', 'flag'], array_keys($messages));
-        self::assertStringContainsString((string) UPLOAD_ERR_NO_FILE, $messages['missing']);
-        self::assertStringContainsString((string) UPLOAD_ERR_NO_FILE, $messages['mime']);
+        self::assertStringContainsString((string) UPLOAD_ERR_NO_FILE, $messages['missing'][0]);
+        self::assertStringContainsString((string) UPLOAD_ERR_NO_FILE, $messages['mime'][0]);
     }
 
     public static function bundledLocales(): iterable

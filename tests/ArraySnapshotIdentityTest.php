@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Distinct;
 use Componenta\Validation\Rule\Equals;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
@@ -28,12 +27,12 @@ final class ArraySnapshotIdentityTest extends TestCase
         $result = $rule->validate(FieldValue::present(FieldPath::fromString('value'), $data), new RuleContext());
         self::assertInstanceOf(Violations::class, $result);
         self::assertSame(Distinct::DUPLICATES_MESSAGE_ID, $result->items[0]->messageId);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['value' => $rule]))->validate(['value' => $data]));
+        self::assertInstanceOf(Violations::class, (new Validator(['value' => $rule]))->validate(['value' => $data]));
 
         $selected = new Distinct('id');
         $rows = [['id' => $shared], ['id' => $shared]];
         self::assertFalse($selected($rows));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['value' => $selected]))->validate(['value' => $rows]));
+        self::assertInstanceOf(Violations::class, (new Validator(['value' => $selected]))->validate(['value' => $rows]));
 
         $separate = [[NAN], [NAN]];
         self::assertTrue($rule($separate));

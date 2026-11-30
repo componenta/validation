@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Alpha;
 use Componenta\Validation\Rule\AlphaDash;
 use Componenta\Validation\Rule\AlphaNumeric;
@@ -24,8 +24,8 @@ final class UnicodeRuleContractTest extends TestCase
             self::assertTrue((new Validator(['value' => $rule]))->validate(['value' => 'éЖ']));
             self::assertFalse($rule("\xffa"));
             $errors = (new Validator(['value' => $rule]))->validate(['value' => "\xffa"]);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-            self::assertStringContainsString('UTF-8', $errors->toArray()['value']);
+            self::assertInstanceOf(Violations::class, $errors);
+            self::assertStringContainsString('UTF-8', RuleHarness::messages($errors)['value'][0]);
         } finally {
             mb_internal_encoding($old);
         }

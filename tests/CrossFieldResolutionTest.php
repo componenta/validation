@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\After;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Confirmed;
@@ -33,8 +33,8 @@ final class CrossFieldResolutionTest extends TestCase
             ['password' => null],
             ['confirmation' => null],
         ]]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['items.0.confirmation', 'items.2.confirmation', 'items.1.confirmation'], array_keys($errors->toArray()));
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['items.0.confirmation', 'items.2.confirmation', 'items.1.confirmation'], array_keys($errors->groupByPath()));
     }
 
     public function testAbsentReferenceDoesNotEqualExplicitNull(): void
@@ -42,34 +42,34 @@ final class CrossFieldResolutionTest extends TestCase
         foreach ([(new RuleFactory())->createNamed('required_if', ['profile.state', null]), new When('profile.state:null', new Required())] as $rule) {
             $validator = new Validator(['name' => $rule]);
             self::assertTrue($validator->validate(['profile' => []]));
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => ['state' => null]]));
+            self::assertInstanceOf(Violations::class, $validator->validate(['profile' => ['state' => null]]));
             self::assertTrue($validator->validate(['profile' => ['state' => null], 'name' => 'present']));
         }
         $validator = new Validator(['name' => (new RuleFactory())->createNamed('prohibited_if', ['profile.state', null])]);
         self::assertTrue($validator->validate(['profile' => [], 'name' => 'present']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => ['state' => null], 'name' => 'present']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['profile' => ['state' => null], 'name' => 'present']));
         $validator = new Validator(['name' => new ExcludeIf('profile.state', null, new Required())]);
         self::assertTrue($validator->validate(['profile' => ['state' => null]]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['profile' => []]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['profile' => []]));
     }
 
     public function testEqualityRequiresBothFieldsToExist(): void
     {
         $equal = new Validator(['value' => new Equals('other')]);
         self::assertTrue($equal->validate(['value' => null, 'other' => null]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $equal->validate(['value' => null]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $equal->validate(['other' => null]));
+        self::assertInstanceOf(Violations::class, $equal->validate(['value' => null]));
+        self::assertInstanceOf(Violations::class, $equal->validate(['other' => null]));
         $different = new Validator(['value' => new NotEquals('other')]);
         self::assertTrue($different->validate(['value' => 1, 'other' => 2]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $different->validate(['value' => 1]));
+        self::assertInstanceOf(Violations::class, $different->validate(['value' => 1]));
     }
 
     public function testFilledDistinguishesAbsenceNullAndFalse(): void
     {
         $validator = new Validator(['value' => new Filled()]);
         self::assertTrue($validator->validate([]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => null]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => ' ']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => null]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => ' ']));
         self::assertTrue($validator->validate(['value' => false]));
         self::assertTrue($validator->validate(['value' => 0]));
     }
@@ -89,8 +89,8 @@ final class CrossFieldResolutionTest extends TestCase
             ['start' => 2, 'end' => 1, 'active' => false],
             ['start' => 1, 'end' => 2],
         ]]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['items.0.end', 'items.0.note', 'items.1.fallback'], array_keys($errors->toArray()));
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['items.0.end', 'items.0.note', 'items.1.fallback'], array_keys($errors->groupByPath()));
         $dates = new Validator(['items.*.end' => new After('field:items.*.start')]);
         self::assertTrue($dates->validate(['items' => [['start' => '2030-01-01', 'end' => '2030-01-02']]]));
     }

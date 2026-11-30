@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\MimeType;
 use Componenta\Validation\Rule\Regex;
 use Componenta\Validation\Rule\RuleFactory;
@@ -99,7 +99,7 @@ final class RuleConfigurationSecurityTest extends TestCase
         self::assertTrue($rule('ok'));
         self::assertFalse($rule('123'));
         self::assertFalse($rule("\xff"));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, "\xff", new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, "\xff", new Context()));
 
         // PCRE's per-pattern limit is deterministic and does not modify global INI state.
         $limited = new Regex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');

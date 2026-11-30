@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\GreaterThan;
 use Componenta\Validation\Rule\IsInt;
 use Componenta\Validation\Rule\LessThan;
@@ -29,8 +29,8 @@ final class ExactNumericRuleTest extends TestCase
         if ($expected) {
             self::assertTrue($result);
         } else {
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-            self::assertArrayHasKey('value', $result->toArray());
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertArrayHasKey('value', $result->groupByPath());
         }
     }
 
@@ -63,17 +63,17 @@ final class ExactNumericRuleTest extends TestCase
         $factory = new RuleFactory();
         $rule = $factory->createRule('range:0.10000000000000000001,0.10000000000000000003');
         self::assertTrue(RuleHarness::validate($rule, '0.10000000000000000002', new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, '0.10000000000000000004', new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '0.10000000000000000004', new Context()));
         $large = $factory->createRule('max:9223372036854775809');
         self::assertTrue(RuleHarness::validate($large, '9223372036854775809', new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($large, '9223372036854775810', new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($large, '9223372036854775810', new Context()));
     }
 
     public function testCrossFieldComparisonUsesExactDecimalValues(): void
     {
         $validator = new Validator(['high' => new GreaterThan('low'), 'low' => new LessThan('high')]);
         self::assertTrue($validator->validate(['high' => '900719925474099300000', 'low' => '900719925474099299999']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['high' => INF, 'low' => 1]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['high' => INF, 'low' => 1]));
     }
 
     public function testReversedNumericBoundsAreConfigurationErrors(): void

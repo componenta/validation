@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Internal\ValidationBudget;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Internal\RulePathMatcher;
 use Componenta\Validation\Rule\Email;
@@ -256,8 +256,8 @@ final class TraversalContractTest extends TestCase
         self::assertTrue($validator->validate($data, new ValidationOptions(skipUnknownFields: false)));
         $data['section73'] = [];
         $result = $validator->validate($data, new ValidationOptions(skipUnknownFields: false));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['section73.name'], array_keys($result->toArray()));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['section73.name'], array_keys($result->groupByPath()));
     }
 
     /** @param array<array-key, RuleInterface> $patterns */

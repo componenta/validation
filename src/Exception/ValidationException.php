@@ -4,23 +4,15 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Exception;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 
-class ValidationException extends \RuntimeException implements ValidationExceptionInterface
+final class ValidationException extends \RuntimeException implements ValidationExceptionInterface
 {
     public function __construct(
-        public readonly ErrorMessageCollectorInterface $errors,
+        public readonly Violations $violations,
         string $message = 'Validation failed',
     ) {
-        $fields = [];
-        foreach ($errors as $field => $error) {
-            $fields[] = $field;
-        }
-
-        if ($fields !== []) {
-            $message .= ': ' . implode(', ', $fields);
-        }
-
-        parent::__construct($message);
+        $fields = array_keys($violations->groupByPath());
+        parent::__construct($message . ': ' . implode(', ', $fields));
     }
 }

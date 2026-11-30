@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\After;
@@ -42,7 +42,7 @@ final class DateRuleContractTest extends TestCase
     public function testInvalidDatesNeverNormalizeIntoSuccess(string $value): void
     {
         $validator = new Validator(['value' => new Date()], clock: $this->fixedClock());
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => $value]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => $value]));
     }
 
     public static function invalidDates(): iterable
@@ -56,7 +56,7 @@ final class DateRuleContractTest extends TestCase
     {
         $validator = new Validator(['value' => new After('today'), 'end' => new Before('tomorrow')], clock: $this->fixedClock());
         self::assertTrue($validator->validate(['value' => '2030-01-02T00:00:00.000001+01:00', 'end' => '2030-01-02T23:59:59.999999+01:00']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => '2030-01-02', 'end' => '2030-01-03']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => '2030-01-02', 'end' => '2030-01-03']));
         self::assertTrue((new Validator(['value' => new Date()], clock: $this->fixedClock()))->validate(['value' => 'tomorrow']));
         self::assertFalse((new Date(allowRelative: false))('tomorrow'));
     }
@@ -65,11 +65,11 @@ final class DateRuleContractTest extends TestCase
     {
         $validator = new Validator(['end' => new GreaterThan('start')], clock: $this->fixedClock());
         self::assertTrue($validator->validate(['start' => '2024-01-01T00:00:00.123456Z', 'end' => '2024-01-01T00:00:00.123457Z']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['start' => '2024-01-01T00:00:00.123457Z', 'end' => '2024-01-01T00:00:00.123456Z']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['start' => '2024-01-01', 'end' => 2000000000]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['start' => '2024-01-01T00:00:00.123457Z', 'end' => '2024-01-01T00:00:00.123456Z']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['start' => '2024-01-01', 'end' => 2000000000]));
         $validator = new Validator(['end' => new After('field:start', graceMinutes: 2)], clock: $this->fixedClock());
         self::assertTrue($validator->validate(['start' => '2030-01-02T13:15:00Z', 'end' => '2030-01-02T13:14:00Z']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['start' => '2030-01-02T13:15:00Z', 'end' => '2030-01-02T13:12:59Z']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['start' => '2030-01-02T13:15:00Z', 'end' => '2030-01-02T13:12:59Z']));
     }
 
     public function testDateRangeIsSeparateFromNumericRangeAndOwnsBounds(): void
@@ -90,8 +90,8 @@ final class DateRuleContractTest extends TestCase
     public function testFormattedDateChecksUseTheRunTimezone(): void
     {
         $validator = new Validator(['value' => new DateFormat('Y-m-d H:i')], clock: $this->fixedClock());
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => '2026-03-29 02:30']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => '2026-10-25 02:30']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => '2026-03-29 02:30']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => '2026-10-25 02:30']));
         self::assertTrue($validator->validate(['value' => '2026-10-25 03:30']));
         $this->expectException(InvalidArgumentException::class);
         new DateFormat('!Y-m-d');
@@ -119,9 +119,9 @@ final class DateRuleContractTest extends TestCase
 
     public function testLocalizedEqualityMessagesAreNotComposedFromEnglishFragments(): void
     {
-        $validator = new Validator(['value' => new GreaterThan('other', orEqual: true)], formatter: new MessageFormatter(Dictionary::fromDefaults(['ru_RU'])), locale: 'ru_RU');
+        $validator = new Validator(['value' => new GreaterThan('other', orEqual: true)]);
         $errors = $validator->validate(['value' => 1, 'other' => 2]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['value' => 'Значение должно быть больше или равно other.'], $errors->toArray());
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['value' => ['Значение должно быть больше или равно other.']], MessageFormatter::fromDefaults(['ru_RU'])->formatAll($errors, 'ru_RU'));
     }
 }

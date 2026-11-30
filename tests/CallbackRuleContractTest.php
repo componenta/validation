@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\ValidationOptions;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Exception\ValidationLimitExceeded;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Callback;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Sequential;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\ValidationLimits;
@@ -62,8 +61,8 @@ final class CallbackRuleContractTest extends TestCase
         $validator = new Validator(['value' => new Sequential(new Required(), $rule)], limits: new ValidationLimits(maxRuleEvaluations: 4));
         self::assertTrue($validator->validate(['value' => 'ready']));
         $result = $validator->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['value' => 'This field is required.'], $result->toArray());
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['value' => ['This field is required.']], RuleHarness::messages($result));
 
         $this->expectException(ValidationLimitExceeded::class);
         $this->expectExceptionMessage('maxRuleEvaluations');

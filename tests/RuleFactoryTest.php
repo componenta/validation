@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Nullable;
 use Componenta\Validation\Rule\Email;
@@ -34,8 +34,8 @@ final class RuleFactoryTest extends TestCase
 
         self::assertInstanceOf(AllOf::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com', $context));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'bad', $context));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, '', $context));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad', $context));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, '', $context));
     }
 
     public function testRegexAlternationInsideAPipeCompositionPreservesThePattern(): void
@@ -46,9 +46,9 @@ final class RuleFactoryTest extends TestCase
 
         self::assertTrue($validator->validate(['name' => 'foo']));
         self::assertTrue($validator->validate(['name' => 'BAR']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['name' => 'baz']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['name' => 'longer']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['name' => '']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['name' => 'baz']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['name' => 'longer']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['name' => '']));
     }
 
 
@@ -61,8 +61,8 @@ final class RuleFactoryTest extends TestCase
 
         self::assertTrue($validator->validate(['name' => 'foo']));
         self::assertTrue($validator->validate(['name' => 'BAR']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['name' => 'baz']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['name' => 'longer']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['name' => 'baz']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['name' => 'longer']));
     }
 
     public static function delimitedPatterns(): iterable
@@ -86,7 +86,7 @@ final class RuleFactoryTest extends TestCase
         self::assertInstanceOf(Nullable::class, $rule);
         self::assertTrue(RuleHarness::validate($rule, null, $context));
         self::assertTrue(RuleHarness::validate($rule, 'user@example.com', $context));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, 'bad', $context));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, 'bad', $context));
     }
 
     public function testSimpleCompositeRulesAcceptCommaSyntax(): void
@@ -133,7 +133,7 @@ final class RuleFactoryTest extends TestCase
 
         self::assertTrue(RuleHarness::validate($factory->createRule('prefix:usr_'), 'usr_123', $context));
         self::assertInstanceOf(
-            ErrorMessageCollectorInterface::class,
+            Violations::class,
             RuleHarness::validate($factory->createRule('prefix:usr_'), 'admin_123', $context),
         );
     }

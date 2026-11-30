@@ -47,7 +47,7 @@ final class ValidationOptionSafetyTest extends TestCase
             'PROCESSED_FIELDS' => ['invented'],
         ]);
         $result = $validator->validate([], $options);
-        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $result);
         self::assertCount(1, $result);
     }
 
@@ -73,9 +73,9 @@ final class ValidationOptionSafetyTest extends TestCase
     public function testCustomLocaleStillWorksWithExplicitDictionary(): void
     {
         $formatter = new MessageFormatter(new Dictionary(['custom' => ['validation.required' => 'Custom message']]));
-        $validator = new Validator(['name' => new Required()], formatter: $formatter, locale: 'custom');
+        $validator = new Validator(['name' => new Required()]);
         $errors = $validator->validate([]);
-        self::assertSame(['name' => 'Custom message'], $errors->toArray());
+        self::assertSame(['name' => ['Custom message']], $formatter->formatAll($errors, 'custom'));
         self::assertSame(Dictionary::fromDefaults(['es_US'])->messages['es_US'], Dictionary::fromDefaults(['es_ES'])->messages['es_ES']);
     }
 }

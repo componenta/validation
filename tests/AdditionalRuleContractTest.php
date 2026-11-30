@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
@@ -81,7 +80,7 @@ final class AdditionalRuleContractTest extends TestCase
         $separators = str_repeat('.', 2000000);
         foreach ([$separators, '1.2.3-' . $separators, '1.2.3+' . $separators] as $value) {
             self::assertFalse($rule($value));
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['version' => $value]));
+            self::assertInstanceOf(Violations::class, $validator->validate(['version' => $value]));
         }
 
         $prefix = str_repeat('a.', 10000);
@@ -98,7 +97,7 @@ final class AdditionalRuleContractTest extends TestCase
     {
         $validator = new Validator(['value' => (new RuleFactory())->createRule('literal(null)')]);
         self::assertTrue($validator->validate(['value' => null]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate([]));
+        self::assertInstanceOf(Violations::class, $validator->validate([]));
     }
 
     public function testUnlessRulesDistinguishAbsentReferenceFromExplicitNull(): void
@@ -108,17 +107,17 @@ final class AdditionalRuleContractTest extends TestCase
         $prohibited = new Validator(['value' => $factory->createRule('prohibited_unless("state",null)')]);
         self::assertTrue($required->validate(['state' => null]));
         self::assertTrue($prohibited->validate(['state' => null, 'value' => 0]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $required->validate([]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $required->validate(['state' => false, 'value' => ' ']));
+        self::assertInstanceOf(Violations::class, $required->validate([]));
+        self::assertInstanceOf(Violations::class, $required->validate(['state' => false, 'value' => ' ']));
         self::assertTrue($required->validate(['value' => false]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $prohibited->validate(['value' => false]));
+        self::assertInstanceOf(Violations::class, $prohibited->validate(['value' => false]));
         self::assertTrue($prohibited->validate(['state' => false, 'value' => ' ']));
 
         $validator = new Validator(['items.*.value' => $factory->createRule('required_unless("items.*.state","ready")')]);
         $result = $validator->validate(['items' => [['state' => 'ready'], ['state' => 'draft'], ['state' => 'draft', 'value' => 0]]]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['items.1.value'], array_keys($result->toArray()));
-        self::assertSame('validation.required_unless', $result->get('items.1.value')->messageId);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['items.1.value'], array_keys($result->groupByPath()));
+        self::assertSame('validation.required_unless', $result->groupByPath()['items.1.value'][0]->messageId);
     }
 
     public function testInvalidLiteralAndStringConfigurationsAreRejected(): void

@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Attribute\Callback;
 use Componenta\Validation\ValidationOptions;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Rule\IsInt;
@@ -34,8 +34,8 @@ final class CallbackAttributeTest extends TestCase
         self::assertTrue($validator->validate(['quantity' => 2]));
         $errors = $validator->validate(['quantity' => 'invalid']);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.is_int.not_int', $errors->get('quantity')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.is_int.not_int', $errors->groupByPath()['quantity'][0]->messageId);
         self::assertSame([[2, 'quantity'], ['invalid', 'quantity']], $calls);
     }
 
@@ -51,13 +51,13 @@ final class CallbackAttributeTest extends TestCase
 
         self::assertTrue($validator->validate(['invite_code' => 'ABC123']));
         $lengthErrors = $validator->validate(['invite_code' => 'ABC']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $lengthErrors);
-        self::assertSame('validation.length.exact', $lengthErrors->get('invite_code')->messageId);
+        self::assertInstanceOf(Violations::class, $lengthErrors);
+        self::assertSame('validation.length.exact', $lengthErrors->groupByPath()['invite_code'][0]->messageId);
         $formatErrors = $validator->validate(['invite_code' => 'abc123']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $formatErrors);
-        self::assertSame('validation.regex.no_match', $formatErrors->get('invite_code')->messageId);
+        self::assertInstanceOf(Violations::class, $formatErrors);
+        self::assertSame('validation.regex.no_match', $formatErrors->groupByPath()['invite_code'][0]->messageId);
         $missingErrors = $validator->validate([], new ValidationOptions(stopOnFirstFailure: true));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $missingErrors);
-        self::assertSame('validation.required', $missingErrors->get('invite_code')->messageId);
+        self::assertInstanceOf(Violations::class, $missingErrors);
+        self::assertSame('validation.required', $missingErrors->groupByPath()['invite_code'][0]->messageId);
     }
 }

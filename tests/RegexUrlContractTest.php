@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Rule\NotRegex;
 use Componenta\Validation\Rule\Regex;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\Url;
 use Componenta\Validation\RuleContext;
@@ -35,7 +34,7 @@ final class RegexUrlContractTest extends TestCase
         self::assertSame(NotRegex::INVALID_ENCODING_MESSAGE_ID, $result->items[0]->messageId);
         $factory = new RuleFactory();
         self::assertTrue((new Validator(['v' => $factory->createRule('not_regex:~^(red|blue)$~|required')]))->validate(['v' => 'green']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['v' => $factory->createRule('not_regex("~^(red|blue)$~")')]))->validate(['v' => 'red']));
+        self::assertInstanceOf(Violations::class, (new Validator(['v' => $factory->createRule('not_regex("~^(red|blue)$~")')]))->validate(['v' => 'red']));
         $limited = new NotRegex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
         $this->expectException(ValidationLimitExceeded::class);
         $this->expectExceptionMessage('Validation resource limit exceeded: pcre.backtrack.');

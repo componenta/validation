@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Internal\ValidationBudget;
@@ -65,8 +65,8 @@ final class FieldPathContractTest extends TestCase
             'user.email' => '',
             'items' => [['*' => ''], ['*' => 'valid']],
         ]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['user\.email', 'items.0.\*'], array_keys($errors->toArray()));
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['user\.email', 'items.0.\*'], array_keys($errors->groupByPath()));
         self::assertTrue($validator->validate([
             'user' => ['email' => 'valid'],
             'user.email' => 'literal',

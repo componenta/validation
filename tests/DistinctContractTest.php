@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\Distinct;
 use Componenta\Validation\Exception\ValidationLimitExceeded;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\ValidationLimits;
 use Componenta\Validation\Validator;
@@ -74,7 +74,7 @@ final class DistinctContractTest extends TestCase
         }
 
         $single = new Validator(['items' => $rule], limits: new ValidationLimits(maxPairwiseComparisons: 1));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $single->validate(['items' => [1, '1', 3]]));
+        self::assertInstanceOf(Violations::class, $single->validate(['items' => [1, '1', 3]]));
         self::assertTrue($single->validate(['items' => [1, 2]]));
         self::assertTrue($single->withLimits(new ValidationLimits(maxPairwiseComparisons: null))->validate($input));
     }
@@ -83,7 +83,7 @@ final class DistinctContractTest extends TestCase
     {
         $validator = new Validator(['items' => new Distinct()], limits: new ValidationLimits(maxPairwiseComparisons: 0));
         self::assertTrue($validator->validate(['items' => range(0, 1000)]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['items' => [1, 1]]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['items' => [1, 1]]));
         $this->expectException(ValidationLimitExceeded::class);
         $validator->validate(['items' => [[1], [2]]]);
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\In;
 use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Regex;
@@ -29,7 +29,7 @@ final class CompositeRuleRegistrationTest extends TestCase
             $validator = new Validator(['value' => $factory->createRule($name . ':' . $parameters)]);
 
             self::assertTrue($validator->validate(['value' => $accepted]) === true, $name);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => $rejected]));
+            self::assertInstanceOf(Violations::class, $validator->validate(['value' => $rejected]));
         }
     }
 
@@ -51,7 +51,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         $validator = new Validator(['value' => $factory->createRule($name . ':email')]);
 
         self::assertTrue($validator->validate(['value' => 'selected']) === true);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'original']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'original']));
     }
 
     public static function builtInNames(): iterable
@@ -71,7 +71,7 @@ final class CompositeRuleRegistrationTest extends TestCase
             $validator = new Validator(['value' => $factory->createRule($name . ':email,url')]);
             self::assertTrue($validator->validate(['value' => 'email']) === true);
             self::assertTrue($validator->validate(['value' => 'url']) === true);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'green']));
+            self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'green']));
         }
     }
 
@@ -90,7 +90,7 @@ final class CompositeRuleRegistrationTest extends TestCase
 
         self::assertTrue($validator->validate(['value' => 'email']) === true);
         self::assertTrue($validator->validate(['value' => 'url']) === true);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'green']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'green']));
     }
 
     public static function registrationOrders(): iterable
@@ -130,7 +130,7 @@ final class CompositeRuleRegistrationTest extends TestCase
             $validator = new Validator(['value' => $factory->createRule($name . ':email|length:2,3')]);
             self::assertTrue($validator->validate(['value' => 'ok']) === true);
             self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'nope']));
+            self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'nope']));
         }
     }
 
@@ -143,7 +143,7 @@ final class CompositeRuleRegistrationTest extends TestCase
         foreach (['arrayof', 'array_of', 'items'] as $name) {
             $validator = new Validator(['value' => $factory->createRule($name . ':email|length:5,255')]);
             self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'bad']));
+            self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'bad']));
         }
     }
 
@@ -156,6 +156,6 @@ final class CompositeRuleRegistrationTest extends TestCase
 
         self::assertTrue($validator->validate(['value' => 'a@example.com']) === true);
         self::assertTrue($validator->validate(['value' => 'https://example.com']) === true);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'bad']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'bad']));
     }
 }

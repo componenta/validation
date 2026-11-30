@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Lookup\CycleRecordLookup;
 use Componenta\Validation\Lookup\RecordLookupInterface;
 use Componenta\Validation\Rule\Exists;
@@ -44,8 +44,8 @@ final class RecordLookupContractTest extends TestCase
         self::assertFalse($unique(7));
         self::assertTrue($unique('7'));
         self::assertSame([7, '7', 7, '7'], $lookup->keys);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['id' => $exists]))->validate([]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['id' => $unique]))->validate([]));
+        self::assertInstanceOf(Violations::class, (new Validator(['id' => $exists]))->validate([]));
+        self::assertInstanceOf(Violations::class, (new Validator(['id' => $unique]))->validate([]));
         self::assertTrue((new Validator(['id' => new Nullable($exists)]))->validate(['id' => null]));
     }
 

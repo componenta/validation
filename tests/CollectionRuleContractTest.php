@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\AllowedKeys;
 use Componenta\Validation\Rule\RequiredKeys;
@@ -31,8 +31,8 @@ final class CollectionRuleContractTest extends TestCase
         self::assertTrue(($factory->createRule('required_keys("name",1)'))(['name' => null, 1 => 0]));
         self::assertFalse(($factory->createRule('allowed_keys("name")'))(['secret-key' => 'secret-value']));
         $errors = (new Validator(['data' => $allowed]))->validate(['data' => ['secret-key' => 'secret-value']]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertStringNotContainsString('secret-key', $errors->toArray()['data']);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertStringNotContainsString('secret-key', RuleHarness::messages($errors)['data'][0]);
     }
 
     public function testAllConditionalTruthTablesAndGroupCardinality(): void
@@ -66,8 +66,8 @@ final class CollectionRuleContractTest extends TestCase
     {
         $validator = new Validator(['items.*.value' => (new RuleFactory())->createNamed('required_with_all', ['items.*.a', 'items.*.b'])]);
         $result = $validator->validate(['items' => [['a' => 0, 'b' => false], ['a' => 'ok', 'b' => ' ']]]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['items.0.value'], array_keys($result->toArray()));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['items.0.value'], array_keys($result->groupByPath()));
     }
 
     public function testInvalidConfigurationDoesNotSilentlySucceed(): void

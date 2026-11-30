@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\In;
 use Componenta\Validation\Rule\Regex;
 use Componenta\Validation\Rule\RuleFactory;
@@ -47,7 +47,7 @@ final class RuleRegistrationTest extends TestCase
         $validator = new Validator(['value' => $factory->createRule($name . ':' . $pattern)]);
 
         self::assertTrue($validator->validate(['value' => $accepted]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => $rejected]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => $rejected]));
     }
 
     public static function regexRules(): iterable
@@ -69,7 +69,7 @@ final class RuleRegistrationTest extends TestCase
 
         self::assertTrue($validator->validate(['value' => 'BAR']));
         foreach (['baz', 'longer', ''] as $rejected) {
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => $rejected]));
+            self::assertInstanceOf(Violations::class, $validator->validate(['value' => $rejected]));
         }
     }
 
@@ -89,7 +89,7 @@ final class RuleRegistrationTest extends TestCase
         $validator = new Validator(['value' => $factory->createRule($definition)]);
 
         self::assertTrue($validator->validate(['value' => 'selected']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'original']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'original']));
     }
 
     public static function registeredRules(): iterable
@@ -108,7 +108,7 @@ final class RuleRegistrationTest extends TestCase
 
         self::assertTrue($validator->validate(['value' => 'red']));
         self::assertTrue($validator->validate(['value' => 'blue']));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => 'green']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => 'green']));
     }
 
     public function testRegisteredRegexFactoryReceivesTheWholePatternAndKeepsItsException(): void

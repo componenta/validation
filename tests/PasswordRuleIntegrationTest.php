@@ -16,8 +16,8 @@ use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Stdlib\PasswordViolation;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessage;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\RuleFactoryFactory;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Formatter\Dictionary;
@@ -115,7 +115,7 @@ final class PasswordRuleIntegrationTest extends TestCase
                 default => Password::INVALID_PASSWORD_MESSAGE_ID,
             }, []], $violations);
             self::assertSame($expected, $this->messages($result, 'password', $context));
-            $formatted = $result->toArray()['password'];
+            $formatted = $formatter->formatAll($result, $locale)['password'];
             self::assertCount(count($violations), $formatted);
             foreach ($formatted as $message) {
                 self::assertNotSame('', $message);
@@ -182,11 +182,11 @@ final class PasswordRuleIntegrationTest extends TestCase
             self::assertNotNull($validator);
             self::assertTrue($validator->validate(['password' => 'a long good password', 'repeat' => 'a long good password']));
             $result = $validator->validate(['password' => 'forbidden password', 'repeat' => 'forbidden password']);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-            self::assertSame(['password' => 'Choose a password that is not common, expected or compromised.'], $result->toArray());
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame(['password' => ['Choose a password that is not common, expected or compromised.']], RuleHarness::messages($result));
             $result = $validator->validate(['password' => 'a long good password', 'repeat' => 'not the same']);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-            self::assertSame(['password' => 'The value does not match repeat.'], $result->toArray());
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame(['password' => ['The value does not match repeat.']], RuleHarness::messages($result));
         }
     }
 
@@ -200,18 +200,16 @@ final class PasswordRuleIntegrationTest extends TestCase
     }
 
     private function messages(
-        true|ErrorMessageCollectorInterface $result,
+        true|Violations $result,
         string $path,
         \Componenta\Validation\ContextInterface $context,
     ): array {
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        $entry = $result->get($path);
-        $entries = $entry instanceof ErrorMessageCollectorInterface ? iterator_to_array($entry, false) : [$entry];
+        self::assertInstanceOf(Violations::class, $result);
         $messages = [];
-        foreach ($entries as $error) {
-            self::assertInstanceOf(ErrorMessage::class, $error);
-            self::assertSame($path, (string) $error->violation->path);
-            $messages[] = [$error->messageId, $error->placeholders];
+        foreach ($result as $error) {
+            self::assertInstanceOf(Violation::class, $error);
+            self::assertSame($path, (string) $error->path);
+            $messages[] = [$error->messageId, $error->parameters];
         }
         return $messages;
     }

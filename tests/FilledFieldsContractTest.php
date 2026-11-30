@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\FilledFields;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
@@ -105,8 +104,8 @@ final class FilledFieldsContractTest extends TestCase
     {
         $validator = new Validator(['items.*.value' => new FilledFields(['items.*.a', 'items.*.b'], min: 2)]);
         $result = $validator->validate(['items' => [['a' => false, 'b' => 0], ['a' => 1, 'b' => null]]]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertSame(['items.1.value'], array_keys($result->toArray()));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(['items.1.value'], array_keys($result->groupByPath()));
 
         $rule = new FilledFields(['items.*.a', 'items.0.a'], min: 0);
         $this->expectException(InvalidArgumentException::class);

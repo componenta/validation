@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\Uuid;
 use Componenta\Validation\Validator;
@@ -22,7 +22,7 @@ final class UuidRuleContractTest extends TestCase
         if ($expected) {
             self::assertTrue($result);
         } else {
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+            self::assertInstanceOf(Violations::class, $result);
         }
     }
 

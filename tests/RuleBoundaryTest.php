@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Alpha;
 use Componenta\Validation\Rule\AlphaDash;
 use Componenta\Validation\Rule\AlphaNumeric;
@@ -29,7 +29,7 @@ final class RuleBoundaryTest extends TestCase
     public function testValidatesTheWholeStringIncludingItsFinalCharacter(RuleInterface $rule, string $value): void
     {
         self::assertTrue(RuleHarness::validate($rule, $value, new Context()));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, $value . "\n", new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, $value . "\n", new Context()));
     }
 
     public static function wholeStringRules(): iterable
@@ -48,7 +48,7 @@ final class RuleBoundaryTest extends TestCase
 
         self::assertTrue($rule($limit));
         self::assertFalse($rule(PHP_INT_MAX));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, PHP_INT_MAX, new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, PHP_INT_MAX, new Context()));
     }
 
     public function testNanCannotSatisfyARange(): void
@@ -56,7 +56,7 @@ final class RuleBoundaryTest extends TestCase
         $rule = new Range(min: 0, max: 10);
 
         self::assertFalse($rule(NAN));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, NAN, new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, NAN, new Context()));
     }
 
     public function testFieldComparisonKeepsIntegerPrecision(): void
@@ -102,7 +102,7 @@ final class RuleBoundaryTest extends TestCase
 
         self::assertTrue($rule('2025-01-01'));
         self::assertFalse($rule($value));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, RuleHarness::validate($rule, $value, new Context()));
+        self::assertInstanceOf(Violations::class, RuleHarness::validate($rule, $value, new Context()));
     }
 
     public function testUnknownFileSizeIsDifferentFromAnEmptyUpload(): void
@@ -116,7 +116,7 @@ final class RuleBoundaryTest extends TestCase
         self::assertTrue($rule($empty));
         self::assertFalse($rule($unknown));
         $errors = RuleHarness::validate($rule, $unknown, Context::currentPath('upload'));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame(['upload' => 'The file size could not be determined.'], $errors->toArray());
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame(['upload' => ['The file size could not be determined.']], RuleHarness::messages($errors));
     }
 }

@@ -11,8 +11,7 @@ use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Context;
 use Componenta\Validation\Provider\AttributeValidationProvider;
-use Componenta\Validation\Error\ErrorMessageCollector;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\RuleFactoryFactory;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Rule\AllOf;
@@ -89,9 +88,9 @@ final class RegressionTest extends TestCase
             ],
         ]);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertArrayHasKey('profile.email', $result->toArray());
-        self::assertArrayHasKey('items.0.sku', $result->toArray());
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertArrayHasKey('profile.email', $result->groupByPath());
+        self::assertArrayHasKey('items.0.sku', $result->groupByPath());
     }
 
     public function testStrictMissingRuleModeSkipsTraversalOnlyContainers(): void
@@ -118,8 +117,8 @@ final class RegressionTest extends TestCase
             $result = (new Validator($registrations))->validate(['items' => [[]]]);
 
             if ($required) {
-                self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-                self::assertSame(['items.0.name'], array_keys($result->toArray()));
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertSame(['items.0.name'], array_keys($result->groupByPath()));
             } else {
                 self::assertSame(true, $result);
             }
@@ -160,7 +159,7 @@ final class RegressionTest extends TestCase
 
         $result = RuleHarness::validate(new MimeType($detector, ['text/plain']), $upload, new Context());
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+        self::assertInstanceOf(Violations::class, $result);
         self::assertFalse($upload->streamRequested);
     }
 
@@ -186,7 +185,7 @@ final class RegressionTest extends TestCase
                     if ($expected) {
                         self::assertTrue($result);
                     } else {
-                        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
+                        self::assertInstanceOf(Violations::class, $result);
                     }
                 } else {
                     self::assertSame($expected, $rule($upload));
@@ -288,7 +287,7 @@ final class DelegatedDto {}
 
 final class DelegatedValidator implements ValidatorInterface
 {
-    public function validate(iterable $data, ?ValidationOptions $options = null): true|ErrorMessageCollectorInterface
+    public function validate(iterable $data, ?ValidationOptions $options = null): true|Violations
     {
         return true;
     }

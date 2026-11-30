@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
@@ -22,8 +22,8 @@ final class WhenTest extends TestCase
 
         $errors = $validator->validate(['enabled' => true]);
 
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.required', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.required', $errors->groupByPath()['value'][0]->messageId);
         self::assertTrue($validator->validate(['enabled' => true, 'value' => 'present']));
         self::assertTrue($validator->validate(['enabled' => false]));
     }
@@ -34,8 +34,8 @@ final class WhenTest extends TestCase
         $validator = new Validator(['value' => new When('enabled:' . $literal, new Required())]);
 
         $errors = $validator->validate(['enabled' => $active]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.required', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.required', $errors->groupByPath()['value'][0]->messageId);
         self::assertTrue($validator->validate(['enabled' => $active, 'value' => 'present']));
         self::assertTrue($validator->validate(['enabled' => $inactive]));
     }
@@ -69,8 +69,8 @@ final class WhenTest extends TestCase
         }
         self::assertTrue($validator->validate(['enabled' => false, 'value' => 'a@example.com']));
         $errors = $validator->validate(['enabled' => false, 'value' => 'present']);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.email.invalid', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.email.invalid', $errors->groupByPath()['value'][0]->messageId);
         self::assertTrue($validator->validate(['enabled' => false, 'value' => 'a@example.com']));
     }
 
@@ -92,8 +92,8 @@ final class WhenTest extends TestCase
         self::assertTrue($validator->validate([]));
         $enabled = true;
         $errors = $validator->validate([]);
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame('validation.required', $errors->get('value')->messageId);
+        self::assertInstanceOf(Violations::class, $errors);
+        self::assertSame('validation.required', $errors->groupByPath()['value'][0]->messageId);
         $enabled = false;
         self::assertTrue($validator->validate([]));
     }

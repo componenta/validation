@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\In;
@@ -33,8 +33,8 @@ final class RuleDefinitionParserTest extends TestCase
             if ($expected === true) {
                 self::assertTrue($result);
             } else {
-                self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-                self::assertSame($expected->toArray(), $result->toArray());
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertEquals($expected->items, $result->items);
             }
         }
     }
@@ -61,7 +61,7 @@ final class RuleDefinitionParserTest extends TestCase
         $factory = new RuleFactory();
         $validator = new Validator(['value' => $factory->createRule('arrayof(oneof(in("a,b|c","a(b)","a\"b"),regex("~^(red|blue){1,3}$~"))|length(1,20))')]);
         self::assertTrue($validator->validate(['value' => ['a,b|c', 'a(b)', 'a"b', 'redblue']]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['value' => ['a,b|c', 'green']]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['value' => ['a,b|c', 'green']]));
     }
 
     public function testCustomFactoryReceivesTypedArgumentsAndNestedRules(): void
@@ -106,11 +106,11 @@ final class RuleDefinitionParserTest extends TestCase
         $factory = new RuleFactory();
         $validator = new Validator(['value' => $factory->createRule('required_if("mode","true")')]);
         self::assertTrue($validator->validate(['mode' => true]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['mode' => 'true']));
+        self::assertInstanceOf(Violations::class, $validator->validate(['mode' => 'true']));
 
         $validator = new Validator(['value' => $factory->createRule('required_if("mode",null)')]);
         self::assertTrue($validator->validate([]));
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['mode' => null]));
+        self::assertInstanceOf(Violations::class, $validator->validate(['mode' => null]));
     }
 
     public function testSyntaxIsValidatedBeforeCallingCustomFactories(): void

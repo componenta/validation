@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\ValidationOptions;
-use Componenta\Validation\Error\ErrorMessageCollectorInterface;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\OneOf;
@@ -27,9 +27,9 @@ final class ExcludeIfTest extends TestCase
         self::assertTrue($validator->validate(['is_draft' => true], new ValidationOptions(stopOnFirstFailure: true)));
         foreach ([false, 'true'] as $inactive) {
             $errors = $validator->validate(['is_draft' => $inactive]);
-            self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-            self::assertSame(['title'], array_keys($errors->toArray()));
-            self::assertSame('validation.required', $errors->get('title')->messageId);
+            self::assertInstanceOf(Violations::class, $errors);
+            self::assertSame(['title'], array_keys($errors->groupByPath()));
+            self::assertSame('validation.required', $errors->groupByPath()['title'][0]->messageId);
         }
         self::assertTrue($validator->validate(['is_draft' => true]));
         self::assertTrue($validator->validate(['is_draft' => false, 'title' => 'Present']));
