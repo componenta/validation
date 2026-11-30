@@ -15,17 +15,22 @@ final class FieldResolver
      * Wildcard references bind at the same path position. Preceding segments
      * must match the current field's concrete prefix.
      */
+    /** @param array<array-key, mixed> $data */
     public static function resolve(#[\SensitiveParameter] array $data, string|FieldPath $reference, ?FieldPath $relativeTo = null): FieldValue
     {
         return self::lookup($data, $reference, $relativeTo, false);
     }
 
-    /** Resolve data already owned by a RuleContext, without copying a selected subarray. */
+    /**
+     * Resolve data already owned by a RuleContext, without copying a selected subarray.
+     * @param array<array-key, mixed> $data
+     */
     public static function resolveSnapshot(#[\SensitiveParameter] array $data, string|FieldPath $reference, ?FieldPath $relativeTo = null): FieldValue
     {
         return self::lookup($data, $reference, $relativeTo, true);
     }
 
+    /** @param array<array-key, mixed> $data */
     private static function lookup(
         #[\SensitiveParameter] array $data,
         string|FieldPath $reference,
@@ -62,6 +67,7 @@ final class FieldResolver
      * Read a concrete path without constructing a field snapshot.
      * For local rule evaluation only; borrowed array identities are retained.
      *
+     * @param array<array-key, mixed> $data
      * @return array{bool, mixed}
      */
     public static function readValue(#[\SensitiveParameter] array $data, FieldPath $path): array

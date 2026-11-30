@@ -17,6 +17,7 @@ use ReflectionProperty;
 
 /** @internal
  *  @phpstan-import-type Metadata from AttributeMetadata
+ *  @phpstan-import-type PropertyMetadata from AttributeMetadata
  */
 final readonly class AttributeValidatorFactory
 {
@@ -88,7 +89,7 @@ final readonly class AttributeValidatorFactory
 
     /** @param ReflectionClass<object> $class
      *  @param Metadata $metadata
-     *  @return iterable<array{ReflectionProperty, array}>
+     *  @return iterable<array{ReflectionProperty, PropertyMetadata}>
      */
     private static function declarations(ReflectionClass $class, array $metadata): iterable
     {

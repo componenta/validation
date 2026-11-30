@@ -18,10 +18,10 @@ final readonly class Rules implements RuleCollectorInterface
     /** @var array<array-key, RuleInterface> */
     public array $items;
 
-    /** @param iterable<array-key, RuleInterface> $rules */
+    /** @param iterable<mixed, mixed> $rules */
     public function __construct(iterable $rules)
     {
-        if (isset($this->items)) {
+        if (array_key_exists('items', get_object_vars($this))) {
             throw new LogicException('Rule collection is already initialized.');
         }
         $owned = [];
@@ -56,7 +56,10 @@ final readonly class Rules implements RuleCollectorInterface
         return new self($items);
     }
 
-    /** Replace the entire declaration mapping. @param iterable<array-key, RuleInterface> $rules */
+    /**
+     * Replace the entire declaration mapping.
+     * @param iterable<mixed, mixed> $rules
+     */
     public function withRules(iterable $rules): self
     {
         return new self($rules);
@@ -95,6 +98,7 @@ final readonly class Rules implements RuleCollectorInterface
         return $this->items;
     }
 
+    /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
         $this->__construct($data);

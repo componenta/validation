@@ -14,6 +14,7 @@ final readonly class ValidationEnforcer
     public function __construct(private ValidatorInterface $validator) {}
 
     /**
+     * @param iterable<array-key, mixed> $data
      * @throws ValidationExceptionInterface On validation rejection.
      * @throws ValidationLimitExceededInterface If validation cannot complete.
      */

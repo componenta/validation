@@ -15,7 +15,7 @@ use Componenta\Validation\ValidatorInterface;
  */
 final class CompositeValidationProvider implements ValidationProviderInterface
 {
-    /** @var array<int, ValidationProviderInterface> */
+    /** @var list<ValidationProviderInterface> */
     private array $providers;
 
     /**
@@ -23,7 +23,7 @@ final class CompositeValidationProvider implements ValidationProviderInterface
      */
     public function __construct(ValidationProviderInterface ...$providers)
     {
-        $this->providers = $providers;
+        $this->providers = array_values($providers);
     }
 
     public function provide(string $entryId): ?ValidatorInterface

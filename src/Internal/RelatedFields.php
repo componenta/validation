@@ -14,6 +14,7 @@ final readonly class RelatedFields
     /** @var non-empty-list<string> */
     public array $references;
 
+    /** @param string|array<array-key, mixed> $fields */
     public function __construct(string|array $fields)
     {
         $fields = is_string($fields) ? [$fields] : $fields;

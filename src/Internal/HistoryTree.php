@@ -17,7 +17,7 @@ final readonly class HistoryTree
         private ?self $newer = null,
         private ?self $older = null,
     ) {
-        $this->size = 1 + ($newer?->size ?? 0) + ($older?->size ?? 0);
+        $this->size = 1 + ($newer->size ?? 0) + ($older->size ?? 0);
     }
 
     /**

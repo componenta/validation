@@ -16,8 +16,9 @@ use LogicException;
 final class History implements Countable
 {
     private ?HistoryForest $tail = null;
+    /** @var int<0, max> */
     private int $length = 0;
-    private readonly bool $initialized;
+    private bool $initialized = false;
 
     /** @var list<string> Materialized in execution order; O(n) time and space. */
     public array $rules {
@@ -47,7 +48,7 @@ final class History implements Countable
 
     public function __construct()
     {
-        if (isset($this->initialized)) {
+        if ($this->initialized) {
             throw new LogicException('History is already initialized.');
         }
         $this->initialized = true;
@@ -87,9 +88,10 @@ final class History implements Countable
         return $this->values(static fn (HistoryTree $entry): array => [$entry->field, $entry->rule]);
     }
 
+    /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
-        if (isset($this->initialized)) {
+        if ($this->initialized) {
             throw new LogicException('History is already initialized.');
         }
         if (!array_is_list($data)) {

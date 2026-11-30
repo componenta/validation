@@ -162,7 +162,7 @@ final class Walker implements WalkerInterface
             return;
         }
 
-        $missing = FieldPath::fromSegments([...($parentPath?->segments ?? []), ...$remaining]);
+        $missing = FieldPath::fromSegments([...($parentPath->segments ?? []), ...$remaining]);
         $missingPath = $missing->value;
 
         if (isset($yieldedPaths[$missingPath])) {

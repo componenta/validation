@@ -65,7 +65,10 @@ final readonly class CycleRecordLookup implements RecordLookupInterface
         }
     }
 
-    /** @return array<string, int|string> */
+    /**
+     * @param array<array-key, mixed> $conditions
+     * @return array<string, int|string>
+     */
     private static function conditions(array $conditions): array
     {
         $owned = [];

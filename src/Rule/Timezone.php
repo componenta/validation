@@ -27,6 +27,7 @@ final class Timezone implements RuleInterface
         if (!is_string($value)) {
             return false;
         }
+        /** @var array<string, true>|null $identifiers */
         static $identifiers = null;
         $identifiers ??= array_fill_keys(DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true);
         return isset($identifiers[$value]);
