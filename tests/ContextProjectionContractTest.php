@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
-use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\ContextInterface as Keys;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
@@ -182,7 +181,7 @@ final class ContextProjectionContractTest extends TestCase
     public function testDefaultBooleanOptionsAreEnabled(): void
     {
         self::assertTrue(Context::throwOnFailure()->getAttribute(Keys::THROW_ON_FAILURE_ATTRIBUTE));
-        self::assertTrue(new ValidationOptions(stopOnFirstFailure: true)->getAttribute(Keys::STOP_ON_FIRST_FAILURE_ATTRIBUTE));
+        self::assertTrue(Context::stopOnFirstFailure()->getAttribute(Keys::STOP_ON_FIRST_FAILURE_ATTRIBUTE));
         self::assertTrue(Context::skipMissingRules()->getAttribute(Keys::SKIP_MISSING_RULES_ATTRIBUTE));
         $context = (new Context())->withThrowOnFailure()->withStopOnFirstFailure()->withSkipMissingRules();
         self::assertSame([
