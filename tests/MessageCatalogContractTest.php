@@ -51,6 +51,68 @@ final class MessageCatalogContractTest extends TestCase
         self::assertSame($catalog['es_ES'], Dictionary::load(['es_US'])['es_US']);
     }
 
+    public function testAllBundledCatalogsUseTheSameMessageIdsAndPlaceholderNames(): void
+    {
+        $catalog = Dictionary::loadAll();
+        $english = $catalog['en_US'];
+        $expectedIds = array_keys($english);
+        sort($expectedIds);
+
+        $placeholders = static function (string $template): array {
+            preg_match_all('/:[a-zA-Z_][a-zA-Z_0-9]*/', $template, $matches);
+            $names = array_values(array_unique($matches[0]));
+            sort($names);
+            return $names;
+        };
+
+        foreach ($catalog as $locale => $messages) {
+            $ids = array_keys($messages);
+            sort($ids);
+            self::assertSame($expectedIds, $ids, $locale);
+            foreach ($english as $id => $template) {
+                self::assertSame(
+                    $placeholders($template),
+                    $placeholders($messages[$id]),
+                    $locale . ': ' . $id,
+                );
+            }
+        }
+    }
+
+    public function testFormattingReplacesOnlyCompletePlaceholderNames(): void
+    {
+        $formatter = new MessageFormatter([
+            'en' => ['test' => ':min / :minimum / :min_2 / :min2 / :min / :unknown / :attribute'],
+        ]);
+        $violation = new Violation(FieldPath::fromString('items.0.value'), 'test', [
+            'min' => 3,
+            'min_2' => ':min',
+        ]);
+
+        self::assertSame(
+            '3 / :minimum / :min / :min2 / 3 / :unknown / items.0.value',
+            $formatter->format($violation, 'en'),
+        );
+    }
+
+    public function testFormattingPreservesDistinctScalarMeanings(): void
+    {
+        $formatter = new MessageFormatter([
+            'en' => ['test' => ':yes / :no / :nil / :zero / :empty / :decimal / :text'],
+        ]);
+        $violation = new Violation(FieldPath::fromString('value'), 'test', [
+            'yes' => true,
+            'no' => false,
+            'nil' => null,
+            'zero' => 0,
+            'empty' => '',
+            'decimal' => 1.5,
+            'text' => ':yes',
+        ]);
+
+        self::assertSame('true / false / NULL / 0 /  / 1.5 / :yes', $formatter->format($violation, 'en'));
+    }
+
     public function testFormatterSnapshotsAndMergesOnlyTheSelectedLocale(): void
     {
         $template = 'original :attribute :min :minimum :value';

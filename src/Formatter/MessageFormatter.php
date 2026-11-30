@@ -65,11 +65,23 @@ final readonly class MessageFormatter implements MessageFormatterInterface
         $placeholders = $violation->parameters + [
             'attribute' => $violation->path->value === '' ? 'attribute' : $violation->path->value,
         ];
-        $replacements = [];
-        foreach ($placeholders as $key => $value) {
-            $replacements[':' . $key] = is_scalar($value) ? (string) $value : 'NULL';
-        }
+        // Match a complete identifier rather than replacing arbitrary prefixes.
+        // Leave unknown placeholders intact and never interpret replacement text.
+        return preg_replace_callback(
+            '/:([a-zA-Z_][a-zA-Z_0-9]*)/',
+            static function (array $match) use ($placeholders): string {
+                if (!array_key_exists($match[1], $placeholders)) {
+                    return $match[0];
+                }
 
-        return strtr($this->dictionary[$locale][$messageId], $replacements);
+                return match ($placeholders[$match[1]]) {
+                    null => 'NULL',
+                    true => 'true',
+                    false => 'false',
+                    default => (string) $placeholders[$match[1]],
+                };
+            },
+            $this->dictionary[$locale][$messageId],
+        ) ?? throw new \RuntimeException('Unable to format validation message.');
     }
 }
