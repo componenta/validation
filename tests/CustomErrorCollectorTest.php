@@ -10,6 +10,7 @@ use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\ErrorMessageInterface;
+use Componenta\Validation\Error\ErrorMessageLists;
 use Componenta\Validation\Formatter\MessageFormatter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -42,6 +43,7 @@ final class CustomErrorCollectorTest extends TestCase
 
         self::assertFalse($errors->isEmpty());
         self::assertSame(['profile' => ['name' => 'required']], $errors->toArray());
+        self::assertSame(['field' => ['required']], ErrorMessageLists::from($errors));
     }
 
     public static function additions(): iterable {
@@ -70,6 +72,7 @@ final class CustomErrorCollectorTest extends TestCase
 
         self::assertTrue($errors->isEmpty());
         self::assertSame(0, count($errors));
+        self::assertSame([], ErrorMessageLists::from($errors));
     }
 
     public function testMergingAnotherResultKeepsItsNestedErrorsIntact(): void

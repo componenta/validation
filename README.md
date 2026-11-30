@@ -48,7 +48,7 @@ $validator = $factory->createFrom([
 
 `ValidatorInterface::validate()` accepts iterable input, including arrays, rewindable iterators, and one-shot generators. The validator retains a per-call array of values for traversal and cross-field checks. A shared iterable instance is read once per call. Recursive collections raise `InvalidArgumentException`.
 
-The return value is `true` on success or `ErrorMessageCollectorInterface` on failure. `ContextInterface::THROW_ON_FAILURE_ATTRIBUTE` changes validation failures into `ValidationException`.
+The return value is `true` on success or `ErrorMessageCollectorInterface` on failure. For a stable field-to-list representation, use `Componenta\Validation\Error\ErrorMessageLists::from($result)` when validation fails. It groups messages by each violation's concrete path, always returns lists and preserves message order within each path. The existing nested `toArray()` contract is unchanged. For JSON objects including numeric field names, encode `(object) ErrorMessageLists::from($result)`. `ContextInterface::THROW_ON_FAILURE_ATTRIBUTE` changes validation failures into `ValidationException`.
 
 ## Optional services
 

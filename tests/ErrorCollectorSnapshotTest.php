@@ -8,6 +8,7 @@ use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\ErrorMessageInterface;
+use Componenta\Validation\Error\ErrorMessageLists;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
@@ -71,6 +72,12 @@ final class ErrorCollectorSnapshotTest extends TestCase
             public function get(string|int $key): ErrorMessageInterface|ErrorMessageCollectorInterface { return $this; }
             public function toArray(): array { throw new \LogicException('Do not format.'); }
         };
+        try {
+            ErrorMessageLists::from($foreign);
+            self::fail('Recursive projection accepted.');
+        } catch (InvalidArgumentException $e) {
+            self::assertSame('An error collector cannot contain recursive collections.', $e->getMessage());
+        }
         $result = new ErrorMessageCollector();
         $result->add('original', $this->message('original'));
         foreach ([fn () => $result->add('x', $foreign), fn () => $result->merge($foreign), fn () => $result->add('self', $result)] as $operation) {
@@ -101,6 +108,7 @@ final class ErrorCollectorSnapshotTest extends TestCase
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
         self::assertSame([0 => ['First', 'Third'], 'other' => 'Second'], $result->toArray());
         self::assertCount(3, $result);
+        self::assertSame([0 => ['First', 'Third'], 'other' => ['Second']], ErrorMessageLists::from($result));
 
         $large = new Validator(['field' => new AllOf(...array_fill(0, 1000, new Required()))]);
         $errors = $large->validate([]);
