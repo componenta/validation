@@ -57,6 +57,122 @@ final class RecordLookupContractTest extends TestCase
         self::assertTrue((new Validator(['id' => $rule]))->validate(['id' => 42]));
     }
 
+    #[DataProvider('lookupOutcomes')]
+    public function testContextualLookupUsesOneQueryAndTheSameResultAsThePredicate(
+        string $name,
+        int|string $key,
+        bool $exists,
+        bool $expected,
+    ): void {
+        $lookup = $this->createMock(RecordLookupInterface::class);
+        $lookup->expects(self::exactly(2))->method('exists')->with(self::identicalTo($key))->willReturn($exists);
+        $rule = (new RuleFactory())->createNamed($name, [$lookup]);
+
+        self::assertSame($expected, $rule($key));
+        $context = new \Componenta\Validation\RuleContext(limits: new \Componenta\Validation\ValidationLimits(maxRecordLookups: 1));
+        $field = \Componenta\Validation\Field\FieldValue::present(\Componenta\Validation\Field\FieldPath::fromString('data.id'), $key);
+        $result = $context->evaluate($rule, $field);
+        if ($expected) {
+            self::assertTrue($result);
+        } else {
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame([['data.id', ['data', 'id'], 'validation.' . $name, []]], RuleHarness::metadata($result));
+        }
+        self::assertSame(0, $context->budget->remaining(\Componenta\Validation\WorkType::RecordLookup));
+
+        $this->expectException(\Componenta\Validation\Exception\ValidationLimitExceeded::class);
+        $this->expectExceptionMessage('Validation resource limit exceeded: maxRecordLookups.');
+        $context->evaluate($rule, $field);
+    }
+
+    public static function lookupOutcomes(): iterable
+    {
+        yield 'exists matched integer' => ['exists', 0, true, true];
+        yield 'exists missing string' => ['exists', '0', false, false];
+        yield 'unique matched integer' => ['unique', 0, true, false];
+        yield 'unique missing string' => ['unique', '0', false, true];
+    }
+
+    #[DataProvider('databaseDeclarations')]
+    public function testDatabaseDeclarationsAndAttributesPreserveConfiguredIdentifiers(
+        string $name,
+        string $column,
+        string $mode,
+        bool $found,
+    ): void {
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->expects(self::once())->method('fetch')->willReturn($found ? [$column => 'x'] : false);
+        $query = $this->createMock(SelectQuery::class);
+        $query->expects(self::once())->method('from')->with('users')->willReturnSelf();
+        $query->expects(self::once())->method('where')->willReturnCallback(
+            static function ($identifier, $operator, Parameter $parameter) use ($column, $query): SelectQuery {
+                self::assertSame($column, $identifier);
+                self::assertSame('=', $operator);
+                self::assertSame('x', $parameter->getValue());
+                return $query;
+            },
+        );
+        $query->expects(self::never())->method('andWhere');
+        $query->expects(self::once())->method('limit')->with(1)->willReturnSelf();
+        $query->expects(self::once())->method('run')->willReturn($statement);
+        $database = $this->createMock(DatabaseInterface::class);
+        $database->expects(self::once())->method('select')->with($column)->willReturn($query);
+        $factory = new RuleFactory(database: $database);
+
+        $rule = match ($mode) {
+            'named' => $factory->createNamed($name, $column === 'id' ? ['users'] : ['users', $column]),
+            'parsed' => $factory->createRule($name . '("users"' . ($column === 'id' ? '' : ',"' . $column . '"') . ')'),
+            'attribute' => ($name === 'exists'
+                ? ($column === 'id' ? new \Componenta\Validation\Attribute\Exists('users') : new \Componenta\Validation\Attribute\Exists('users', $column))
+                : ($column === 'id' ? new \Componenta\Validation\Attribute\Unique('users') : new \Componenta\Validation\Attribute\Unique('users', $column))
+            )->buildRule($factory),
+        };
+        $result = (new Validator(['value' => $rule]))->validate(['value' => 'x']);
+        if (($name === 'exists') === $found) {
+            self::assertTrue($result);
+        } else {
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame([['value', ['value'], 'validation.' . $name, []]], RuleHarness::metadata($result));
+        }
+    }
+
+    public static function databaseDeclarations(): iterable
+    {
+        foreach (['exists', 'unique'] as $name) {
+            foreach (['id', 'email'] as $column) {
+                foreach (['named', 'parsed', 'attribute'] as $mode) {
+                    foreach ([true, false] as $found) {
+                        yield [$name, $column, $mode, $found];
+                    }
+                }
+            }
+        }
+    }
+
+    #[DataProvider('lookupNames')]
+    public function testTableDeclarationRequiresAnExplicitDatabase(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A database or configured record lookup is required.');
+        (new RuleFactory())->createNamed($name, ['users']);
+    }
+
+    #[DataProvider('lookupNames')]
+    public function testConfiguredLookupCannotBeCombinedWithAColumn(string $name): void
+    {
+        $lookup = $this->createMock(RecordLookupInterface::class);
+        $lookup->expects(self::never())->method('exists');
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A configured lookup does not accept a column argument.');
+        (new RuleFactory())->createNamed($name, [$lookup, 'email']);
+    }
+
+    public static function lookupNames(): iterable
+    {
+        yield ['exists'];
+        yield ['unique'];
+    }
+
     public function testProviderFailureIsNotAUniqueResult(): void
     {
         $failure = new \RuntimeException('Database unavailable.');
