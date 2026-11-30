@@ -8,9 +8,6 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\RulePathMatcher;
 use Componenta\Validation\Internal\PathSyntax;
-use Componenta\Validation\Internal\ValidationData;
-use Componenta\Validation\Internal\ValidationBudget;
-use Closure;
 use Componenta\Validation\Rule\RuleCollectorInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Generator;
@@ -18,21 +15,8 @@ use Generator;
 /** Walks actual and missing values for exact and wildcard rule paths. */
 final class Walker implements WalkerInterface
 {
-    public function walk(#[\SensitiveParameter] iterable $data, RuleCollectorInterface $rules): Generator
+    public function walk(#[\SensitiveParameter] array $data, RuleCollectorInterface $rules, TraversalBudgetInterface $budget): Generator
     {
-        $budget = new ValidationBudget();
-        yield from $this->walkMaterialized(ValidationData::materialize($data, $budget), $rules, $budget->target(...));
-    }
-
-    /**
-     * @internal Input has already been materialized by the validator.
-     * @param array<array-key, mixed> $data
-     * @param RuleCollectorInterface<RuleInterface> $rules
-     * @return Generator<int, Target>
-     */
-    public function walkMaterialized(#[\SensitiveParameter] array $data, RuleCollectorInterface $rules, ?Closure $visit = null): Generator
-    {
-        $visit ??= (new ValidationBudget())->target(...);
         $yieldedPaths = [];
         $matcher = null;
 
@@ -41,7 +25,7 @@ final class Walker implements WalkerInterface
             PathSyntax::parse((string) $pattern, true);
         }
 
-        yield from $this->walkData($data, $rules, null, $yieldedPaths, $matcher, $visit);
+        yield from $this->walkData($data, $rules, null, $yieldedPaths, $matcher, $budget);
 
         foreach (array_keys($rules->toArray()) as $pattern) {
             $pattern = (string) $pattern;
@@ -65,7 +49,7 @@ final class Walker implements WalkerInterface
                 $rules,
                 $yieldedPaths,
                 $matcher,
-                $visit,
+                $budget,
             );
         }
     }
@@ -82,14 +66,14 @@ final class Walker implements WalkerInterface
         ?FieldPath $parentPath,
         array &$yieldedPaths,
         ?RulePathMatcher &$matcher,
-        Closure $visit,
+        TraversalBudgetInterface $budget,
     ): Generator
     {
         foreach ($data as $key => $value) {
             $field = (string) $key;
             $concrete = $parentPath?->child($field) ?? FieldPath::fromSegments([$field]);
             $path = (string) $concrete;
-            $visit($path);
+            $budget->visit($concrete);
             $rule = $this->resolveRule($concrete, $rules, $matcher);
             $yieldedPaths[$path] = true;
 
@@ -104,7 +88,7 @@ final class Walker implements WalkerInterface
             }
 
             if (is_array($value)) {
-                yield from $this->walkData($value, $rules, $concrete, $yieldedPaths, $matcher, $visit);
+                yield from $this->walkData($value, $rules, $concrete, $yieldedPaths, $matcher, $budget);
             }
         }
     }
@@ -123,7 +107,7 @@ final class Walker implements WalkerInterface
         RuleCollectorInterface $rules,
         array &$yieldedPaths,
         ?RulePathMatcher &$matcher,
-        Closure $visit,
+        TraversalBudgetInterface $budget,
     ): Generator {
         if (!array_key_exists($index, $segments)) {
             return;
@@ -139,7 +123,7 @@ final class Walker implements WalkerInterface
 
             foreach ($value as $key => $child) {
                 $path = $parentPath?->child($key) ?? FieldPath::fromSegments([$key]);
-                $visit($path->value);
+                $budget->visit($path);
                 yield from $this->walkMissingPattern(
                     $child,
                     $segments,
@@ -148,7 +132,7 @@ final class Walker implements WalkerInterface
                     $rules,
                     $yieldedPaths,
                     $matcher,
-                    $visit,
+                    $budget,
                 );
             }
 
@@ -158,7 +142,7 @@ final class Walker implements WalkerInterface
         if (is_array($value) && array_key_exists($segment, $value)) {
             if (!$last) {
                 $path = $parentPath?->child($segment) ?? FieldPath::fromSegments([$segment]);
-                $visit($path->value);
+                $budget->visit($path);
                 yield from $this->walkMissingPattern(
                     $value[$segment],
                     $segments,
@@ -167,7 +151,7 @@ final class Walker implements WalkerInterface
                     $rules,
                     $yieldedPaths,
                     $matcher,
-                    $visit,
+                    $budget,
                 );
             }
 
@@ -186,7 +170,7 @@ final class Walker implements WalkerInterface
             return;
         }
 
-        $visit($missingPath);
+        $budget->visit($missing);
         $yieldedPaths[$missingPath] = true;
         yield new Target(
             FieldValue::missing($missing),

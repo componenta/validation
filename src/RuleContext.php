@@ -11,6 +11,7 @@ use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Walker\TraversalBudgetInterface;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
@@ -143,10 +144,10 @@ final class RuleContext
         $this->budget->divisibility($value, $divisor);
     }
 
-    /** @internal Traversal shares the per-execution budget. */
-    public function visitTarget(string $path): void
+    /** @internal Validator passes the shared run budget to the walker. */
+    public function traversalBudget(): TraversalBudgetInterface
     {
-        $this->budget->target($path);
+        return $this->budget;
     }
 
     public function resolve(string|FieldPath $path, ?FieldPath $relativeTo = null): FieldValue

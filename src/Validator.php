@@ -138,15 +138,10 @@ final readonly class Validator implements ValidatorInterface
             now: $this->clock->now(),
             limits: $this->limits,
         );
-        $targets = $this->walker instanceof Walker
-            ? $this->walker->walkMaterialized($baseContext->data, $rules, $baseContext->visitTarget(...))
-            : $this->walker->walk($baseContext->data, $rules);
+        $targets = $this->walker->walk($baseContext->data, $rules, $baseContext->traversalBudget());
 
         $violationCount = 0;
         foreach ($targets as $target) {
-            if (!$this->walker instanceof Walker) {
-                $baseContext->visitTarget($target->path);
-            }
             if ($target->rule === null) {
                 if ($skipMissing) {
                     continue;

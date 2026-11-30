@@ -6,9 +6,11 @@ namespace Componenta\Validation\Internal;
 
 use Componenta\Validation\Exception\ValidationLimitExceeded;
 use Componenta\Validation\ValidationLimits;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Walker\TraversalBudgetInterface;
 
 /** @internal Mutable counters owned by one validation execution. */
-final class ValidationBudget
+final class ValidationBudget implements TraversalBudgetInterface
 {
     private int $inputNodes = 0;
     private int $inputBytes = 0;
@@ -62,10 +64,10 @@ final class ValidationBudget
         return (is_string($key) ? strlen($key) : 0) + (is_string($value) ? strlen($value) : 0);
     }
 
-    public function target(string $path): void
+    public function visit(FieldPath $path): void
     {
         self::consume($this->targets, 1, $this->limits->maxTargets, 'maxTargets');
-        self::consume($this->pathBytes, strlen($path), $this->limits->maxPathBytes, 'maxPathBytes');
+        self::consume($this->pathBytes, strlen($path->value), $this->limits->maxPathBytes, 'maxPathBytes');
     }
 
     public function evaluate(string $path): void

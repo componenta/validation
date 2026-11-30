@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
+use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Internal\RulePathMatcher;
@@ -43,7 +44,7 @@ final class TraversalContractTest extends TestCase
             'profile' => ['contact' => []],
             'other' => ['raw' => ['value' => 42]],
         ];
-        $targets = iterator_to_array((new Walker())->walk($data, self::collector($patterns, $external)), false);
+        $targets = iterator_to_array((new Walker())->walk($data, self::collector($patterns, $external), new ValidationBudget()), false);
         $observed = array_map(static fn ($target): array => [
             $target->path,
             $target->present,
@@ -69,6 +70,7 @@ final class TraversalContractTest extends TestCase
         $targets = iterator_to_array((new Walker())->walk(
             ['items' => [], 'scalar' => 'x'],
             self::collector(['items.*' => $rule, 'absent.*' => $rule, 'scalar.child.name' => $rule], $external),
+            new ValidationBudget(),
         ), false);
         self::assertSame(['scalar', 'scalar.child.name'], array_map(static fn ($target): string => $target->path, $targets));
         self::assertNull($targets[0]->rule);
@@ -87,6 +89,7 @@ final class TraversalContractTest extends TestCase
                 'items.\\*.a\\.b' => $literal,
                 'items.*.a\\.b' => $wildcard,
             ], $external),
+            new ValidationBudget(),
         ), false);
         self::assertSame(['items.\\*.a\\.b', 'items.other.a\\.b'], array_map(static fn ($target): string => $target->path, $targets));
         self::assertSame($literal, $targets[0]->rule);
@@ -105,7 +108,7 @@ final class TraversalContractTest extends TestCase
         ], $external);
         $targets = iterator_to_array((new Walker())->walk([
             'rows' => [['*' => 'ok'], ['other' => 1]],
-        ], $rules), false);
+        ], $rules, new ValidationBudget()), false);
         self::assertSame(['rows.0.\*', 'rows.1.other', 'rows.1.\*'], array_map(static fn ($target): string => $target->path, $targets));
         self::assertSame([true, true, false], array_map(static fn ($target): bool => $target->present, $targets));
         self::assertSame([$literal, $wildcard, $literal], array_map(static fn ($target) => $target->rule, $targets));
@@ -238,7 +241,7 @@ final class TraversalContractTest extends TestCase
         $collector = $this->createStub(RuleCollectorInterface::class);
         $collector->method('toArray')->willReturn(['name' => new Required(), 'bad*path' => new Required()]);
         $this->expectException(InvalidArgumentException::class);
-        (new Walker())->walk(['name' => 'ok'], $collector)->current();
+        (new Walker())->walk(['name' => 'ok'], $collector, new ValidationBudget())->current();
     }
 
     public function testManyExactBranchesRemainTraversalOnlyContainersInStrictMode(): void

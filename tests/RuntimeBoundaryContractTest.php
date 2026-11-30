@@ -18,6 +18,7 @@ use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use Componenta\Validation\Walker\Target;
 use Componenta\Validation\Walker\WalkerInterface;
+use Componenta\Validation\Walker\TraversalBudgetInterface;
 use DateTime;
 use DateTimeImmutable;
 use InvalidArgumentException;
@@ -98,12 +99,14 @@ final class RuntimeBoundaryContractTest extends TestCase
             public array $observedRules = [];
             public int $advances = 0;
 
-            public function walk(iterable $data, RuleCollectorInterface $rules): iterable
+            public function walk(array $data, RuleCollectorInterface $rules, TraversalBudgetInterface $budget): iterable
             {
-                $this->observedData = is_array($data) ? $data : iterator_to_array($data);
+                $this->observedData = $data;
                 $this->observedRules = $rules->toArray();
                 ++$this->advances;
-                yield new Target(FieldValue::missing(FieldPath::fromString('required')), $rules->get('required'));
+                $path = FieldPath::fromString('required');
+                $budget->visit($path);
+                yield new Target(FieldValue::missing($path), $rules->get('required'));
                 ++$this->advances;
                 throw new LogicException('Walker advanced after the first failure.');
             }

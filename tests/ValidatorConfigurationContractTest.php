@@ -17,6 +17,7 @@ use Componenta\Validation\ValidationLimits;
 use Componenta\Validation\Validator;
 use Componenta\Validation\Walker\Walker;
 use Componenta\Validation\Walker\WalkerInterface;
+use Componenta\Validation\Walker\TraversalBudgetInterface;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -97,10 +98,10 @@ final class ValidatorConfigurationContractTest extends TestCase
     {
         return new class implements WalkerInterface {
             public int $calls = 0;
-            public function walk(iterable $data, RuleCollectorInterface $rules): iterable
+            public function walk(array $data, RuleCollectorInterface $rules, TraversalBudgetInterface $budget): iterable
             {
                 ++$this->calls;
-                yield from (new Walker())->walk($data, $rules);
+                yield from (new Walker())->walk($data, $rules, $budget);
             }
         };
     }

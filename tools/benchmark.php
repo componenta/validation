@@ -5,6 +5,7 @@ declare(strict_types=1);
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Componenta\Validation\Context;
+use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
@@ -167,7 +168,7 @@ foreach ([1000, 10000] as $size) {
         $rules = new Rules($definitions);
         measure($label, $size, static function () use ($walker, $rows, $rules, $size): void {
             $count = 0;
-            foreach ($walker->walk($rows, $rules) as $target) {
+            foreach ($walker->walk($rows, $rules, new ValidationBudget()) as $target) {
                 $count += (int) ($target->rule !== null);
             }
             if ($count !== 2 * $size) {
