@@ -55,6 +55,32 @@ final class ImageRuleContractTest extends TestCase
         self::assertFalse((new Image())('image.png'));
     }
 
+    public function testHeaderInspectionPreservesApplicationErrorHandler(): void
+    {
+        set_error_handler(static function (int $severity, string $message): never {
+            throw new \ErrorException($message, 0, $severity);
+        });
+        try {
+            foreach (["\xff\xd8\xff\xe1\x00\x20a", "GIF89a", "not an image"] as $bytes) {
+                [$upload, $position] = $this->upload($bytes, 2);
+                self::assertFalse((new Image())($upload));
+                self::assertSame(2, $position->value);
+            }
+            [$valid, $position] = $this->upload($this->png(16, 9), 3);
+            self::assertTrue((new Image())($valid));
+            self::assertSame(3, $position->value);
+
+            try {
+                trigger_error('original handler sentinel', E_USER_WARNING);
+                self::fail('Application error handler was not restored.');
+            } catch (\ErrorException $e) {
+                self::assertSame('original handler sentinel', $e->getMessage());
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public function testFailedUploadIsNotRead(): void
     {
         $upload = $this->createMock(UploadedFileInterface::class);

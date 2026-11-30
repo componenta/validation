@@ -53,7 +53,7 @@ final class ImageMetadataReader
             if ($bytes === '') {
                 return null;
             }
-            $metadata = @getimagesizefromstring($bytes);
+            $metadata = self::readHeader($bytes);
             if ($metadata === false || !in_array($metadata[2], self::SUPPORTED_TYPES, true)
                 || $metadata[0] < 1 || $metadata[1] < 1
             ) {
@@ -62,6 +62,19 @@ final class ImageMetadataReader
             return new ImageMetadata($metadata[0], $metadata[1], $metadata['mime']);
         } finally {
             $stream->seek($position);
+        }
+    }
+
+    /** Native header diagnostics must not invoke an application's throwing error handler. */
+    private static function readHeader(#[\SensitiveParameter] string $bytes): array|false
+    {
+        // This native string-only operation does not call stream methods or
+        // application callbacks. Restore the handler even if the parser throws.
+        set_error_handler(static fn (): bool => true, E_WARNING | E_NOTICE);
+        try {
+            return getimagesizefromstring($bytes);
+        } finally {
+            restore_error_handler();
         }
     }
 }

@@ -292,10 +292,10 @@ The stock `file` rule validates upload status before size or MIME access. `MimeT
 $rules->createRule('digits(4,12)|luhn');
 $rules->createRule('required|country');
 $rules->createRule('semver');
-$rules->createRule('file_size("2 MiB")|image|image_dimensions(320,4096,180,4096)|aspect_ratio(16,9)');
+$rules->createRule('sequential(file_size("2 MiB"),image_dimensions(320,4096,180,4096),aspect_ratio(16,9))');
 ```
 
-`file_extension("png","jpg")` inspects the final extension of the client-provided filename (case insensitive), not file contents. Do not trust that name for storage or security decisions. `image`, `image_dimensions(minWidth,maxWidth,minHeight,maxHeight)` and `aspect_ratio(width,height)` inspect at most the first 1 MiB of a readable, seekable upload stream. They restore the original position and propagate stream errors. Image types: JPEG, PNG, GIF, WebP, AVIF and BMP. Encoded dimensions are used before EXIF orientation; dimension bounds are inclusive, positive integers or null (at least one bound), and the ratio is exact. A recognizable header does not establish full decodability or safety. Apply appropriate file size, MIME, decoding and storage policies separately.
+`file_extension("png","jpg")` inspects the final extension of the client-provided filename (case insensitive), not file contents. Do not trust that name for storage or security decisions. `image`, `image_dimensions(minWidth,maxWidth,minHeight,maxHeight)` and `aspect_ratio(width,height)` inspect at most the first 1 MiB of a readable, seekable upload stream. They restore the original position and propagate stream errors. Image types: JPEG, PNG, GIF, WebP, AVIF and BMP. Encoded dimensions are used before EXIF orientation; dimension bounds are inclusive, positive integers or null (at least one bound), and the ratio is exact. A recognizable header does not establish full decodability or safety. Dimension and ratio checks already reject unrecognized headers, so an additional `image` check is redundant in that sequence. Metadata is not cached across rules because upload streams may be mutable. Native header parser warnings/notices are suppressed in a scoped handler; stream and other infrastructure errors still propagate. Apply appropriate file size, MIME, decoding and storage policies separately.
 
 ### Verification
 
