@@ -25,7 +25,7 @@ final class MimeType implements RuleInterface
         get => 'mime_type';
     }
 
-    /** @param list<string|DetectedMimeType> $allowed Exact, parameter-free media types. */
+    /** @param array<array-key, mixed> $allowed Exact, parameter-free media types, checked at construction. */
     public function __construct(
         private readonly MimeTypeDetectorInterface $detector,
         array $allowed,

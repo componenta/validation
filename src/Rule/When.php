@@ -13,11 +13,11 @@ use Componenta\Validation\RuleContext;
 /** Selects a validation branch using a contextual boolean predicate. */
 final class When implements RuleInterface
 {
-    /** @var callable(FieldValue, RuleContext): bool */
+    /** @var \Closure(FieldValue, RuleContext): mixed */
     private readonly \Closure $callback;
 
     /**
-     * @param callable(FieldValue, RuleContext): bool $condition
+     * @param callable(FieldValue, RuleContext): mixed $condition
      * @param RuleInterface $then Rule to apply when condition is true
      * @param RuleInterface|null $else Optional rule when the condition is false
      * @param string $name Non-empty name reported in the execution history

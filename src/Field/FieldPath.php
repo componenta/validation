@@ -15,7 +15,7 @@ final readonly class FieldPath implements Stringable
     public array $segments;
     public string $value;
 
-    /** @param non-empty-list<string|int> $segments */
+    /** @param array<array-key, mixed> $segments */
     private function __construct(array $segments)
     {
         if ($segments === [] || !array_is_list($segments)) {
@@ -38,7 +38,7 @@ final readonly class FieldPath implements Stringable
         return new self(PathSyntax::parse($path));
     }
 
-    /** @param non-empty-list<string|int> $segments */
+    /** @param array<array-key, mixed> $segments */
     public static function fromSegments(array $segments): self
     {
         return new self($segments);
@@ -59,6 +59,7 @@ final readonly class FieldPath implements Stringable
         return $this->segments;
     }
 
+    /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
         $this->__construct($data);

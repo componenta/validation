@@ -17,7 +17,7 @@ use Componenta\Validation\ValidatorInterface;
 readonly class ValidatedBy
 {
     /**
-     * @param class-string<ValidatorInterface> $validator Validator class name
+     * @param string $validator Name of a validator class or interface; checked on resolution.
      */
     public function __construct(
         public string $validator,

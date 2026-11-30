@@ -13,7 +13,7 @@ final readonly class Violation
     /** @var array<string, scalar|null> */
     public array $parameters;
 
-    /** @param array<string, scalar|null> $parameters */
+    /** @param array<array-key, mixed> $parameters Unchecked metadata; names and values are validated. */
     public function __construct(
         public FieldPath $path,
         public string $messageId,
@@ -38,6 +38,7 @@ final readonly class Violation
         return [$this->path, $this->messageId, $this->parameters];
     }
 
+    /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
         if (!array_is_list($data) || count($data) !== 3 || !$data[0] instanceof FieldPath

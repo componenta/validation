@@ -12,7 +12,7 @@ final readonly class ArrayKeys
     /** @var array<int|string, true> */
     public array $set;
 
-    /** @param list<int|string> $keys */
+    /** @param array<array-key, mixed> $keys */
     public function __construct(array $keys)
     {
         if (!array_is_list($keys)) {

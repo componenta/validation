@@ -36,7 +36,8 @@ final readonly class FieldValue
         throw new \LogicException('Field observations cannot be serialized.');
     }
 
-    public function __unserialize(array $data): void
+    /** @param array<array-key, mixed> $data */
+    public function __unserialize(#[\SensitiveParameter] array $data): void
     {
         throw new \LogicException('Field observations cannot be unserialized.');
     }

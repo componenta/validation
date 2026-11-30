@@ -22,7 +22,7 @@ final readonly class Dictionary implements DictionaryInterface
     /** @var array<string, array<string, string>> */
     public array $messages;
 
-    /** @param array<string, array<string, string>> $messages */
+    /** @param array<array-key, mixed> $messages Unchecked locale-to-template map. */
     public function __construct(array $messages)
     {
         $owned = [];
@@ -54,7 +54,7 @@ final readonly class Dictionary implements DictionaryInterface
         return new self($dictionary);
     }
 
-    /** @param list<string> $locales */
+    /** @param array<array-key, mixed> $locales */
     public static function fromDefaults(array $locales = [ConfigKey::LOCALE_EN]): self
     {
         $dictionary = [];

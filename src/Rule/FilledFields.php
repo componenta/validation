@@ -22,6 +22,7 @@ final class FilledFields implements RuleInterface
 
     public string $name { get => 'filled_fields'; }
 
+    /** @param string|array<array-key, mixed> $fields */
     public function __construct(
         string|array $fields,
         private readonly ?int $min = null,

@@ -21,7 +21,7 @@ final class RequiredKeys implements RuleInterface
 
     public string $name { get => 'required_keys'; }
 
-    /** @param list<int|string> $keys */
+    /** @param array<array-key, mixed> $keys */
     public function __construct(array $keys)
     {
         if ($keys === []) {

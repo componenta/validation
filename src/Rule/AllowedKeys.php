@@ -21,7 +21,7 @@ final class AllowedKeys implements RuleInterface
 
     public string $name { get => 'allowed_keys'; }
 
-    /** @param list<int|string> $keys */
+    /** @param array<array-key, mixed> $keys */
     public function __construct(array $keys)
     {
         $this->keys = new ArrayKeys($keys);

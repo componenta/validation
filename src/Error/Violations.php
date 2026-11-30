@@ -49,6 +49,7 @@ final readonly class Violations implements Countable, IteratorAggregate
         return $this->items;
     }
 
+    /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
         if ($data === [] || !array_is_list($data)) {

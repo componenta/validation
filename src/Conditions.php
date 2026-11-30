@@ -43,7 +43,7 @@ final class Conditions
     }
 
     /**
-     * @param callable(FieldValue, RuleContext): bool $condition
+     * @param callable(FieldValue, RuleContext): mixed $condition
      * @return Closure(FieldValue, RuleContext): bool
      */
     public static function not(callable $condition): Closure

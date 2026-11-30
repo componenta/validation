@@ -24,7 +24,7 @@ final class Url implements RuleInterface
     private readonly ?array $protocols;
     public string $name { get => 'url'; }
 
-    /** @param non-empty-list<string>|null $protocols null explicitly permits any syntactically valid scheme. */
+    /** @param array<array-key, mixed>|null $protocols null explicitly permits any syntactically valid scheme. */
     public function __construct(?array $protocols = ['http', 'https'])
     {
         if ($protocols === null) {

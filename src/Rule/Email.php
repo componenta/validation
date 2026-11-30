@@ -59,7 +59,7 @@ final class Email implements RuleInterface
      * Returns `true` if valid, otherwise an Violations
      * containing validation errors.
      *
-     * @param mixed $value The value to validate
+     * @param FieldValue $field The observed field to validate
      * @param RuleContext $context Validation context
      *
      * @return true|Violations
