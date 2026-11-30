@@ -50,7 +50,7 @@ final class RuleConfigurationSnapshotTest extends TestCase
             [new When(Conditions::equals('other', $expected), new Prohibited()), $filled, false],
             [new When(Conditions::not(Conditions::equals('other', $expected)), new Required()), $missing, true],
             [new When(Conditions::not(Conditions::equals('other', $expected)), new Prohibited()), $filled, true],
-            [(new \Componenta\Validation\Rule\RuleFactory())->createNamed('exclude_if', ['other', $expected, new Required()]), $missing, true],
+            [When::forField('other', $expected, new Prohibited(), new Required()), $missing, true],
             [When::forField('other', $expected, new Required()), $missing, false],
         ];
         $state = 'changed';
