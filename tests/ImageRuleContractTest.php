@@ -131,6 +131,17 @@ final class ImageRuleContractTest extends TestCase
         }
     }
 
+    public function testIndependentInclusiveBoundsAndExactAspectRatio(): void
+    {
+        [$upload] = $this->upload($this->png(1920, 1080));
+        self::assertTrue((new ImageDimensions(minWidth: 1920, maxWidth: 1920, minHeight: 1080, maxHeight: 1080))($upload));
+        self::assertFalse((new ImageDimensions(minWidth: 1921))($upload));
+        self::assertFalse((new ImageDimensions(maxHeight: 1079))($upload));
+        self::assertTrue((new AspectRatio(16, 9))($upload));
+        self::assertFalse((new AspectRatio(9, 16))($upload));
+        self::assertFalse((new AspectRatio(PHP_INT_MAX, PHP_INT_MAX - 1))($upload));
+    }
+
     public function testHeaderReadIsBounded(): void
     {
         [$upload, $position, $read] = $this->upload(str_repeat('x', 1048577), 7);

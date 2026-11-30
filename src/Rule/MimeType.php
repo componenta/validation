@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
-use Componenta\Detector\MimeType as DetectedMimeType;
+use Componenta\Mime\MimeType as DetectedMimeType;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
@@ -35,7 +35,7 @@ final class MimeType implements RuleInterface
         $types = [];
         foreach ($allowed as $type) {
             // Only concrete media types are valid in an exact allowlist.
-            if (!is_string($type) || preg_match('~\A[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\z~', $type) !== 1) {
+            if (!is_string($type) || DetectedMimeType::tryNormalize($type) !== strtolower($type)) {
                 throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
             }
             $types[] = strtolower($type);
@@ -92,12 +92,10 @@ final class MimeType implements RuleInterface
         return true;
     }
 
-    /** Normalize the concrete type from either detector result contract. */
+    /** Return the normalized concrete MIME type, without parameters. */
     private function detect(UploadedFileInterface $file): ?string
     {
-        $mime = $this->detector->detectMimeType($file->getStream());
-
-        return $mime === null ? null : strtolower($mime instanceof DetectedMimeType ? $mime->value : $mime);
+        return $this->detector->detectMimeType($file->getStream())?->value;
     }
 
     public static function getMessages(): array

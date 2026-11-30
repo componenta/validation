@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Detector\FinfoDetector;
-use Componenta\Detector\MimeType as DetectedMimeType;
+use Componenta\Mime\MimeType as DetectedMimeType;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Context;
 use Componenta\Validation\Error\ErrorMessage;

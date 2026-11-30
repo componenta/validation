@@ -70,3 +70,7 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 - MIME allowlists now compare concrete type/subtype names case-insensitively. Wildcard entries are configuration errors; enumerate the permitted concrete types explicitly.
 
 - Validation executions now use finite configurable resource limits. `Validator::withLimits()` adjusts the immutable policy; exceeding a limit throws `ValidationLimitExceeded` rather than returning a partial successful result. Custom composites should use `RuleContext::evaluate()` for child rules. See the README for the defaults and scope.
+
+## Image and MIME integration
+
+The image rules use `componenta/image-metadata:^1.0` and MIME rules require the extracted MIME value type returned by Detector 3.x (`Componenta\\Mime\\MimeType`). The rules keep their parameter lists and encoded-dimension semantics. Older Detector versions are no longer accepted by this branch.
