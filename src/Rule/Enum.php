@@ -26,7 +26,7 @@ final class Enum implements RuleInterface
     /** @var list<int|string> */
     private readonly array $values;
 
-    /** @param class-string<UnitEnum> $enum */
+    /** @param string $enum Name of an existing enum class, checked at construction. */
     public function __construct(private readonly string $enum)
     {
         if (!enum_exists($enum)) {

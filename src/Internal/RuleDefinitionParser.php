@@ -21,7 +21,7 @@ final class RuleDefinitionParser
 
     private function __construct(private readonly string $source) {}
 
-    /** @return non-empty-list<array{name: string, arguments: list<mixed>}> */
+    /** @return non-empty-list<RuleCall> */
     public static function parse(string $definition): array
     {
         $parser = new self($definition);
@@ -32,7 +32,7 @@ final class RuleDefinitionParser
         return $rules;
     }
 
-    /** @return non-empty-list<array{name: string, arguments: list<mixed>}> */
+    /** @return non-empty-list<RuleCall> */
     private function sequence(int $depth): array
     {
         if ($depth > self::MAX_DEPTH) {
@@ -46,13 +46,15 @@ final class RuleDefinitionParser
         return $rules;
     }
 
-    /** @return array{name: string, arguments: list<mixed>} */
-    private function rule(int $depth): array
+    private function rule(int $depth): RuleCall
     {
         $name = $this->identifier();
         $arguments = [];
 
-        if ($this->consume('(') && !$this->consume(')')) {
+        if ($this->consume('(')) {
+            if ($this->consume(')')) {
+                return new RuleCall($name, []);
+            }
             do {
                 $arguments[] = $this->argument($depth + 1);
             } while ($this->consume(','));
@@ -62,10 +64,11 @@ final class RuleDefinitionParser
             }
         }
 
-        return ['name' => $name, 'arguments' => $arguments];
+        return new RuleCall($name, $arguments);
     }
 
-    private function argument(int $depth): mixed
+    /** @return scalar|null|non-empty-list<RuleCall> */
+    private function argument(int $depth): string|int|float|bool|array|null
     {
         $char = $this->peek();
 
@@ -102,7 +105,7 @@ final class RuleDefinitionParser
         }
 
         $this->offset = $start;
-        return ['rules' => $this->sequence($depth)];
+        return $this->sequence($depth);
     }
 
     private function quotedString(): string
@@ -114,7 +117,11 @@ final class RuleDefinitionParser
             $char = $this->source[$this->offset++];
             if (!$escaped && $char === '"') {
                 try {
-                    return json_decode(substr($this->source, $start, $this->offset - $start), flags: JSON_THROW_ON_ERROR);
+                    $decoded = json_decode(substr($this->source, $start, $this->offset - $start), flags: JSON_THROW_ON_ERROR);
+                    if (!is_string($decoded)) {
+                        throw $this->syntaxError('Invalid string literal.');
+                    }
+                    return $decoded;
                 } catch (JsonException) {
                     throw $this->syntaxError('Invalid string literal.');
                 }

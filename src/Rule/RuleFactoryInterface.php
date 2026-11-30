@@ -22,7 +22,10 @@ interface RuleFactoryInterface
      */
     public function createRule(string $definition): RuleInterface;
 
-    /** Create a registered rule from typed, positional arguments. */
+    /**
+     * Create a registered rule from typed, positional arguments.
+     * @param array<array-key, mixed> $arguments
+     */
     public function createNamed(string $name, array $arguments = []): RuleInterface;
 
     /**

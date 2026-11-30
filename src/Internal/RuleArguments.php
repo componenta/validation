@@ -16,19 +16,21 @@ final class RuleArguments
 {
     /**
      * @param array{0: int, 1: list<string>, 2?: string} $signature
+     * @param list<mixed> $arguments
      * Minimum arity, fixed parameter types and optional variadic type.
      * A question mark admits null.
      */
     public static function assertValid(string $name, array $signature, array $arguments): void
     {
-        [$min, $types, $variadic] = array_pad($signature, 3, null);
+        [$min, $types] = $signature;
+        $variadic = $signature[2] ?? null;
         $count = count($arguments);
         if ($count < $min || ($variadic === null && $count > count($types))) {
             throw new InvalidArgumentException('Invalid number of arguments for ' . $name . '.');
         }
 
         foreach ($arguments as $index => $value) {
-            $type = $types[$index] ?? $variadic;
+            $type = $types[$index] ?? $variadic ?? throw new \LogicException('Missing registered argument type.');
             $nullable = str_starts_with($type, '?');
             $type = ltrim($type, '?');
             if ($nullable && $value === null) {
@@ -50,12 +52,13 @@ final class RuleArguments
                 'size' => is_int($value) || (is_string($value) && $value !== ''),
                 'value' => $value === null || is_string($value) || is_int($value) || is_bool($value)
                     || (is_float($value) && is_finite($value)),
+                default => throw new \LogicException('Unknown registered argument type: ' . $type),
             };
 
             if (!$valid) {
                 throw new InvalidArgumentException('Invalid argument ' . ($index + 1) . ' for ' . $name . '.');
             }
-            if ($type === 'field') {
+            if ($type === 'field' && is_string($value)) {
                 PathSyntax::assertReference($value);
             }
         }
