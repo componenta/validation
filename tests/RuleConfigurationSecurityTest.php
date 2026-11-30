@@ -54,6 +54,35 @@ final class RuleConfigurationSecurityTest extends TestCase
         new MimeType($this->createStub(MimeTypeDetectorInterface::class), []);
     }
 
+    public function testInvalidRegexConfigurationDoesNotDependOnTheApplicationErrorHandler(): void
+    {
+        set_error_handler(static function (int $severity, string $message): never {
+            throw new \ErrorException($message, 0, $severity);
+        });
+        try {
+            foreach (['/[/','', '/unterminated'] as $pattern) {
+                try {
+                    new Regex($pattern);
+                    self::fail('Malformed pattern accepted.');
+                } catch (InvalidArgumentException $e) {
+                    self::assertSame('Invalid regular expression.', $e->getMessage());
+                }
+            }
+
+            $rule = new Regex('/\\A[a-z]+\\z/');
+            self::assertTrue($rule('abc'));
+            self::assertFalse($rule('123'));
+            try {
+                trigger_error('original handler sentinel', E_USER_WARNING);
+                self::fail('Application error handler was not restored.');
+            } catch (\ErrorException $e) {
+                self::assertSame('original handler sentinel', $e->getMessage());
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+
     public function testMediaTypeRestrictedNamePunctuationIsNotCorrupted(): void
     {
         $detector = $this->createStub(MimeTypeDetectorInterface::class);

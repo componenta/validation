@@ -84,8 +84,10 @@ final class HistoryContractTest extends TestCase
         self::assertSame('first', $history->fields[0]);
         self::assertSame('99999', $saved->lastField);
         self::assertCount(100001, $saved->rules);
-        unset($history, $saved);
-        self::assertTrue(true, 'Large persistent histories were released without terminating PHP.');
+        unset($history);
+        self::assertCount(100001, $saved->fields);
+        self::assertSame('first', $saved->fields[0]);
+        unset($saved);
     }
 
     public function testReferencesAndReturnedArraysCannotMutateHistory(): void

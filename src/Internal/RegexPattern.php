@@ -13,7 +13,16 @@ final readonly class RegexPattern
 {
     public function __construct(#[\SensitiveParameter] private string $pattern)
     {
-        if (@preg_match($pattern, '') === false) {
+        // Invalid pattern diagnostics are configuration errors, independent
+        // of the application's warning handler. The native compile/check
+        // operation invokes no user callbacks; restore the handler promptly.
+        set_error_handler(static fn (): bool => true, E_WARNING);
+        try {
+            $result = preg_match($pattern, '');
+        } finally {
+            restore_error_handler();
+        }
+        if ($result === false) {
             throw new InvalidArgumentException('Invalid regular expression.');
         }
     }
