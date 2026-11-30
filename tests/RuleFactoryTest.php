@@ -106,7 +106,7 @@ final class RuleFactoryTest extends TestCase
     public function testCustomRulesCanBeRegisteredAndAliased(): void
     {
         $factory = new RuleFactory();
-        $factory->register(['starts_with', 'prefix'], static fn (array $params): RuleInterface => new class ((string) $params[0]) implements RuleInterface {
+        $factory = $factory->withFactory(['starts_with', 'prefix'], static fn (array $params): RuleInterface => new class ((string) $params[0]) implements RuleInterface {
             public string $name {
                 get => 'starts_with';
             }

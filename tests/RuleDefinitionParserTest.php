@@ -67,7 +67,7 @@ final class RuleDefinitionParserTest extends TestCase
     public function testCustomFactoryReceivesTypedArgumentsAndNestedRules(): void
     {
         $factory = new RuleFactory();
-        $factory->register(['capture', 'example'], static function (array $args): RuleInterface {
+        $factory = $factory->withFactory(['capture', 'example'], static function (array $args): RuleInterface {
             self::assertSame(['001', 1, false, null], array_slice($args, 0, 4));
             self::assertInstanceOf(Email::class, $args[4]);
             return $args[4];
@@ -117,7 +117,7 @@ final class RuleDefinitionParserTest extends TestCase
     {
         $factory = new RuleFactory();
         $calls = 0;
-        $factory->register('observe', static function () use (&$calls): RuleInterface {
+        $factory = $factory->withFactory('observe', static function () use (&$calls): RuleInterface {
             ++$calls;
             return new Required();
         });

@@ -19,10 +19,48 @@ final class RuleRegistrationTest extends TestCase
     public function testRuleNamesAreNormalizedAtRegistration(): void
     {
         $factory = new RuleFactory();
-        $factory->register(['  Choice  ', ' Pick '], static fn (array $values): In => new In($values));
+        $factory = $factory->withFactory(['  Choice  ', ' Pick '], static fn (array $values): In => new In($values));
 
         self::assertTrue((new Validator(['field' => $factory->createRule('pick:a,b')]))->validate(['field' => 'b']));
         self::assertTrue($factory->has('choice'));
+    }
+
+    public function testDerivedFactoriesDoNotModifyPreviousRegistrationsOrRetainTheirOwners(): void
+    {
+        $original = new RuleFactory();
+        $reference = \WeakReference::create($original);
+        $extended = $original->withFactory('custom', static fn (array $arguments): In => new In($arguments));
+        $aliased = $extended->withAlias('choice', 'custom');
+        $replacement = $aliased->withFactory('custom', static fn (array $arguments): In => new In(['replacement']));
+
+        self::assertFalse($original->has('custom'));
+        self::assertFalse($extended->has('choice'));
+        self::assertTrue($aliased->has('choice'));
+        self::assertTrue(($aliased->createNamed('choice', ['original']))('original'));
+        self::assertFalse(($replacement->createNamed('choice', ['original']))('original'));
+        self::assertTrue(($replacement->createNamed('choice', ['original']))('replacement'));
+
+        unset($original);
+        self::assertNull($reference->get());
+        self::assertTrue(($replacement->createRule('email'))('a@example.com'));
+    }
+
+    #[DataProvider('invalidNames')]
+    public function testRegistrationRejectsNamesOutsideTheDeclarativeGrammar(string $name): void
+    {
+        $factory = new RuleFactory();
+        $this->expectException(InvalidArgumentException::class);
+        $factory->withFactory($name, static fn (): In => new In(['value']));
+    }
+
+    public static function invalidNames(): iterable
+    {
+        yield [''];
+        yield ['1rule'];
+        yield ['rule name'];
+        yield ['rule:argument'];
+        yield ['rule()'];
+        yield ['rule|other'];
     }
 
     public function testInvalidAliasDoesNotChangeExistingRegistrations(): void
@@ -30,7 +68,7 @@ final class RuleRegistrationTest extends TestCase
         $factory = new RuleFactory();
 
         try {
-            $factory->register(['required', 'partial_alias', ' '], static fn (): In => new In(['other']));
+            $factory = $factory->withFactory(['required', 'partial_alias', ' '], static fn (): In => new In(['other']));
             self::fail('The rule registration accepted an empty alias.');
         } catch (InvalidArgumentException) {
             self::assertFalse($factory->has('partial_alias'));
@@ -43,7 +81,7 @@ final class RuleRegistrationTest extends TestCase
     public function testRegexAliasPreservesTheCompletePattern(string $name, string $pattern, string $accepted, string $rejected): void
     {
         $factory = new RuleFactory();
-        $factory->alias('pattern', 'regex');
+        $factory = $factory->withAlias('pattern', 'regex');
         $validator = new Validator(['value' => $factory->createRule($name . ':' . $pattern)]);
 
         self::assertTrue($validator->validate(['value' => $accepted]));
@@ -62,7 +100,7 @@ final class RuleRegistrationTest extends TestCase
     public function testRegexAliasKeepsTheFollowingPipeRules(string $pattern): void
     {
         $factory = new RuleFactory();
-        $factory->alias('pattern', 'regex');
+        $factory = $factory->withAlias('pattern', 'regex');
         $validator = new Validator([
             'value' => $factory->createRule('required | PATTERN:' . $pattern . ' | length:3,3'),
         ]);
@@ -84,8 +122,8 @@ final class RuleRegistrationTest extends TestCase
     public function testExplicitFactoryRegistrationDeterminesTheValidation(string $name, string $definition): void
     {
         $factory = new RuleFactory();
-        $factory->alias('pattern', 'regex');
-        $factory->register($name, static fn (array $arguments): Regex => new Regex('~^selected$~'));
+        $factory = $factory->withAlias('pattern', 'regex');
+        $factory = $factory->withFactory($name, static fn (array $arguments): Regex => new Regex('~^selected$~'));
         $validator = new Validator(['value' => $factory->createRule($definition)]);
 
         self::assertTrue($validator->validate(['value' => 'selected']));
@@ -102,8 +140,8 @@ final class RuleRegistrationTest extends TestCase
     public function testOwnRegistrationTakesPriorityOverAnExistingRegexAlias(): void
     {
         $factory = new RuleFactory();
-        $factory->alias('pattern', 'regex');
-        $factory->register('pattern', static fn (array $arguments): In => new In($arguments));
+        $factory = $factory->withAlias('pattern', 'regex');
+        $factory = $factory->withFactory('pattern', static fn (array $arguments): In => new In($arguments));
         $validator = new Validator(['value' => $factory->createRule('pattern:red,blue')]);
 
         self::assertTrue($validator->validate(['value' => 'red']));
@@ -115,8 +153,8 @@ final class RuleRegistrationTest extends TestCase
     {
         $failure = new DomainException('application regex factory failed');
         $factory = new RuleFactory();
-        $factory->alias('pattern', 'regex');
-        $factory->register('regex', static function (array $arguments) use ($failure): never {
+        $factory = $factory->withAlias('pattern', 'regex');
+        $factory = $factory->withFactory('regex', static function (array $arguments) use ($failure): never {
             self::assertSame(['~^(red|blue){1,3}$~'], $arguments);
             throw $failure;
         });

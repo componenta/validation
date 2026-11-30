@@ -26,7 +26,7 @@ final class AttributeOrderContractTest extends TestCase
     {
         $events = [];
         $factory = new RuleFactory();
-        $factory->register('record', static function (array $arguments) use (&$events): RuleInterface {
+        $factory = $factory->withFactory('record', static function (array $arguments) use (&$events): RuleInterface {
             return new class($arguments[0], $events) implements RuleInterface {
                 public string $name { get => $this->label; }
                 private array $events;

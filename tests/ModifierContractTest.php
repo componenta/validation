@@ -136,7 +136,7 @@ final class ModifierContractTest extends TestCase
     public function testNamedFactoryAndAttributeDoNotReparseArguments(): void
     {
         $factory = new RuleFactory();
-        $factory->register('capture', static function (array $args): RuleInterface {
+        $factory = $factory->withFactory('capture', static function (array $args): RuleInterface {
             self::assertSame(['a,b|c', null, false, 0], $args);
             return new Required();
         });

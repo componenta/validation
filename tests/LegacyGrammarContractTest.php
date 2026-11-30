@@ -72,8 +72,8 @@ final class LegacyGrammarContractTest extends TestCase
     public function testRegistrationAliasesAndQueriesNormalizeTheSameNames(): void
     {
         $factory = new RuleFactory();
-        $factory->register(['  Custom-Choice ', ' ChOICE '], static fn (array $arguments): RuleInterface => new In($arguments));
-        $factory->alias('  ALT  ', ' CUSTOM-CHOICE ');
+        $factory = $factory->withFactory(['  Custom-Choice ', ' ChOICE '], static fn (array $arguments): RuleInterface => new In($arguments));
+        $factory = $factory->withAlias('  ALT  ', ' CUSTOM-CHOICE ');
         foreach (['custom-choice', ' CUSTOM-CHOICE ', ' choice ', ' ALT '] as $name) {
             self::assertTrue($factory->has($name));
             self::assertTrue(($factory->createNamed($name, ['x']))('x'));
@@ -88,7 +88,7 @@ final class LegacyGrammarContractTest extends TestCase
         $spy = new \stdClass();
         $spy->calls = [];
         foreach (['first', 'second', 'third'] as $name) {
-            $factory->register($name, static function () use ($spy, $name): RuleInterface {
+            $factory = $factory->withFactory($name, static function () use ($spy, $name): RuleInterface {
                 return new class($spy, $name) implements RuleInterface {
                     public function __construct(private readonly \stdClass $spy, public readonly string $name) {}
                     public function validate(FieldValue $field, RuleContext $context): true|Violations

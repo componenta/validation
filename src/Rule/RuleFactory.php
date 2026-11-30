@@ -167,25 +167,40 @@ final class RuleFactory implements RuleFactoryInterface
      * @param string|array<array-key, mixed> $names A rule name or names starting with the canonical name.
      * @param callable(array): RuleInterface $ruleFactory
      */
-    public function register(
+    public function withFactory(
         string|array $names,
         callable $ruleFactory,
         bool $composite = false,
-    ): RuleFactory {
+    ): self {
+        $next = clone $this;
+        $next->register($names, $ruleFactory, $composite);
+        return $next;
+    }
+
+    /** Create an independent factory with an additional alias. */
+    public function withAlias(string $alias, string $target, bool $composite = false): self
+    {
+        $next = clone $this;
+        $next->alias($alias, $target, $composite);
+        return $next;
+    }
+
+    private function register(string|array $names, callable $ruleFactory, bool $composite = false): void
+    {
         $names = is_array($names) ? array_values($names) : [$names];
         if ($names === []) {
             throw new InvalidArgumentException('Rule name must be a non-empty string.');
         }
 
         $names = array_map(static function (mixed $name): string {
-            if (!is_string($name) || trim($name) === '') {
-                throw new InvalidArgumentException('Rule name must be a non-empty string.');
+            if (!is_string($name)) {
+                throw new InvalidArgumentException('Rule name must be a valid identifier.');
             }
 
-            return self::normalizeName($name);
+            return self::registrationName($name);
         }, $names);
         $name = array_shift($names);
-        $this->factories[$name] = $ruleFactory;
+        $this->factories[$name] = \Closure::fromCallable($ruleFactory);
         if ($composite) {
             $this->compositeRules[$name] = true;
         } else {
@@ -195,22 +210,27 @@ final class RuleFactory implements RuleFactoryInterface
         foreach ($names as $alias) {
             $this->alias($alias, $name);
         }
-
-        return $this;
     }
 
-    public function alias(string $alias, string $target, bool $composite = false): RuleFactory
+    private function alias(string $alias, string $target, bool $composite = false): void
     {
-        $alias = self::normalizeName($alias);
-        $target = self::normalizeName($target);
+        $alias = self::registrationName($alias);
+        $target = self::registrationName($target);
 
-        if ($alias === '' || !isset($this->factories[$target])) {
+        if (!isset($this->factories[$target])) {
             throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $target));
         }
 
         $this->aliases[$alias] = ['target' => $target, 'composite' => $composite];
+    }
 
-        return $this;
+    private static function registrationName(string $name): string
+    {
+        $name = self::normalizeName($name);
+        if (preg_match('/\A[a-z_][a-z_0-9-]*\z/', $name) !== 1) {
+            throw new InvalidArgumentException('Rule name must be a valid identifier.');
+        }
+        return $name;
     }
 
     public function has(string $name): bool
@@ -286,22 +306,24 @@ final class RuleFactory implements RuleFactoryInterface
                     $this->createDefinition($params[1], $depth + 1),
                     isset($params[2]) ? $this->createDefinition($params[2], $depth + 1) : null,
                 ];
-            } else {
-                $params = RuleArguments::normalize($canonical, $params, legacy: true);
             }
         }
-        return $this->createNamed($name, $params);
+        return $this->instantiate($name, $params, legacy: $canonical !== 'when');
     }
 
     public function createNamed(string $name, array $arguments = []): RuleInterface
     {
-        $name = self::normalizeName($name);
+        return $this->instantiate(self::normalizeName($name), $arguments);
+    }
+
+    private function instantiate(string $name, array $arguments, bool $legacy = false): RuleInterface
+    {
         $factory = $this->resolveFactory($name) ?? throw $this->unavailableRule($name);
         if (!array_is_list($arguments)) {
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
         }
         if ($this->usesDefault($name)) {
-            $arguments = RuleArguments::normalize($this->resolveName($name), $arguments);
+            $arguments = RuleArguments::normalize($this->resolveName($name), $arguments, $legacy);
         }
         return $factory($arguments);
     }
@@ -521,6 +543,12 @@ final class RuleFactory implements RuleFactoryInterface
     {
         // All built-in arguments pass through RuleArguments before these factories run.
         // Keep constructor defaults and type/domain checks in the constructors.
+        // Capture only services, not this factory or its previous snapshots.
+        $reader = $this->imageMetadataReader;
+        $detector = $this->detector;
+        $database = $this->database;
+        $passwordValidator = $this->passwordValidator;
+
         $this->register(['allof', 'all_of'], static fn (array $params): RuleInterface => RuleComposer::all(...$params), composite: true);
         $this->register(['oneof', 'one_of'], static fn (array $params): RuleInterface => new OneOf(...$params), composite: true);
         $this->register(['arrayof', 'array_of'], static fn (array $params): RuleInterface => new ArrayOf(...$params), composite: true);
@@ -557,9 +585,9 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['locale'] = static fn (): RuleInterface => new Locale();
         $this->factories['iban'] = static fn (): RuleInterface => new Iban();
         $this->factories['file_extension'] = static fn (array $params): RuleInterface => new FileExtension(...$params);
-        $this->factories['image'] = fn (): RuleInterface => new Image($this->imageMetadataReader);
-        $this->factories['image_dimensions'] = fn (array $params): RuleInterface => new ImageDimensions(...$params, reader: $this->imageMetadataReader);
-        $this->factories['aspect_ratio'] = fn (array $params): RuleInterface => new AspectRatio(...$params, reader: $this->imageMetadataReader);
+        $this->factories['image'] = static fn (): RuleInterface => new Image($reader);
+        $this->factories['image_dimensions'] = static fn (array $params): RuleInterface => new ImageDimensions(...$params, reader: $reader);
+        $this->factories['aspect_ratio'] = static fn (array $params): RuleInterface => new AspectRatio(...$params, reader: $reader);
         $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
         $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
         $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal(...$params);
@@ -598,15 +626,15 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['length'] = static fn (array $params): RuleInterface => new Length(...$params);
         $this->factories['phone'] = static fn (array $params): RuleInterface => new Phone(...$params);
 
-        $this->factories['range'] = fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) ? $this->numericBound($params[0]) : null,
-            max: isset($params[1]) ? $this->numericBound($params[1]) : null,
+        $this->factories['range'] = static fn (array $params): RuleInterface => new Range(
+            min: isset($params[0]) ? self::numericBound($params[0]) : null,
+            max: isset($params[1]) ? self::numericBound($params[1]) : null,
         );
-        $this->factories['min'] = fn (array $params): RuleInterface => new Range(
-            min: isset($params[0]) ? $this->numericBound($params[0]) : null,
+        $this->factories['min'] = static fn (array $params): RuleInterface => new Range(
+            min: isset($params[0]) ? self::numericBound($params[0]) : null,
         );
-        $this->factories['max'] = fn (array $params): RuleInterface => new Range(
-            max: isset($params[0]) ? $this->numericBound($params[0]) : null,
+        $this->factories['max'] = static fn (array $params): RuleInterface => new Range(
+            max: isset($params[0]) ? self::numericBound($params[0]) : null,
         );
         $this->factories['positive'] = static fn (array $params): RuleInterface => new Positive(...$params);
         $this->factories['negative'] = static fn (array $params): RuleInterface => new Negative(...$params);
@@ -650,10 +678,10 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['required_without'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::allFilled(...$params)), new Required());
         $this->factories['prohibited_if'] = static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Prohibited());
         $this->factories['exclude_if'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), $params[2]);
-        $this->factories['when'] = fn (array $params): RuleInterface => $this->createWhenRule($params);
+        $this->factories['when'] = static fn (array $params): RuleInterface => self::createWhenRule($params);
 
-        if ($this->passwordValidator !== null) {
-            $this->factories['password'] = fn (): RuleInterface => new Password($this->passwordValidator);
+        if ($passwordValidator !== null) {
+            $this->factories['password'] = static fn (): RuleInterface => new Password($passwordValidator);
         }
 
         $this->factories['uploaded_file'] = static fn (): RuleInterface => new UploadedFile();
@@ -662,11 +690,11 @@ final class RuleFactory implements RuleFactoryInterface
             min: isset($params[1]) ? FileSize::parseSize($params[1]) : 0,
         );
 
-        if ($this->detector !== null) {
-            $this->factories['mime_type'] = fn (array $params): RuleInterface => new MimeType($this->detector, $params);
+        if ($detector !== null) {
+            $this->factories['mime_type'] = static fn (array $params): RuleInterface => new MimeType($detector, $params);
         }
 
-        $this->factories['file'] = function (array $params): RuleInterface {
+        $this->factories['file'] = static function (array $params) use ($detector): RuleInterface {
             $rules = [new UploadedFile()];
             if (isset($params[0])) {
                 $rules[] = new FileSize(max: FileSize::parseSize($params[0]));
@@ -674,21 +702,21 @@ final class RuleFactory implements RuleFactoryInterface
 
             $mimeTypes = array_slice($params, 1);
             if ($mimeTypes !== []) {
-                if ($this->detector === null) {
+                if ($detector === null) {
                     throw new InvalidArgumentException('The file rule requires a MIME detector when MIME types are configured.');
                 }
 
-                $rules[] = new MimeType($this->detector, $mimeTypes);
+                $rules[] = new MimeType($detector, $mimeTypes);
             }
 
             return count($rules) === 1 ? $rules[0] : new Sequential(...$rules);
         };
 
-        $this->factories['exists'] = fn (array $params): RuleInterface => new Exists($this->recordLookup($params));
-        $this->factories['unique'] = fn (array $params): RuleInterface => new Unique($this->recordLookup($params));
+        $this->factories['exists'] = static fn (array $params): RuleInterface => new Exists(self::recordLookup($database, $params));
+        $this->factories['unique'] = static fn (array $params): RuleInterface => new Unique(self::recordLookup($database, $params));
     }
 
-    private function recordLookup(array $params): RecordLookupInterface
+    private static function recordLookup(?DatabaseInterface $database, array $params): RecordLookupInterface
     {
         if ($params[0] instanceof RecordLookupInterface) {
             if (count($params) !== 1) {
@@ -696,14 +724,14 @@ final class RuleFactory implements RuleFactoryInterface
             }
             return $params[0];
         }
-        if ($this->database === null) {
+        if ($database === null) {
             throw new InvalidArgumentException('A database or configured record lookup is required.');
         }
-        return new CycleRecordLookup($this->database, $params[0], $params[1] ?? 'id');
+        return new CycleRecordLookup($database, $params[0], $params[1] ?? 'id');
     }
 
     /** Retain exact decimal bounds when native representation would change their value. */
-    private function numericBound(int|float|string $value): int|float|string
+    private static function numericBound(int|float|string $value): int|float|string
     {
         if (!NumericComparator::isNumeric($value)) {
             throw new InvalidArgumentException('Invalid numeric bound.');
@@ -718,7 +746,7 @@ final class RuleFactory implements RuleFactoryInterface
     }
 
     /** @param list<mixed> $params */
-    private function createWhenRule(array $params): When
+    private static function createWhenRule(array $params): When
     {
         [$field, $expected, $then] = $params;
         return When::forField($field, $expected, $then, $params[3] ?? null);
