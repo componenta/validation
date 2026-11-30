@@ -27,7 +27,7 @@ The Email and Phone rules still check the raw input rather than normalize it. In
 - Seed validation with `Context::withHistory()`. Legacy processed-list and last-entry attributes are projections of one History. Supplying both must agree; a last-only string update appends it if different. Removing either legacy key removes its associated sequence.
 - Read completed top-level evaluations from `$context->history->fields` and `$context->history->rules`. The history is not a success log.
 - Return RuleFailure with zero or more Violation objects. Do not construct an error collector inside a rule. Empty RuleFailure still represents failure.
-- Migrate Callback and WhenCallback functions and condition callbacks in IfThen/IfElse/When to the new field/context arguments. Conditions must return bool. For programmatic checks, use the public `Componenta\Validation\Rule\Callback` instead of the former internal `CallbackRule`.
+- Migrate Callback and WhenCallback functions and condition callbacks in When to the new field/context arguments. Conditions must return bool. For programmatic checks, use the public `Componenta\Validation\Rule\Callback` instead of the former internal `CallbackRule`.
 - MessageFormatterInterface now accepts a Violation and locale. ErrorMessage no longer retains the execution context. Custom dictionaries use immutable MessageFormatter::withMessage()/withMessages() instead of mutation.
 - Custom RuleFactoryInterface implementations must implement createNamed(string $name, array $arguments = []): RuleInterface. RuleAttribute passes typed arguments directly.
 - Rules::withRule() takes a field path or pattern and a rule; it no longer uses the rule name as the field key.
@@ -48,6 +48,8 @@ Nullable only skips an explicitly present null. Sometimes only skips a missing f
 The dedicated PHP classes RequiredIf, RequiredUnless, RequiredWith, RequiredWithAll, RequiredWithout, RequiredWithoutAll, ProhibitedIf and ProhibitedUnless are removed. Their declarative names remain supported by RuleFactory (both call and legacy syntax), including their original rule names, message IDs and parameters. Replace direct attributes with Validate using the corresponding declaration.
 
 For programmatic checks import Componenta\Validation\Conditions and Rule\When. Compose Required or Prohibited with equals(field, value), anyFilled(...fields), allFilled(...fields), or not(condition). For example, new When(Conditions::not(Conditions::allFilled('a', 'b')), new Required()) replaces RequiredWithout. Use the existing RuleFactory::createNamed('required_without', ['a', 'b']) if the legacy diagnostic metadata is required.
+
+IfThen and IfElse are also removed: use new When($condition, $then) or new When($condition, $then, $else), respectively. When defaults to the name 'when'; pass name explicitly if the old rule name is required in History.
 
 The selected branch of a composition consumes a separate rule-evaluation unit. Conditions validate all related references (including duplicate concrete references) even when a boolean result could otherwise short-circuit.
 

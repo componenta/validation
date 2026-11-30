@@ -10,8 +10,6 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\ExcludeIf;
-use Componenta\Validation\Rule\IfElse;
-use Componenta\Validation\Rule\IfThen;
 use Componenta\Validation\Rule\IsNull;
 use Componenta\Validation\Rule\Missing;
 use Componenta\Validation\Rule\NotNull;
@@ -92,10 +90,10 @@ final class ModifierContractTest extends TestCase
         self::assertSame(3, $spy->calls);
     }
 
-    public function testConditionsKeepSeparatePublicRolesAndRejectNonBooleanResults(): void
+    public function testWhenSelectsOneOrTwoBranchesAndRejectsNonBooleanResults(): void
     {
         $condition = static fn (FieldValue $field, RuleContext $context): bool => $context->resolve('active')->value === true;
-        foreach ([new IfThen($condition, new Required()), new IfElse($condition, new Required(), new IsNull()), new When($condition, new Required())] as $rule) {
+        foreach ([new When($condition, new Required()), new When($condition, new Required(), new IsNull())] as $rule) {
             $validator = new Validator(['value' => $rule]);
             self::assertTrue($validator->validate(['active' => true, 'value' => 'ok']));
             self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['active' => true]));
@@ -103,7 +101,20 @@ final class ModifierContractTest extends TestCase
         }
 
         $this->expectException(\UnexpectedValueException::class);
-        (new IfThen(static fn () => 1, new Required()))->validate(FieldValue::present(FieldPath::fromString('value'), 'ok'), new RuleContext());
+        (new When(static fn () => 1, new Required()))->validate(FieldValue::present(FieldPath::fromString('value'), 'ok'), new RuleContext());
+    }
+
+    public function testWhenCustomNameAndAlternativeBranchArePreserved(): void
+    {
+        $condition = static fn (FieldValue $field, RuleContext $context): bool => $context->resolve('enabled')->value === true;
+        $rule = new When($condition, new Required(), new IsNull(), name: 'conditional_value');
+        self::assertSame('conditional_value', $rule->name);
+        $validator = new Validator(['value' => $rule]);
+        self::assertTrue($validator->validate(['enabled' => false, 'value' => null]));
+        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $validator->validate(['enabled' => false, 'value' => 'not null']));
+        self::assertTrue($validator->validate(['enabled' => true, 'value' => 'present']));
+        $this->expectException(\InvalidArgumentException::class);
+        new When($condition, new Required(), name: '');
     }
 
     #[DataProvider('incompleteModifiers')]

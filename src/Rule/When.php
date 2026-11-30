@@ -30,6 +30,7 @@ final class When implements RuleInterface
      * @param string|callable(FieldValue, RuleContext): bool $condition "field:value" or callable
      * @param RuleInterface $then Rule to apply when condition is true
      * @param RuleInterface|null $else Optional rule when the condition is false
+     * @param string $name Non-empty name reported in the execution history
      */
     public function __construct(
         string|callable $condition,

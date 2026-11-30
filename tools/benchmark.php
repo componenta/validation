@@ -15,7 +15,7 @@ use Componenta\Validation\Rule\Distinct;
 use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\IsInt;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RequiredWith;
+use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
@@ -104,7 +104,7 @@ foreach ([100, 1000, 10000] as $size) {
     // lookup would turn this linear workload into a quadratic one.
     $values = range(0, $size - 1);
     $relatedData = $data + ['shared' => $values];
-    $related = new Validator(array_fill_keys(array_keys($data), new RequiredWith('shared')));
+    $related = new Validator(array_fill_keys(array_keys($data), (new RuleFactory())->createNamed('required_with', ['shared'])));
     $missing = $relatedData;
     unset($missing['field_0']);
     if ($related->validate($missing) === true) {
