@@ -304,3 +304,20 @@ measure('strict membership lookup', 10000, static function () use ($largeMembers
         }
     }
 });
+
+// A cached float label must not rescan all numeric candidates on every failure.
+$floatMembership = array_map(static fn (int $i): float => $i / 7.0, range(1, 1000));
+$floatMembershipLabel = implode(', ', array_map(static fn (float $value): string => (string) $value, $floatMembership));
+$floatMembershipInput = ['rows' => array_fill(0, 400, 'not allowed')];
+$floatMembershipValidator = new Validator(['rows.*' => new \Componenta\Validation\Rule\In($floatMembership)]);
+measure('float membership errors', 400, static function () use ($floatMembershipValidator, $floatMembershipInput, $floatMembershipLabel): void {
+    $result = $floatMembershipValidator->validate($floatMembershipInput);
+    if (!$result instanceof Violations || count($result) !== 400) {
+        throw new RuntimeException('Unexpected float membership rejection count.');
+    }
+    foreach ($result as $violation) {
+        if ($violation->parameters !== ['values' => $floatMembershipLabel]) {
+            throw new RuntimeException('Float membership diagnostic changed.');
+        }
+    }
+});

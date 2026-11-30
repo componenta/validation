@@ -268,4 +268,63 @@ final class RuleConfigurationSnapshotTest extends TestCase
         }
         self::assertSame(array_fill(0, 4, 'NAN, INF, -INF, -0, 0, true, false, null, 1.25, NAN'), $labels);
     }
+
+    public function testMembershipDiagnosticCacheTracksPrecisionAndEachBorrowedResourceIndependently(): void
+    {
+        $resources = [fopen('php://memory', 'r+'), fopen('php://memory', 'r+')];
+        foreach ($resources as $resource) {
+            self::assertIsResource($resource);
+        }
+        $originalPrecision = ini_get('precision');
+        $originalSerializePrecision = ini_get('serialize_precision');
+        $field = FieldValue::missing(FieldPath::fromString('value'));
+        $context = new RuleContext();
+        $value = 1.234567890123456;
+        $values = [$value, $resources[0], NAN, $resources[1], INF, -INF, -0.0];
+        $rules = [new In($values), new NotIn($values)];
+        $retained = [];
+        try {
+            foreach ([4, 17, -1, 4] as $step => $precision) {
+                ini_set('precision', (string) $precision);
+                // Serialization precision is not the string-casting precision.
+                ini_set('serialize_precision', (string) (17 - $step));
+                if ($step === 1) {
+                    fclose($resources[0]);
+                }
+                if ($step === 2) {
+                    fclose($resources[1]);
+                }
+                $expected = implode(', ', [
+                    (string) $value,
+                    gettype($resources[0]),
+                    'NAN',
+                    gettype($resources[1]),
+                    'INF',
+                    '-INF',
+                    '-0',
+                ]);
+                foreach ($rules as $rule) {
+                    for ($i = 0; $i < 3; ++$i) {
+                        $result = $rule->validate($field, $context);
+                        self::assertInstanceOf(Violations::class, $result);
+                        self::assertSame(['values' => $expected], $result->items[0]->parameters);
+                        $retained[] = [$result->items[0], $expected];
+                    }
+                }
+            }
+
+            // Refreshing a rule's cache cannot modify a previous detached violation.
+            foreach ($retained as [$violation, $expected]) {
+                self::assertSame(['values' => $expected], $violation->parameters);
+            }
+        } finally {
+            foreach ($resources as $resource) {
+                if (is_resource($resource)) {
+                    fclose($resource);
+                }
+            }
+            ini_set('precision', (string) $originalPrecision);
+            ini_set('serialize_precision', (string) $originalSerializePrecision);
+        }
+    }
 }
