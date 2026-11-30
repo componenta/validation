@@ -23,6 +23,9 @@ final class CompositeValidationProvider implements ValidationProviderInterface
      */
     public function __construct(ValidationProviderInterface ...$providers)
     {
+        foreach ($providers as $provider) {
+            $this->assertNoCycle($provider);
+        }
         $this->providers = array_values($providers);
     }
 
@@ -46,6 +49,7 @@ final class CompositeValidationProvider implements ValidationProviderInterface
      */
     public function add(ValidationProviderInterface $provider): void
     {
+        $this->assertNoCycle($provider);
         $this->providers[] = $provider;
     }
 
@@ -56,6 +60,34 @@ final class CompositeValidationProvider implements ValidationProviderInterface
      */
     public function prepend(ValidationProviderInterface $provider): void
     {
+        $this->assertNoCycle($provider);
         array_unshift($this->providers, $provider);
+    }
+
+    /** Reject cycles among composite providers without restricting shared acyclic subchains. */
+    private function assertNoCycle(ValidationProviderInterface $provider): void
+    {
+        if (!$provider instanceof self) {
+            return;
+        }
+
+        $pending = [$provider];
+        $seen = [];
+        while ($pending !== []) {
+            $current = array_pop($pending);
+            if ($current === $this) {
+                throw new \InvalidArgumentException('Composite validation providers cannot contain cycles.');
+            }
+            $id = spl_object_id($current);
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            foreach ($current->providers as $child) {
+                if ($child instanceof self) {
+                    $pending[] = $child;
+                }
+            }
+        }
     }
 }

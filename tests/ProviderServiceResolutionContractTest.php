@@ -240,4 +240,40 @@ final class ProviderServiceResolutionContractTest extends TestCase
         $provider->register(ResolutionDto::class, ResolutionValidatorContract::class);
         return $provider;
     }
+
+    public function testCompositeProviderRejectsDirectAndIndirectCyclesAtomically(): void
+    {
+        $first = new CompositeValidationProvider();
+        $second = new CompositeValidationProvider($first);
+        $third = new CompositeValidationProvider($second);
+
+        foreach ([
+            static fn () => $first->add($first),
+            static fn () => $first->prepend($first),
+            static fn () => $first->add($third),
+            static fn () => $first->prepend($third),
+            static fn () => $first->__construct($third),
+        ] as $mutation) {
+            try {
+                $mutation();
+                self::fail('A recursive provider chain was accepted.');
+            } catch (\InvalidArgumentException $exception) {
+                self::assertSame('Composite validation providers cannot contain cycles.', $exception->getMessage());
+            }
+            self::assertNull($third->provide('unknown'));
+        }
+
+        $shared = new CompositeValidationProvider();
+        $left = new CompositeValidationProvider($shared);
+        $right = new CompositeValidationProvider($shared);
+        $root = new CompositeValidationProvider($left);
+        $root->prepend($right);
+        self::assertNull($root->provide('unknown'));
+        try {
+            $shared->add($root);
+            self::fail('A cycle through a shared subchain was accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertNull($root->provide('unknown'));
+        }
+    }
 }
