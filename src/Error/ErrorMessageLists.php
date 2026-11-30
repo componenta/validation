@@ -23,7 +23,7 @@ final class ErrorMessageLists
      */
     private static function append(ErrorMessageCollectorInterface $collector, array &$result, SplObjectStorage $active): void
     {
-        if ($active->contains($collector)) {
+        if ($active->offsetExists($collector)) {
             throw new InvalidArgumentException('An error collector cannot contain recursive collections.');
         }
         $active[$collector] = null;
