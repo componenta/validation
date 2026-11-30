@@ -12,10 +12,51 @@ use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Validator;
 use Componenta\Validation\ValidatorInterface;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
 
 final class MapProviderContractTest extends TestCase
 {
+    #[DataProvider('invalidMaps')]
+    public function testMalformedMapsAreRejectedBeforeAnyServiceResolution(array $map): void
+    {
+        $validators = $this->createMock(ValidatorFactoryInterface::class);
+        $validators->expects(self::never())->method('create');
+        $validators->expects(self::never())->method('createFrom');
+        self::assertFalse(MapValidationProvider::validMap($map));
+        $this->expectException(\InvalidArgumentException::class);
+        new MapValidationProvider($map, $validators, new RuleFactory());
+    }
+
+    public static function invalidMaps(): iterable
+    {
+        yield 'integer class key' => [[1 => 'required']];
+        yield 'empty class key' => [['' => 'required']];
+        yield 'only namespace separators' => [['\\' => 'required']];
+        yield 'case-insensitive duplicate' => [['Example\Dto' => [], '\EXAMPLE\DTO' => []]];
+        yield 'empty field path' => [['Example\Dto' => ['' => 'required']]];
+        yield 'nonstring field definition' => [['Example\Dto' => ['field' => true]]];
+        yield 'empty service' => [['Example\Dto' => ' ']];
+        yield 'nonstring service' => [['Example\Dto' => 42]];
+    }
+
+    public function testEmptyDefinitionAndInvalidServiceAreNotResolved(): void
+    {
+        $validators = $this->createMock(ValidatorFactoryInterface::class);
+        $validators->expects(self::never())->method('create');
+        $validators->expects(self::never())->method('createFrom');
+        $provider = new MapValidationProvider([
+            'Example\EmptyDto' => [],
+            'Example\ServiceDto' => \stdClass::class,
+        ], $validators, new RuleFactory());
+
+        self::assertFalse(MapValidationProvider::validMap(null));
+        self::assertNull($provider->provide('Example\EmptyDto'));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('must reference a class or interface implementing');
+        $provider->provide('Example\ServiceDto');
+    }
+
     public function testMapMissIsDelegatedToTheNextProviderWithoutReflection(): void
     {
         $container = new class implements ContainerInterface {
