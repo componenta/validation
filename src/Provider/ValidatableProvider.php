@@ -22,7 +22,11 @@ final readonly class ValidatableProvider implements ValidationProviderInterface
 
     public function provide(string $entryId): ?ValidatorInterface
     {
-        if (!is_subclass_of($entryId, ValidatableInterface::class)) {
+        // Interfaces and abstract factory methods are not executable entry
+        // points. Leave them to another provider (for example a service map).
+        if (!is_subclass_of($entryId, ValidatableInterface::class)
+            || !is_callable([$entryId, 'createValidator'])
+        ) {
             return null;
         }
 
