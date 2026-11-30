@@ -48,6 +48,38 @@ final class ValidatorFactoryTest extends TestCase
 
         self::assertSame($validator, $factory->create('validator.email'));
     }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidServices')]
+    public function testConfiguredServiceMustImplementValidatorContract(mixed $value): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::once())->method('get')->with('validator.email')->willReturn($value);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Validator service "validator.email" must implement ' . \Componenta\Validation\ValidatorInterface::class);
+        (new ValidatorFactory($container))->create('validator.email');
+    }
+
+    public static function invalidServices(): iterable
+    {
+        yield 'null' => [null];
+        yield 'scalar' => [true];
+        yield 'unrelated object' => [new \stdClass()];
+    }
+
+    public function testContainerFailureIsPropagatedUnchanged(): void
+    {
+        $failure = new \RuntimeException('Service failed.');
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::once())->method('get')->with('validator.email')->willThrowException($failure);
+        try {
+            (new ValidatorFactory($container))->create('validator.email');
+            self::fail('Container exception was swallowed.');
+        } catch (\RuntimeException $caught) {
+            self::assertSame($failure, $caught);
+        }
+    }
+
 }
 
 final class EmptyContainer implements ContainerInterface

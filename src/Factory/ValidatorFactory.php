@@ -22,7 +22,11 @@ final readonly class ValidatorFactory implements ValidatorFactoryInterface
 
     public function create(string $cls): ValidatorInterface
     {
-        return $this->container->get($cls);
+        $validator = $this->container->get($cls);
+        if (!$validator instanceof ValidatorInterface) {
+            throw new \InvalidArgumentException(sprintf('Validator service "%s" must implement %s.', $cls, ValidatorInterface::class));
+        }
+        return $validator;
     }
 
     public function createFrom(array $rules): Validator
