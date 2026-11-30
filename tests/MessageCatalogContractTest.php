@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Error\MessageNotFoundException;
+use Componenta\Validation\Error\MissingMessageParameterException;
+use Componenta\Validation\Error\MessageFormattingExceptionInterface;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Formatter\Dictionary;
@@ -82,17 +84,53 @@ final class MessageCatalogContractTest extends TestCase
     public function testFormattingReplacesOnlyCompletePlaceholderNames(): void
     {
         $formatter = new MessageFormatter(new Dictionary([
-            'en' => ['test' => ':min / :minimum / :min_2 / :min2 / :min / :unknown / :attribute'],
+            'en' => ['test' => ':min / :minimum / :min_2 / :min2 / :min / ::unknown / :attribute / :::min / ::::'],
         ]));
         $violation = new Violation(FieldPath::fromString('items.0.value'), 'test', [
             'min' => 3,
+            'minimum' => 10,
             'min_2' => ':min',
+            'min2' => 20,
         ]);
 
         self::assertSame(
-            '3 / :minimum / :min / :min2 / 3 / :unknown / items.0.value',
+            '3 / 10 / :min / 20 / 3 / :unknown / items.0.value / :3 / ::',
             $formatter->format($violation, 'en'),
         );
+    }
+
+    #[DataProvider('missingParameters')]
+    public function testMissingParameterIsAConfigurationError(string $template, array $parameters, string $missing): void
+    {
+        $formatter = new MessageFormatter(new Dictionary(['custom' => ['test' => $template]]));
+        $violation = new Violation(FieldPath::fromString('items.0.value'), 'test', $parameters);
+        try {
+            $formatter->format($violation, 'custom');
+            self::fail('Missing parameter was silently accepted.');
+        } catch (MissingMessageParameterException $exception) {
+            self::assertInstanceOf(MessageFormattingExceptionInterface::class, $exception);
+            self::assertSame('test', $exception->messageId);
+            self::assertSame('custom', $exception->locale);
+            self::assertSame($missing, $exception->parameter);
+        }
+    }
+
+    public static function missingParameters(): iterable
+    {
+        yield 'missing name is not a prefix' => [':minimum', ['min' => 3], 'minimum'];
+        yield 'numeric suffix' => [':min2', ['min' => 3], 'min2'];
+        yield 'case-sensitive identifier' => [':Min', ['min' => 3], 'Min'];
+        yield 'missing following escaped literal' => ['::ignored :missing', [], 'missing'];
+        yield 'earlier substitutions do not hide missing data' => [':value :missing', ['value' => null], 'missing'];
+    }
+
+    public function testExplicitAttributeAndEmptyFieldPathFormatting(): void
+    {
+        $formatter = new MessageFormatter(new Dictionary(['en' => ['test' => ':attribute']]));
+        $path = FieldPath::fromString('');
+        self::assertSame('attribute', $formatter->format(new Violation($path, 'test'), 'en'));
+        self::assertSame('Display label', $formatter->format(new Violation($path, 'test', ['attribute' => 'Display label']), 'en'));
+        self::assertSame('NULL', $formatter->format(new Violation($path, 'test', ['attribute' => null]), 'en'));
     }
 
     public function testFormattingPreservesDistinctScalarMeanings(): void
@@ -216,6 +254,9 @@ final class MessageCatalogContractTest extends TestCase
                 $formatter->format(new Violation($path, $id), $locale);
                 self::fail('Missing dictionary entry was silently accepted.');
             } catch (MessageNotFoundException $e) {
+                self::assertInstanceOf(MessageFormattingExceptionInterface::class, $e);
+                self::assertSame($id, $e->messageId);
+                self::assertSame($locale, $e->locale);
                 self::assertSame(sprintf('Message "%s" not found for locale "%s"', $id, $locale), $e->getMessage());
             }
         }

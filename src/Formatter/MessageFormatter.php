@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Componenta\Validation\Formatter;
 
 use Componenta\Validation\Error\MessageNotFoundException;
+use Componenta\Validation\Error\MissingMessageParameterException;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Error\Violations;
 
-/** Immutable configured message dictionary with lazy formatting at the error boundary. */
+/** Formats detached violations using an explicitly selected message dictionary and locale. */
 final readonly class MessageFormatter implements MessageFormatterInterface
 {
     public function __construct(private DictionaryInterface $dictionary) {}
@@ -24,23 +25,22 @@ final readonly class MessageFormatter implements MessageFormatterInterface
         $messageId = $violation->messageId;
         $template = $this->dictionary->find($messageId, $locale);
         if ($template === null) {
-            throw new MessageNotFoundException(sprintf(
-                'Message "%s" not found for locale "%s"',
-                $messageId,
-                $locale,
-            ));
+            throw new MessageNotFoundException($messageId, $locale);
         }
 
         $placeholders = $violation->parameters + [
             'attribute' => $violation->path->value === '' ? 'attribute' : $violation->path->value,
         ];
-        // Match a complete identifier rather than replacing arbitrary prefixes.
-        // Leave unknown placeholders intact and never interpret replacement text.
+        // A doubled colon is a literal colon. Match complete identifiers and
+        // never interpret replacement text as another template.
         return preg_replace_callback(
-            '/:([a-zA-Z_][a-zA-Z_0-9]*)/',
-            static function (array $match) use ($placeholders): string {
+            '/::|:([a-zA-Z_][a-zA-Z_0-9]*)/',
+            static function (array $match) use ($placeholders, $messageId, $locale): string {
+                if ($match[0] === '::') {
+                    return ':';
+                }
                 if (!array_key_exists($match[1], $placeholders)) {
-                    return $match[0];
+                    throw new MissingMessageParameterException($messageId, $locale, $match[1]);
                 }
 
                 return match ($placeholders[$match[1]]) {

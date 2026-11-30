@@ -17,6 +17,7 @@ use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class DetachedErrorContractTest extends TestCase
 {
@@ -79,6 +80,25 @@ final class DetachedErrorContractTest extends TestCase
         self::assertStringNotContainsString('private', serialize($result));
         self::assertSame('custom:field:custom.unregistered', $formatter->format($result->items[0], 'custom'));
         self::assertSame([[$result->items[0], 'custom']], $formatter->calls);
+    }
+
+    #[DataProvider('invalidParameterNames')]
+    public function testViolationRejectsParameterNamesThatCannotBeUsedInTemplates(string|int $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new Violation(FieldPath::fromString('name'), 'test.failure', [$name => 'value']);
+    }
+
+    public static function invalidParameterNames(): iterable
+    {
+        yield [0];
+        yield [''];
+        yield ['2start'];
+        yield ['some-name'];
+        yield ['some.name'];
+        yield [':min'];
+        yield ["end\n"];
+        yield ['имя'];
     }
 
     public function testViolationRejectsObjectParametersAndDetachesScalarReferences(): void

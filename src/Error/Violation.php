@@ -24,8 +24,9 @@ final readonly class Violation
         }
         $owned = [];
         foreach ($parameters as $name => $value) {
-            if (!is_string($name) || $name === '' || (!is_scalar($value) && $value !== null)) {
-                throw new InvalidArgumentException('Violation parameters must be named scalar values or null.');
+            if (!is_string($name) || preg_match('/\A[a-zA-Z_][a-zA-Z_0-9]*\z/', $name) !== 1
+                || (!is_scalar($value) && $value !== null)) {
+                throw new InvalidArgumentException('Violation parameters must have identifier names and scalar or null values.');
             }
             $owned[$name] = $value;
         }
