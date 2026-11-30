@@ -70,4 +70,29 @@ final class UuidRuleContractTest extends TestCase
         yield [[4, true]];
         yield [[4, false, true]];
     }
+
+    public function testFactoryDefaultsDoNotOptIntoNilOrMaxUuid(): void
+    {
+        $factory = new RuleFactory();
+        foreach ([
+            $factory->createRule('uuid'),
+            $factory->createNamed('uuid'),
+            $factory->createRule('uuid(null,true)'),
+            $factory->createNamed('uuid', [null, true]),
+            $factory->createRule('uuid(null,false,true)'),
+            $factory->createNamed('uuid', [null, false, true]),
+        ] as $index => $rule) {
+            $nil = $index === 2 || $index === 3;
+            $max = $index === 4 || $index === 5;
+            $validator = new Validator(['id' => $rule]);
+            foreach ([
+                ['550e8400-e29b-41d4-a716-446655440000', true],
+                ['00000000-0000-0000-0000-000000000000', $nil],
+                ['ffffffff-ffff-ffff-ffff-ffffffffffff', $max],
+            ] as [$value, $expected]) {
+                self::assertSame($expected, $rule($value));
+                self::assertSame($expected, $validator->validate(['id' => $value]) === true);
+            }
+        }
+    }
 }

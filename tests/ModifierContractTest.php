@@ -181,4 +181,36 @@ final class ModifierContractTest extends TestCase
             ['items.a\\.b', ['items', 'a.b'], 'custom.rejected', []],
         ], RuleHarness::metadata($result));
     }
+
+    public function testOneOfRetainsTheFirstFailedBranchOnlyWhenAllAlternativesFailInStopFirstMode(): void
+    {
+        $path = FieldPath::fromString('value');
+        $field = FieldValue::present($path, 'invalid');
+        $first = new Violations(
+            new \Componenta\Validation\Error\Violation($path, 'custom.first.a'),
+            new \Componenta\Validation\Error\Violation($path, 'custom.first.b'),
+        );
+        $second = new Violations(new \Componenta\Validation\Error\Violation($path, 'custom.second'));
+        $calls = [];
+        $rule = new OneOf(
+            new \Componenta\Validation\Rule\Callback(static function () use (&$calls, $first): Violations {
+                $calls[] = 'first';
+                return $first;
+            }),
+            new \Componenta\Validation\Rule\Callback(static function () use (&$calls, $second): Violations {
+                $calls[] = 'second';
+                return $second;
+            }),
+        );
+
+        $result = $rule->validate($field, new RuleContext(stopOnFirstFailure: true));
+        self::assertSame(['first', 'second'], $calls);
+        self::assertSame($first, $result);
+
+        $calls = [];
+        $result = $rule->validate($field, new RuleContext());
+        self::assertSame(['first', 'second'], $calls);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame([...$first->items, ...$second->items], $result->items);
+    }
 }

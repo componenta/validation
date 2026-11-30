@@ -55,6 +55,11 @@ final class ValuePresenceContractTest extends TestCase
         yield 'zero width space' => ["\u{200B}", true];
         yield 'BOM' => ["\u{FEFF}", true];
         yield 'invalid UTF-8' => ["\xC2", true];
+        yield 'truncated U+1680 prefix' => ["\xE1", true];
+        yield 'truncated U+2000 prefix' => ["\xE2", true];
+        yield 'truncated U+3000 prefix' => ["\xE3", true];
+        yield 'non-whitespace three-byte sequence' => ["\u{200E}", true];
+        yield 'truncated after whitespace' => [" \u{2003}\xE3", true];
         yield 'invalid UTF-8 after whitespace' => [" \u{00A0}\xFF", true];
         yield 'non-whitespace ASCII control' => ["\x01", true];
     }

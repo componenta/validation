@@ -294,6 +294,34 @@ final class TraversalContractTest extends TestCase
         ], $missing);
     }
 
+    #[DataProvider('collectorModes')]
+    public function testCachedCommonKeysMustBePresentInEveryParentNotOnlyTheLast(bool $external): void
+    {
+        $required = new Required();
+        $rules = self::collector([
+            'rows.*.a' => $required,
+            'rows.*.b' => $required,
+            'rows.*.c' => $required,
+        ], $external);
+        // Keep a present in every row, but b and c absent from different
+        // earlier rows. A fully populated last row must not hide either.
+        $data = ['rows' => [
+            'first' => ['a' => 1, 'c' => 3],
+            'second' => ['a' => 1, 'b' => 2],
+            'last' => ['a' => 1, 'b' => 2, 'c' => 3],
+        ]];
+        $missing = [];
+        foreach ((new Walker())->walk($data, $rules, new ValidationBudget()) as $target) {
+            if (!$target->present) {
+                $missing[] = [$target->path, $target->rule];
+            }
+        }
+        self::assertSame([
+            ['rows.first.b', $required],
+            ['rows.second.c', $required],
+        ], $missing);
+    }
+
     /** @param array<array-key, RuleInterface> $patterns */
     private static function collector(array $patterns, bool $external): RuleCollectorInterface
     {
