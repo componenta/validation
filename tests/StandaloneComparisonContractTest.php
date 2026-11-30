@@ -167,4 +167,76 @@ final class StandaloneComparisonContractTest extends TestCase
         self::assertTrue((new NotEquals('other'))->validate($field, $context));
         self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, (new Confirmed('other'))->validate($field, $context));
     }
+
+    #[DataProvider('objectComparisons')]
+    #[RunInSeparateProcess]
+    public function testLooseObjectComparisonPropagatesNativeRecursionErrors(string $name, bool $contextual): void
+    {
+        $left = new \stdClass();
+        $left->self = $left;
+        $right = new \stdClass();
+        $right->self = $right;
+
+        // Native object comparison, unlike strict identity, may descend into
+        // borrowed object state. Establish the engine's behavior independently.
+        try {
+            $left == $right;
+            self::fail('Native comparison unexpectedly accepted a recursive dependency.');
+        } catch (\Error $native) {
+            $this->expectException($native::class);
+            $this->expectExceptionMessage($native->getMessage());
+        }
+
+        $rule = match ($name) {
+            'equals' => new Equals('other', strict: false),
+            'not_equals' => new NotEquals('other', strict: false),
+            'in' => new In([$right], strict: false),
+            'not_in' => new NotIn([$right], strict: false),
+            'distinct' => new Distinct(strict: false),
+        };
+        $value = $name === 'distinct' ? [$left, $right] : $left;
+        if ($contextual) {
+            (new \Componenta\Validation\Validator(['value' => $rule]))->validate(['value' => $value, 'other' => $right]);
+        } elseif ($name === 'equals' || $name === 'not_equals') {
+            $rule($value, $right);
+        } else {
+            $rule($value);
+        }
+    }
+
+    public static function objectComparisons(): iterable
+    {
+        foreach (['equals', 'not_equals', 'in', 'not_in', 'distinct'] as $name) {
+            yield $name . ' standalone' => [$name, false];
+            yield $name . ' contextual' => [$name, true];
+        }
+    }
+
+    public function testStrictComparisonKeepsRecursiveBorrowedObjectIdentity(): void
+    {
+        $left = new \stdClass();
+        $left->self = $left;
+        $right = new \stdClass();
+        $right->self = $right;
+        $path = FieldPath::fromString('value');
+        $context = new RuleContext(['other' => $left]);
+
+        foreach ([
+            [new Equals('other'), $left, true],
+            [new Equals('other'), $right, false],
+            [new NotEquals('other'), $right, true],
+            [new Confirmed('other'), $left, true],
+            [new In([$left]), $right, false],
+            [new NotIn([$left]), $right, true],
+            [new Distinct(), [$left, $right], true],
+            [new Distinct(), [$left, $left], false],
+        ] as [$rule, $value, $expected]) {
+            $standalone = match (true) {
+                $rule instanceof Equals, $rule instanceof NotEquals, $rule instanceof Confirmed => $rule($value, $left),
+                default => $rule($value),
+            };
+            self::assertSame($expected, $standalone);
+            self::assertSame($expected, $rule->validate(FieldValue::present($path, $value), $context) === true);
+        }
+    }
 }
