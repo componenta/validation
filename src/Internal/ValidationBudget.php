@@ -17,6 +17,7 @@ final class ValidationBudget
     private int $evaluations = 0;
     private int $lookups = 0;
     private int $comparisons = 0;
+    private int $divisibilityWork = 0;
 
     public function __construct(private readonly ValidationLimits $limits = new ValidationLimits()) {}
 
@@ -81,6 +82,33 @@ final class ValidationBudget
     public function comparePair(): void
     {
         self::consume($this->comparisons, 1, $this->limits->maxPairwiseComparisons, 'maxPairwiseComparisons');
+    }
+
+    /** Conservative work estimate for exact decimal divisibility, not a precision limit. */
+    public function divisibility(#[\SensitiveParameter] mixed $value, int|float|string $divisor): void
+    {
+        $limit = $this->limits->maxDivisibilityWork;
+        if ($limit === null || (is_int($value) && is_int($divisor))
+            || (!is_int($value) && !is_float($value) && !is_string($value))
+            || (is_float($value) && !is_finite($value))) {
+            return;
+        }
+
+        $left = self::numericWidth($value);
+        $right = self::numericWidth($divisor);
+        // Long division and divisor preparation can scale with both widths.
+        // Check the product before multiplication to avoid native overflow.
+        $remaining = intdiv($limit - $this->divisibilityWork, $right);
+        if ($right > $remaining || $left > $remaining - $right) {
+            throw new ValidationLimitExceeded('maxDivisibilityWork');
+        }
+        $this->divisibilityWork += ($left + $right) * $right;
+    }
+
+    private static function numericWidth(int|float|string $value): int
+    {
+        // Binary64 shortest-round-trip decimal text fits within this bound.
+        return is_float($value) ? 32 : max(1, strlen((string) $value));
     }
 
     public function checkViolations(int $count): void

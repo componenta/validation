@@ -19,6 +19,7 @@ final readonly class ValidationLimits
         public ?int $maxViolations = 10000,
         public ?int $maxRecordLookups = 1000,
         public ?int $maxPairwiseComparisons = 1000000,
+        public ?int $maxDivisibilityWork = 16777216,
     ) {
         foreach (get_object_vars($this) as $name => $limit) {
             if ($limit !== null && $limit < 0) {

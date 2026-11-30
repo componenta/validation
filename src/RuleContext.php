@@ -137,6 +137,12 @@ final class RuleContext
         $this->budget->comparePair();
     }
 
+    /** @internal Bound potentially expensive exact decimal arithmetic. */
+    public function beforeDivisibility(#[\SensitiveParameter] mixed $value, int|float|string $divisor): void
+    {
+        $this->budget->divisibility($value, $divisor);
+    }
+
     /** @internal Traversal shares the per-execution budget. */
     public function visitTarget(string $path): void
     {

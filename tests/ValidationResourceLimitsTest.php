@@ -13,6 +13,7 @@ use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\ArrayOf;
 use Componenta\Validation\Rule\Exists;
 use Componenta\Validation\Rule\OneOf;
+use Componenta\Validation\Rule\MultipleOf;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
@@ -253,6 +254,44 @@ final class ValidationResourceLimitsTest extends TestCase
         $this->assertExceeded('maxViolations', fn () => $separate->validate(['x' => '', 'y' => '']));
         self::assertCount(1, $separate->validate(['x' => '', 'y' => ''], Context::stopOnFirstFailure()));
         self::assertCount(2, $separate->withLimits(new ValidationLimits(maxViolations: 2))->validate(['x' => '', 'y' => '']));
+    }
+
+    public function testExactDivisibilityConsumesAnInclusiveSharedWorkBudget(): void
+    {
+        $rule = new MultipleOf('3');
+        $validator = new Validator(['a' => $rule, 'b' => $rule], limits: new ValidationLimits(maxDivisibilityWork: 6));
+        self::assertTrue($validator->validate(['a' => '12', 'b' => '15']));
+        $this->assertExceeded('maxDivisibilityWork', fn () =>
+            $validator->withLimits(new ValidationLimits(maxDivisibilityWork: 5))->validate(['a' => '12', 'b' => '15']));
+        self::assertTrue($validator->validate(['a' => '12', 'b' => '15']));
+
+        $decimal = new Validator(['x' => new MultipleOf('0.1')], limits: new ValidationLimits(maxDivisibilityWork: 18));
+        self::assertTrue($decimal->validate(['x' => '0.3']));
+        $this->assertExceeded('maxDivisibilityWork', fn () => $decimal->validate(['x' => '0.31']));
+        $result = $decimal->withLimits(new ValidationLimits(maxDivisibilityWork: null))->validate(['x' => '0.31']);
+        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $result);
+    }
+
+    public function testDivisibilityBudgetCannotTurnUnevaluatedAlternativesIntoSuccess(): void
+    {
+        $rule = new OneOf(new MultipleOf('3'), new Required());
+        $validator = new Validator(['x' => $rule], limits: new ValidationLimits(maxDivisibilityWork: 2));
+        $this->assertExceeded('maxDivisibilityWork', fn () => $validator->validate(['x' => '12']));
+    }
+
+    public function testIntegerFastPathAndUnsupportedOperandsDoNotSpendDecimalWork(): void
+    {
+        $validator = new Validator(['x' => new MultipleOf(3)], limits: new ValidationLimits(maxDivisibilityWork: 0));
+        self::assertTrue($validator->validate(['x' => 12]));
+        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $validator->validate(['x' => true]));
+        self::assertInstanceOf(\Componenta\Validation\Error\ErrorMessageCollectorInterface::class, $validator->validate(['x' => 4]));
+        $this->assertExceeded('maxDivisibilityWork', fn () => $validator->validate(['x' => '12']));
+    }
+
+    public function testConfiguredDivisorPreparationIsAlsoBoundedInStandaloneChecks(): void
+    {
+        $rule = new MultipleOf(str_repeat('7', 4097));
+        $this->assertExceeded('maxDivisibilityWork', fn () => $rule('1'));
     }
 
     public function testLookupBudgetIsSharedAcrossDifferentRulesAndCheckedBeforeIo(): void

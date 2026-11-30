@@ -82,3 +82,5 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 - MIME allowlists now compare concrete type/subtype names case-insensitively. Wildcard entries are configuration errors; enumerate the permitted concrete types explicitly.
 
 - Validation executions now use finite configurable resource limits. `Validator::withLimits()` adjusts the immutable policy; exceeding a limit throws `ValidationLimitExceeded` rather than returning a partial successful result. Custom composites should use `RuleContext::evaluate()` for child rules. See the README for the defaults and scope.
+
+- Exact decimal divisibility now has a configurable cumulative `maxDivisibilityWork` budget. Exhaustion is reported separately from a mathematical non-match.
