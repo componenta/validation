@@ -159,4 +159,28 @@ final class RuleFactoryTest extends TestCase
         self::assertSame($required, $rules['name']);
         self::assertInstanceOf(Email::class, $rules['email']);
     }
+
+    public function testUnavailableServicesHaveActionableDiagnosticsWithoutRegisteringRules(): void
+    {
+        $factory = new RuleFactory();
+        foreach ([
+            ['password', [], 'The password rule requires a configured password validator.'],
+            ['mime_type', ['text/plain'], 'The mime_type rule requires a configured MIME detector.'],
+        ] as [$name, $arguments, $message]) {
+            self::assertFalse($factory->has($name));
+            $definition = $arguments === [] ? $name : $name . ':' . implode(',', $arguments);
+            foreach ([
+                static fn () => $factory->createRule($definition),
+                static fn () => $factory->createNamed($name, $arguments),
+            ] as $create) {
+                try {
+                    $create();
+                    self::fail('Unavailable rule was constructed: ' . $name);
+                } catch (\InvalidArgumentException $e) {
+                    self::assertSame($message, $e->getMessage());
+                }
+            }
+        }
+    }
+
 }

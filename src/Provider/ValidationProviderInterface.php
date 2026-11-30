@@ -15,6 +15,9 @@ interface ValidationProviderInterface
     /**
      * Create validator for given identifier.
      *
+     * Identifiers are trusted application configuration, not raw request values.
+     * Providers may autoload classes, resolve services or invoke static factories.
+     *
      * @param string $entryId Identifier (typically fully qualified class name)
      * @return ValidatorInterface|null Validator instance or null if not found
      */

@@ -60,7 +60,7 @@ Database, MIME and modern password policy services are optional. The default DI 
 
 All other bundled rules remain available without these services. A manually created `RuleFactory` accepts the same dependencies as nullable constructor arguments.
 
-The `email` and `phone` rules delegate raw-string checks to `componenta/email` and `componenta/phone`. Validation retains mixed-input type checks, field paths and localized errors. No normalization or value-object construction is performed. For `phone`, the optional region remains both the parsing hint and the required detected region; omitting it requires parsing without a regional hint.
+The `email` and `phone` rules delegate raw-string checks to `componenta/email` and `componenta/phone`. Validation retains mixed-input type checks, field paths and localized errors. No normalization or value-object construction is performed. Syntax validation does not make an address safe for shell arguments, raw headers or HTML; use a mail transport with structured addresses and context-appropriate escaping. For `phone`, the optional region remains both the parsing hint and the required detected region; omitting it requires parsing without a regional hint.
 
 ## Password validation
 
@@ -94,6 +94,8 @@ Limits are inclusive; null explicitly disables an individual limit. Exceeding on
 PCRE backtracking, recursion and JIT stack exhaustion also abort via `ValidationLimitExceeded` (`pcre.backtrack`, `pcre.recursion`, `pcre.jitStack`). Both positive and negative regex rules preserve this exception: an interrupted match cannot be interpreted as a successful non-match.
 
 Use `sequential(string,length(1,255),email,unique("users","email"))` to avoid invoking expensive rules on malformed input. Pipes intentionally retain all failures. A parent count failure does not automatically suppress separately declared wildcard child rules; guard collection size first or compose with `sequential(count(null,100),arrayof(...))` (replace the ellipsis with a real child rule).
+
+Provider entry IDs, rule declarations and lookup identifiers must come from trusted application configuration. For public selectors, map explicitly allowed values to known validators. Validation does not sanitize data or construct a safe DTO; unknown fields are skipped by default. Extract only fields permitted by the application schema. Escape formatted messages for their output context. `SKIP_MISSING_RULES=false` reports an unconfigured field as a `LogicException`, not a normal input violation.
 
 ## Field paths and missing values
 

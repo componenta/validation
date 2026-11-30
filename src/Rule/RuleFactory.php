@@ -254,7 +254,7 @@ final class RuleFactory implements RuleFactoryInterface
         $name = self::normalizeName($colon === false ? $definition : substr($definition, 0, $colon));
         $factory = $this->resolveFactory($name);
         if ($factory === null) {
-            throw new InvalidArgumentException(sprintf('Unknown rule: "%s"', $name));
+            throw $this->unavailableRule($name, quoted: true);
         }
 
         $canonical = $this->resolveName($name);
@@ -292,7 +292,7 @@ final class RuleFactory implements RuleFactoryInterface
     public function createNamed(string $name, array $arguments = []): RuleInterface
     {
         $name = self::normalizeName($name);
-        $factory = $this->resolveFactory($name) ?? throw new InvalidArgumentException('Unknown rule: ' . $name);
+        $factory = $this->resolveFactory($name) ?? throw $this->unavailableRule($name);
         if (!array_is_list($arguments)) {
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
         }
@@ -300,6 +300,15 @@ final class RuleFactory implements RuleFactoryInterface
             $arguments = RuleArguments::normalize($this->resolveName($name), $arguments);
         }
         return $factory($arguments);
+    }
+
+    private function unavailableRule(string $name, bool $quoted = false): InvalidArgumentException
+    {
+        return new InvalidArgumentException(match ($name) {
+            'password' => 'The password rule requires a configured password validator.',
+            'mime_type' => 'The mime_type rule requires a configured MIME detector.',
+            default => $quoted ? sprintf('Unknown rule: "%s"', $name) : 'Unknown rule: ' . $name,
+        });
     }
 
     private static function normalizeName(string $name): string
