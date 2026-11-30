@@ -182,6 +182,31 @@ final class MessageCatalogContractTest extends TestCase
         }
     }
 
+    public function testFormattingAResultPreservesEveryMessageAndGroupsByFirstPathAppearance(): void
+    {
+        $formatter = new MessageFormatter(new Dictionary([
+            'en' => ['a' => 'First :attribute', 'b' => 'Second :attribute', 'c' => 'Third :attribute'],
+            'ru' => ['a' => 'Первое :attribute', 'b' => 'Второе :attribute', 'c' => 'Третье :attribute'],
+        ]));
+        $zero = FieldPath::fromString('0');
+        $other = FieldPath::fromString('items.0.a\\.b');
+        $result = new \Componenta\Validation\Error\Violations(
+            new Violation($zero, 'a'),
+            new Violation($other, 'b'),
+            new Violation($zero, 'c'),
+            new Violation($zero, 'a'),
+        );
+        self::assertSame([
+            0 => ['First 0', 'Third 0', 'First 0'],
+            'items.0.a\\.b' => ['Second items.0.a\\.b'],
+        ], $formatter->formatAll($result, 'en'));
+        self::assertSame([
+            0 => ['Первое 0', 'Третье 0', 'Первое 0'],
+            'items.0.a\\.b' => ['Второе items.0.a\\.b'],
+        ], $formatter->formatAll($result, 'ru'));
+        self::assertSame(['a', 'b', 'c', 'a'], array_map(static fn (Violation $v) => $v->messageId, $result->items));
+    }
+
     public function testMissingMessageAndLocaleDoNotSilentlyFallback(): void
     {
         $formatter = new MessageFormatter(new Dictionary(['en' => ['test.message' => 'ok'], 'ru' => []]));

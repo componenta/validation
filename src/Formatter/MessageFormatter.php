@@ -6,6 +6,7 @@ namespace Componenta\Validation\Formatter;
 
 use Componenta\Validation\Error\MessageNotFoundException;
 use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Error\Violations;
 
 /** Immutable configured message dictionary with lazy formatting at the error boundary. */
 final readonly class MessageFormatter implements MessageFormatterInterface
@@ -51,5 +52,18 @@ final readonly class MessageFormatter implements MessageFormatterInterface
             },
             $template,
         ) ?? throw new \RuntimeException('Unable to format validation message.');
+    }
+
+    /**
+     * Format in evaluation order and group by canonical field path.
+     * @return array<array-key, non-empty-list<string>>
+     */
+    public function formatAll(Violations $violations, string $locale): array
+    {
+        $messages = [];
+        foreach ($violations as $violation) {
+            $messages[$violation->path->value][] = $this->format($violation, $locale);
+        }
+        return $messages;
     }
 }
