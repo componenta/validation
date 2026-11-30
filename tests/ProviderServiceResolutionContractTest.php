@@ -6,6 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Attribute;
 use Componenta\Validation\Attribute\ValidatedBy;
+use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Provider\CompositeValidationProvider;
 use Componenta\Validation\Provider\MappedValidationProvider;
 use Componenta\Validation\Provider\ValidatedByProvider;
@@ -33,6 +34,22 @@ final class ResolutionInvalidDto {}
 #[ValidatedBy(ResolutionValidatorContract::class)]
 #[ResolutionAttribute(ResolutionValidatorContract::class)]
 final class ResolutionDuplicateDto {}
+
+#[ValidatedBy(ResolutionValidatorContract::class)]
+final class ResolutionConflictingDto
+{
+    #[Required]
+    public string $value;
+}
+
+class ResolutionPrivateParentDto
+{
+    #[Required]
+    private string $value;
+}
+
+#[ResolutionAttribute(ResolutionValidatorContract::class)]
+final class ResolutionConflictingInheritedDto extends ResolutionPrivateParentDto {}
 
 final class ProviderServiceResolutionContractTest extends TestCase
 {
@@ -98,6 +115,8 @@ final class ProviderServiceResolutionContractTest extends TestCase
     {
         yield [ResolutionInvalidDto::class, 'must reference a class or interface implementing'];
         yield [ResolutionDuplicateDto::class, 'declares #[ValidatedBy] more than once'];
+        yield [ResolutionConflictingDto::class, 'cannot combine #[ValidatedBy] with property validation attributes'];
+        yield [ResolutionConflictingInheritedDto::class, 'cannot combine #[ValidatedBy] with property validation attributes'];
     }
 
     #[DataProvider('invalidMappings')]

@@ -6,7 +6,6 @@ namespace Componenta\Validation\Factory;
 use Componenta\Validation\Attribute\Field;
 use Componenta\Validation\Attribute\RuleAttribute;
 use Componenta\Validation\Attribute\Validate;
-use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Internal\AttributeMetadata;
 use Componenta\Validation\Rule\RuleComposer;
 use Componenta\Validation\Rule\RuleFactoryInterface;
@@ -31,22 +30,8 @@ final readonly class AttributeValidatorFactory
      */
     public function create(ReflectionClass $class, array $metadata): ?ValidatorInterface
     {
-        $validatedBy = $metadata['validated_by'];
-        if (count($validatedBy) > 1) {
-            throw new InvalidArgumentException(sprintf('Class "%s" declares #[ValidatedBy] more than once.', $class->getName()));
-        }
-        if ($validatedBy !== []) {
-            if ($metadata['properties'] !== [] || $metadata['inherited_private'] !== []) {
-                throw new InvalidArgumentException(sprintf(
-                    'Class "%s" cannot combine #[ValidatedBy] with property validation attributes.', $class->getName(),
-                ));
-            }
-
-            /** @var ValidatedBy $attribute */
-            $attribute = $class->getAttributes()[$validatedBy[0]]->newInstance();
-            $service = $attribute->validator;
-            self::assertService($service, $class->getName());
-
+        $service = AttributeMetadata::delegatedService($class, $metadata);
+        if ($service !== null) {
             return $this->validators->create($service);
         }
 
@@ -112,16 +97,6 @@ final readonly class AttributeValidatorFactory
         }
         foreach ($metadata['inherited_private'] as $entry) {
             yield [new ReflectionProperty($entry['class'], $entry['name']), $entry['locations']];
-        }
-    }
-
-    private static function assertService(string $service, string $entry): void
-    {
-        if (!is_a($service, ValidatorInterface::class, true)) {
-            throw new InvalidArgumentException(sprintf(
-                '#[ValidatedBy] on "%s" must reference a class or interface implementing %s; got "%s".',
-                $entry, ValidatorInterface::class, $service,
-            ));
         }
     }
 }

@@ -8,18 +8,21 @@ use Componenta\Validation\Attribute\RuleAttribute;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\ValidatorInterface;
+use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionProperty;
 
 /**
- * @internal Native attribute locations, never evaluated arguments or rule instances.
+ * @internal Native attribute discovery and explicit resolution of delegated validator declarations.
  * @phpstan-type PropertyMetadata array{rules: list<int>, validate: list<int>, attributes: list<int>, field: list<int>}
  * @phpstan-type PrivatePropertyMetadata array{class: class-string, name: string, locations: PropertyMetadata}
  * @phpstan-type Metadata array{properties: array<string, PropertyMetadata>, inherited_private: list<PrivatePropertyMetadata>, validated_by: list<int>, complete: bool}
  */
 final class AttributeMetadata
 {
-    /** @param ReflectionClass<object> $class
+    /** Inspect locations without evaluating arguments or constructing rule instances.
+     *  @param ReflectionClass<object> $class
      *  @return Metadata
      */
     public static function inspect(ReflectionClass $class): array
@@ -72,6 +75,41 @@ final class AttributeMetadata
             'validated_by' => $validatedBy,
             'complete' => $complete,
         ];
+    }
+
+    /**
+     * Resolve only an explicitly declared validator service.
+     * Both native providers must enforce the same conflict policy.
+     *
+     * @param ReflectionClass<object> $class
+     * @param Metadata $metadata
+     * @return class-string<ValidatorInterface>|null
+     */
+    public static function delegatedService(ReflectionClass $class, array $metadata): ?string
+    {
+        $positions = $metadata['validated_by'];
+        if ($positions === []) {
+            return null;
+        }
+        if (count($positions) !== 1) {
+            throw new InvalidArgumentException(sprintf('Class "%s" declares #[ValidatedBy] more than once.', $class->getName()));
+        }
+        if ($metadata['properties'] !== [] || $metadata['inherited_private'] !== []) {
+            throw new InvalidArgumentException(sprintf(
+                'Class "%s" cannot combine #[ValidatedBy] with property validation attributes.', $class->getName(),
+            ));
+        }
+
+        /** @var ValidatedBy $attribute */
+        $attribute = $class->getAttributes()[$positions[0]]->newInstance();
+        $service = $attribute->validator;
+        if (!is_a($service, ValidatorInterface::class, true)) {
+            throw new InvalidArgumentException(sprintf(
+                '#[ValidatedBy] on "%s" must reference a class or interface implementing %s; got "%s".',
+                $class->getName(), ValidatorInterface::class, $service,
+            ));
+        }
+        return $service;
     }
 
     /** @return PropertyMetadata */

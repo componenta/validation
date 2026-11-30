@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Provider;
 
-use Componenta\Validation\Attribute\ValidatedBy;
+use Componenta\Validation\Internal\AttributeMetadata;
 use Componenta\Validation\ValidatorInterface;
 use Psr\Container\ContainerInterface;
-use ReflectionAttribute;
 use ReflectionClass;
 
 /**
@@ -31,7 +30,8 @@ final readonly class ValidatedByProvider implements ValidationProviderInterface
             return null;
         }
 
-        $validatorClass = $this->scanValidatedByAttribute($entryId);
+        $class = new ReflectionClass($entryId);
+        $validatorClass = AttributeMetadata::delegatedService($class, AttributeMetadata::inspect($class));
 
         if ($validatorClass === null) {
             return null;
@@ -42,36 +42,5 @@ final readonly class ValidatedByProvider implements ValidationProviderInterface
             throw new \InvalidArgumentException(sprintf('Validator service "%s" must implement %s.', $validatorClass, ValidatorInterface::class));
         }
         return $validator;
-    }
-
-    /**
-     * Scan class for ValidatedBy attribute and extract validator class.
-     *
-     * @param class-string $className Class name to scan
-     * @return class-string<ValidatorInterface>|null Validator class or null
-     */
-    private function scanValidatedByAttribute(string $className): ?string
-    {
-        $reflection = new ReflectionClass($className);
-        $attributes = $reflection->getAttributes(ValidatedBy::class, ReflectionAttribute::IS_INSTANCEOF);
-
-        if ($attributes === []) {
-            return null;
-        }
-
-        if (count($attributes) !== 1) {
-            throw new \InvalidArgumentException(sprintf('Class "%s" declares #[ValidatedBy] more than once.', $className));
-        }
-
-        /** @var ValidatedBy $validatedBy */
-        $validatedBy = $attributes[0]->newInstance();
-        if (!is_a($validatedBy->validator, ValidatorInterface::class, true)) {
-            throw new \InvalidArgumentException(sprintf(
-                '#[ValidatedBy] on "%s" must reference a class or interface implementing %s; got "%s".',
-                $className, ValidatorInterface::class, $validatedBy->validator,
-            ));
-        }
-
-        return $validatedBy->validator;
     }
 }
