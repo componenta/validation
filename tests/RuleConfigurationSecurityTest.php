@@ -13,7 +13,7 @@ use Componenta\Validation\Rule\RuleFactory;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
+use Componenta\Validation\Exception\ValidationLimitExceeded;
 
 final class RuleConfigurationSecurityTest extends TestCase
 {
@@ -74,7 +74,8 @@ final class RuleConfigurationSecurityTest extends TestCase
 
         // PCRE's per-pattern limit is deterministic and does not modify global INI state.
         $limited = new Regex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
-        $this->expectException(RuntimeException::class);
+        $this->expectException(ValidationLimitExceeded::class);
+        $this->expectExceptionMessage('Validation resource limit exceeded: pcre.backtrack.');
         RuleHarness::validate($limited, str_repeat('a', 64) . '!', new Context());
     }
 }

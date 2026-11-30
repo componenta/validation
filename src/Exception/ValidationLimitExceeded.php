@@ -7,7 +7,7 @@ namespace Componenta\Validation\Exception;
 use RuntimeException;
 
 /** Validation could not complete within the configured resource budget. */
-final class ValidationLimitExceeded extends RuntimeException
+final class ValidationLimitExceeded extends RuntimeException implements ValidationLimitExceededInterface
 {
     public function __construct(public readonly string $limit)
     {

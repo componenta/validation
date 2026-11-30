@@ -91,6 +91,8 @@ Each `Validator::validate()` has an independent budget. Override the immutable p
 Limits are inclusive; null explicitly disables an individual limit. Exceeding one throws
 `Componenta\Validation\Exception\ValidationLimitExceeded` with its `limit` name. This is an aborted validation, not a successful result or a normal rule failure. Handle it at the application boundary. A stop-on-first-failure option does not bypass input materialization limits. Use `RuleContext::evaluate($rule, $field)` in custom composite rules to share the evaluation budget. A custom walker is bounded at yielded targets; its internal work and custom callbacks/services require their own limits. Transport body limits, upload size limits and database timeouts remain application responsibilities.
 
+PCRE backtracking, recursion and JIT stack exhaustion also abort via `ValidationLimitExceeded` (`pcre.backtrack`, `pcre.recursion`, `pcre.jitStack`). Both positive and negative regex rules preserve this exception: an interrupted match cannot be interpreted as a successful non-match.
+
 Use `sequential(string,length(1,255),email,unique("users","email"))` to avoid invoking expensive rules on malformed input. Pipes intentionally retain all failures. A parent count failure does not automatically suppress separately declared wildcard child rules; guard collection size first or compose with `sequential(count(null,100),arrayof(...))` (replace the ellipsis with a real child rule).
 
 ## Field paths and missing values

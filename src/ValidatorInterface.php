@@ -4,6 +4,7 @@ namespace Componenta\Validation;
 
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Exception\ValidationExceptionInterface;
+use Componenta\Validation\Exception\ValidationLimitExceededInterface;
 
 /**
  * Validator contract.
@@ -21,6 +22,7 @@ interface ValidatorInterface
      * @param ContextInterface|null $context Optional validation context
      * @return true|ErrorMessageCollectorInterface True if valid, error collector otherwise
      * @throws ValidationExceptionInterface When validation fails and THROW_ON_FAILURE_ATTRIBUTE is true
+     * @throws ValidationLimitExceededInterface When the execution budget is exhausted
      */
     public function validate(#[\SensitiveParameter] iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface;
 }

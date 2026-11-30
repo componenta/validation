@@ -18,7 +18,7 @@ use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
+use Componenta\Validation\Exception\ValidationLimitExceeded;
 
 final class RegexUrlContractTest extends TestCase
 {
@@ -36,7 +36,8 @@ final class RegexUrlContractTest extends TestCase
         self::assertTrue((new Validator(['v' => $factory->createRule('not_regex:~^(red|blue)$~|required')]))->validate(['v' => 'green']));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['v' => $factory->createRule('not_regex("~^(red|blue)$~")')]))->validate(['v' => 'red']));
         $limited = new NotRegex('~(*NO_JIT)(*LIMIT_MATCH=50)(*NO_START_OPT)(*NO_AUTO_POSSESS)\A(a+)+\z~');
-        $this->expectException(RuntimeException::class);
+        $this->expectException(ValidationLimitExceeded::class);
+        $this->expectExceptionMessage('Validation resource limit exceeded: pcre.backtrack.');
         $limited(str_repeat('a', 64) . '!');
     }
 
