@@ -21,13 +21,8 @@ final class MessageCatalogContractTest extends TestCase
     public function testBundledCatalogContainsExactlyTheDeclaredRuleMessageIds(): void
     {
         $catalog = Dictionary::loadAll()->messages;
-        // Generic rejection is available to application rules. Conditional
-        // declarations currently construct their identifiers from these names.
+        // Generic rejection is available to application rules.
         $ids = ['validation.invalid' => true];
-        foreach (['required_if', 'required_unless', 'required_with', 'required_with_all',
-            'required_without', 'required_without_all', 'prohibited_if', 'prohibited_unless'] as $name) {
-            $ids['validation.' . $name] = true;
-        }
 
         foreach (glob(dirname(__DIR__) . '/src/Rule/*.php') as $file) {
             $class = 'Componenta\\Validation\\Rule\\' . basename($file, '.php');

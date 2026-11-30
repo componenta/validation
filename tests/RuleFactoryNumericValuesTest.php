@@ -50,13 +50,13 @@ final class RuleFactoryNumericValuesTest extends TestCase
 
         $missing = $required->validate(['level' => $active]);
         self::assertInstanceOf(Violations::class, $missing);
-        self::assertSame('validation.required_if', $missing->groupByPath()['value'][0]->messageId);
+        self::assertSame('validation.required', $missing->groupByPath()['value'][0]->messageId);
         self::assertTrue($required->validate(['level' => $active, 'value' => 'present']));
         self::assertTrue($required->validate(['level' => $inactive]));
 
         $unexpected = $prohibited->validate(['level' => $active, 'value' => 'present']);
         self::assertInstanceOf(Violations::class, $unexpected);
-        self::assertSame('validation.prohibited_if', $unexpected->groupByPath()['value'][0]->messageId);
+        self::assertSame('validation.prohibited', $unexpected->groupByPath()['value'][0]->messageId);
         self::assertTrue($prohibited->validate(['level' => $active]));
         self::assertTrue($prohibited->validate(['level' => $inactive, 'value' => 'present']));
     }

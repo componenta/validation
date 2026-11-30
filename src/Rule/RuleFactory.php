@@ -10,7 +10,7 @@ use Componenta\Image\Metadata\NativeImageMetadataReader;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Stdlib\PasswordValidatorInterface;
-use Componenta\Validation\Internal\ConditionalRules;
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Internal\RuleArguments;
 use Componenta\Validation\Lookup\CycleRecordLookup;
 use Componenta\Validation\Lookup\RecordLookupInterface;
@@ -563,8 +563,8 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
         $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
         $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal(...$params);
-        $this->factories['required_unless'] = static fn (array $params): RuleInterface => ConditionalRules::forValue('required_unless', ...$params);
-        $this->factories['prohibited_unless'] = static fn (array $params): RuleInterface => ConditionalRules::forValue('prohibited_unless', ...$params);
+        $this->factories['required_unless'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), new Required());
+        $this->factories['prohibited_unless'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::equals($params[0], $params[1])), new Prohibited());
 
         $this->factories['string'] = static fn (): RuleInterface => new IsString();
         $this->factories['int'] = static fn (array $params): RuleInterface => new IsInt(...$params);
@@ -635,20 +635,20 @@ final class RuleFactory implements RuleFactoryInterface
         );
 
         $this->factories['count'] = static fn (array $params): RuleInterface => new Count(...$params);
-        $this->factories['required_with_all'] = static fn (array $params): RuleInterface => ConditionalRules::forPresence('required_with_all', $params);
-        $this->factories['required_without_all'] = static fn (array $params): RuleInterface => ConditionalRules::forPresence('required_without_all', $params);
-        $this->factories['exactly_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1, max: 1, name: 'exactly_one');
-        $this->factories['at_least_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1, name: 'at_least_one');
-        $this->factories['mutually_exclusive'] = static fn (array $params): RuleInterface => new FilledFields($params, max: 1, name: 'mutually_exclusive');
+        $this->factories['required_with_all'] = static fn (array $params): RuleInterface => new When(Conditions::allFilled(...$params), new Required());
+        $this->factories['required_without_all'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::anyFilled(...$params)), new Required());
+        $this->factories['exactly_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1, max: 1);
+        $this->factories['at_least_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1);
+        $this->factories['mutually_exclusive'] = static fn (array $params): RuleInterface => new FilledFields($params, max: 1);
         $this->factories['filled_fields'] = static fn (array $params): RuleInterface => new FilledFields(array_slice($params, 2), min: $params[0], max: $params[1]);
         $this->factories['required_keys'] = static fn (array $params): RuleInterface => new RequiredKeys($params);
         $this->factories['allowed_keys'] = static fn (array $params): RuleInterface => new AllowedKeys($params);
         $this->factories['distinct'] = static fn (array $params): RuleInterface => new Distinct(...$params);
 
-        $this->factories['required_if'] = static fn (array $params): RuleInterface => ConditionalRules::forValue('required_if', ...$params);
-        $this->factories['required_with'] = static fn (array $params): RuleInterface => ConditionalRules::forPresence('required_with', $params);
-        $this->factories['required_without'] = static fn (array $params): RuleInterface => ConditionalRules::forPresence('required_without', $params);
-        $this->factories['prohibited_if'] = static fn (array $params): RuleInterface => ConditionalRules::forValue('prohibited_if', ...$params);
+        $this->factories['required_if'] = static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Required());
+        $this->factories['required_with'] = static fn (array $params): RuleInterface => new When(Conditions::anyFilled(...$params), new Required());
+        $this->factories['required_without'] = static fn (array $params): RuleInterface => new When(Conditions::not(Conditions::allFilled(...$params)), new Required());
+        $this->factories['prohibited_if'] = static fn (array $params): RuleInterface => new When(Conditions::equals($params[0], $params[1]), new Prohibited());
         $this->factories['exclude_if'] = static fn (array $params): RuleInterface => new ExcludeIf(...$params);
         $this->factories['when'] = fn (array $params): RuleInterface => $this->createWhenRule($params);
 

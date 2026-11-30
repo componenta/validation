@@ -20,18 +20,16 @@ final class FilledFields implements RuleInterface
 {
     private readonly RelatedFields $fields;
 
+    public string $name { get => 'filled_fields'; }
+
     public function __construct(
         string|array $fields,
         private readonly ?int $min = null,
         private readonly ?int $max = null,
-        public readonly string $name = 'filled_fields',
     ) {
         if (($min === null && $max === null) || ($min !== null && $min < 0)
             || ($max !== null && $max < 0) || ($min !== null && $max !== null && $min > $max)) {
             throw new InvalidArgumentException('Filled-field bounds must be nonnegative and ordered.');
-        }
-        if ($name === '') {
-            throw new InvalidArgumentException('A filled-fields rule requires a name.');
         }
         $this->fields = new RelatedFields($fields);
     }
@@ -44,24 +42,18 @@ final class FilledFields implements RuleInterface
         }
 
         $parameters = ['fields' => implode(', ', [$field->path->value, ...$this->fields->references])];
-        // Preserve the established diagnostics for the three common constraints.
         $id = match (true) {
-            $this->min === 1 && $this->max === 1 => 'validation.exactly_one',
-            $this->min === 1 && $this->max === null => 'validation.at_least_one',
-            $this->min === null && $this->max === 1 => 'validation.mutually_exclusive',
             $this->min === null => 'validation.filled_fields.max',
             $this->max === null => 'validation.filled_fields.min',
             default => 'validation.filled_fields.range',
         };
-        if (str_starts_with($id, 'validation.filled_fields.')) {
-            if ($this->min !== null) {
-                $parameters['min'] = $this->min;
-            }
-            if ($this->max !== null) {
-                $parameters['max'] = $this->max;
-            }
-            $parameters['actual'] = $count;
+        if ($this->min !== null) {
+            $parameters['min'] = $this->min;
         }
+        if ($this->max !== null) {
+            $parameters['max'] = $this->max;
+        }
+        $parameters['actual'] = $count;
         return new Violations(new Violation($field->path, $id, $parameters));
     }
 }

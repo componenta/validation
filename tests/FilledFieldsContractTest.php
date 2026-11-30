@@ -41,23 +41,23 @@ final class FilledFieldsContractTest extends TestCase
         }
     }
 
-    public function testLegacyDeclarationsKeepNamesAndDiagnostics(): void
+    public function testConvenienceDeclarationsUseCanonicalCardinalityDiagnostics(): void
     {
         $factory = new RuleFactory();
         foreach ([
-            ['exactly_one', ['a' => 1, 'b' => 1]],
-            ['at_least_one', []],
-            ['mutually_exclusive', ['a' => false, 'b' => 0]],
-        ] as [$name, $data]) {
-            foreach ([$factory->createRule($name . '("a","b")'), $factory->createRule($name . ':a,b')] as $rule) {
+            ['exactly_one', ['a' => 1, 'b' => 1], 'range', ['min' => 1, 'max' => 1, 'actual' => 2]],
+            ['at_least_one', [], 'min', ['min' => 1, 'actual' => 0]],
+            ['mutually_exclusive', ['a' => false, 'b' => 0], 'max', ['max' => 1, 'actual' => 2]],
+        ] as [$name, $data, $kind, $parameters]) {
+            foreach ([$factory->createRule($name . '("a","b")'), $factory->createRule($name . ':a,b'), $factory->createNamed($name, ['a', 'b'])] as $rule) {
                 self::assertInstanceOf(FilledFields::class, $rule);
-                self::assertSame($name, $rule->name);
+                self::assertSame('filled_fields', $rule->name);
                 $field = FieldValue::missing(FieldPath::fromString('value'));
                 $result = $rule->validate($field, new RuleContext($data));
                 self::assertInstanceOf(Violations::class, $result);
-                self::assertCount(1, $result->items);
-                self::assertSame('validation.' . $name, $result->items[0]->messageId);
-                self::assertSame(['fields' => 'value, a, b'], $result->items[0]->parameters);
+                self::assertCount(1, $result);
+                self::assertSame('validation.filled_fields.' . $kind, $result->items[0]->messageId);
+                self::assertSame(['fields' => 'value, a, b', ...$parameters], $result->items[0]->parameters);
             }
         }
     }

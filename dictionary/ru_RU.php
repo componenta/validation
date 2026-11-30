@@ -28,18 +28,11 @@ return [
     'validation.declined' => 'Значение должно явно обозначать отказ.',
     'validation.prohibited' => 'Поле должно отсутствовать или быть пустым.',
     'validation.literal' => 'Значение должно совпадать с заданным литералом.',
-    'validation.required_unless' => 'Поле обязательно, если :field не совпадает с заданным значением.',
-    'validation.prohibited_unless' => 'Поле должно отсутствовать или быть пустым, если :field не совпадает с заданным значением.',
     'validation.not_regex.match' => 'Значение соответствует запрещённому формату.',
     'validation.regex.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
     'validation.length.invalid_encoding' => 'Значение должно быть корректной строкой UTF-8.',
     'validation.distinct.missing_key' => 'Каждый элемент должен содержать указанный ключ.',
     'validation.distinct.invalid_value' => 'Сравнение без учёта регистра требует корректной кодировки UTF-8.',
-    'validation.required_with_all' => 'Поле обязательно, если заполнены все поля :fields.',
-    'validation.required_without_all' => 'Поле обязательно, если не заполнено ни одно из полей :fields.',
-    'validation.exactly_one' => 'Должно быть заполнено ровно одно из полей :fields.',
-    'validation.at_least_one' => 'Должно быть заполнено хотя бы одно из полей :fields.',
-    'validation.mutually_exclusive' => 'Может быть заполнено не более одного из полей :fields.',
     'validation.filled_fields.min' => 'Из полей :fields должно быть заполнено не менее :min; заполнено :actual.',
     'validation.filled_fields.max' => 'Из полей :fields может быть заполнено не более :max; заполнено :actual.',
     'validation.filled_fields.range' => 'Из полей :fields должно быть заполнено от :min до :max; заполнено :actual.',
@@ -143,10 +136,6 @@ return [
     'validation.array_of.not_array' => 'Значение должно быть массивом.',
 
     // Conditional
-    'validation.required_if' => 'Это поле обязательно, потому что ":field" равно ":value".',
-    'validation.required_with' => 'Поле обязательно, если заполнено хотя бы одно из полей :fields.',
-    'validation.required_without' => 'Поле обязательно, если хотя бы одно из полей :fields не заполнено.',
-    'validation.prohibited_if' => 'Это поле запрещено, когда :field равно :value.',
 
     // Password
     'validation.password.not_string' => 'Пароль должен быть строкой, получен :type.',

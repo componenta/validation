@@ -118,7 +118,7 @@ final class AdditionalRuleContractTest extends TestCase
         $result = $validator->validate(['items' => [['state' => 'ready'], ['state' => 'draft'], ['state' => 'draft', 'value' => 0]]]);
         self::assertInstanceOf(Violations::class, $result);
         self::assertSame(['items.1.value'], array_keys($result->groupByPath()));
-        self::assertSame('validation.required_unless', $result->groupByPath()['items.1.value'][0]->messageId);
+        self::assertSame('validation.required', $result->groupByPath()['items.1.value'][0]->messageId);
     }
 
     public function testInvalidLiteralAndStringConfigurationsAreRejected(): void

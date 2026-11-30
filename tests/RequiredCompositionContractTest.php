@@ -107,62 +107,51 @@ final class RequiredCompositionContractTest extends TestCase
     }
 
     #[DataProvider('failureMetadata')]
-    public function testSpecializedRulesPreserveTheirFailureMetadata(
-        \Componenta\Validation\Rule\RuleInterface $rule,
+    public function testConditionalDeclarationsUseOnlyCanonicalBranchDiagnostics(
+        string $name,
+        array $arguments,
         array $data,
-        string $messageId,
-        array $parameters,
+        bool $prohibited,
     ): void {
         $path = FieldPath::fromString('value');
-        $result = $rule->validate(FieldValue::missing($path), new RuleContext($data));
+        $field = $prohibited ? FieldValue::present($path, 'filled') : FieldValue::missing($path);
+        $rule = (new RuleFactory())->createNamed($name, $arguments);
+        $result = $rule->validate($field, new RuleContext($data));
         self::assertInstanceOf(When::class, $rule);
-        self::assertSame(substr($messageId, strlen('validation.')), $rule->name);
+        self::assertSame('when', $rule->name);
         self::assertInstanceOf(Violations::class, $result);
-        self::assertCount(1, $result->items);
+        self::assertCount(1, $result);
         self::assertSame($path, $result->items[0]->path);
-        self::assertSame($messageId, $result->items[0]->messageId);
-        self::assertSame($parameters, $result->items[0]->parameters);
+        self::assertSame($prohibited ? Prohibited::MESSAGE_ID : Required::REQUIRED_MESSAGE_ID, $result->items[0]->messageId);
+        self::assertSame([], $result->items[0]->parameters);
+        $formatter = \Componenta\Validation\Formatter\MessageFormatter::fromDefaults();
+        self::assertSame(
+            $prohibited ? 'This field must be absent or empty.' : 'This field is required.',
+            $formatter->format($result->items[0], 'en_US'),
+        );
     }
 
     public static function failureMetadata(): iterable
     {
         $fields = ['a', 'b', 'c'];
-        yield [(new RuleFactory())->createNamed('required_if', ['a', 0]), ['a' => 0], 'validation.required_if', ['field' => 'a', 'value' => 0]];
-        yield [(new RuleFactory())->createNamed('required_unless', ['a', 0]), ['a' => '0'], 'validation.required_unless', ['field' => 'a']];
-        yield [(new RuleFactory())->createNamed('required_with', $fields), ['a' => false, 'b' => '', 'c' => 0], 'validation.required_with', ['fields' => 'a, c']];
-        yield [(new RuleFactory())->createNamed('required_with_all', $fields), ['a' => false, 'b' => 0, 'c' => 'yes'], 'validation.required_with_all', ['fields' => 'a, b, c']];
-        yield [(new RuleFactory())->createNamed('required_without', $fields), ['a' => false, 'b' => null], 'validation.required_without', ['fields' => 'b, c']];
-        yield [(new RuleFactory())->createNamed('required_without_all', $fields), ['a' => null, 'b' => []], 'validation.required_without_all', ['fields' => 'a, b, c']];
+        yield ['required_if', ['a', 0], ['a' => 0], false];
+        yield ['required_unless', ['a', 0], ['a' => '0'], false];
+        yield ['required_with', $fields, ['a' => false, 'b' => '', 'c' => 0], false];
+        yield ['required_with_all', $fields, ['a' => false, 'b' => 0, 'c' => 'yes'], false];
+        yield ['required_without', $fields, ['a' => false, 'b' => null], false];
+        yield ['required_without_all', $fields, ['a' => null, 'b' => []], false];
+        yield ['prohibited_if', ['a', false], ['a' => false], true];
+        yield ['prohibited_unless', ['a', false], ['a' => 0], true];
     }
 
-    #[DataProvider('conditionDisplayValues')]
-    public function testConditionalFailuresPreserveTypedParametersAndFormatThem(mixed $expected, string $display): void
+    public function testConditionalRejectionDoesNotRetainConfiguredSecret(): void
     {
-        $path = FieldPath::fromString('value');
-        $formatter = \Componenta\Validation\Formatter\MessageFormatter::fromDefaults();
-        $factory = new RuleFactory();
-        foreach ([
-            ['required_if', FieldValue::missing($path), 'This field is required because a equals '],
-            ['prohibited_if', FieldValue::present($path, 'filled'), 'This field is prohibited when a is '],
-        ] as [$name, $field, $prefix]) {
-            $rule = $factory->createNamed($name, ['a', $expected]);
-            $result = $rule->validate($field, new RuleContext(['a' => $expected]));
-            self::assertInstanceOf(Violations::class, $result);
-            self::assertCount(1, $result->items);
-            $violation = $result->items[0];
-            self::assertSame(['field' => 'a', 'value' => $expected], $violation->parameters);
-            self::assertSame($prefix . $display . '.', $formatter->format($violation, 'en_US'));
-        }
-    }
-
-    public static function conditionDisplayValues(): iterable
-    {
-        yield 'false' => [false, 'false'];
-        yield 'true' => [true, 'true'];
-        yield 'null' => [null, 'NULL'];
-        yield 'zero' => [0, '0'];
-        yield 'string zero' => ['0', '0'];
-        yield 'decimal' => [1.5, '1.5'];
+        $secret = 'private-conditional-value';
+        $rule = (new RuleFactory())->createNamed('required_if', ['a', $secret]);
+        $result = $rule->validate(FieldValue::missing(FieldPath::fromString('value')), new RuleContext(['a' => $secret]));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame([], $result->items[0]->parameters);
+        self::assertStringNotContainsString($secret, serialize($result));
     }
 
     #[DataProvider('relatedRules')]
