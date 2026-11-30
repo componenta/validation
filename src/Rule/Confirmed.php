@@ -57,11 +57,4 @@ final class Confirmed implements RuleInterface
         ]);
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_MATCH_MESSAGE_ID => 'The value does not match :confirmation.',
-        ];
-    }
 }

@@ -53,11 +53,4 @@ final class ArrayOf implements RuleInterface
 
         return $violations === null ? true : new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_ARRAY_MESSAGE_ID => 'The value must be an array.',
-        ];
-    }
 }

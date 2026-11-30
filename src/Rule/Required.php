@@ -46,11 +46,4 @@ final class Required implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::REQUIRED_MESSAGE_ID => 'This field is required.',
-        ];
-    }
 }

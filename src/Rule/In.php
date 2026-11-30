@@ -83,11 +83,4 @@ final class In implements RuleInterface
         }
         return gettype($value);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::IN_MESSAGE_ID => 'The value must be one of: :values.',
-        ];
-    }
 }

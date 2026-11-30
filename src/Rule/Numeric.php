@@ -50,11 +50,4 @@ final class Numeric implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_NUMERIC_MESSAGE_ID => 'The value must be numeric.',
-        ];
-    }
 }

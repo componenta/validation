@@ -45,9 +45,4 @@ final class Isbn implements RuleInterface
     {
         return $this($field->value) ? true : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MESSAGE_ID => 'The value must be a valid compact ISBN.'];
-    }
 }

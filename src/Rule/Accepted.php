@@ -81,11 +81,4 @@ final class Accepted implements RuleInterface
 
         return false;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_ACCEPTED_MESSAGE_ID => 'The value must be accepted.',
-        ];
-    }
 }

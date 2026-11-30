@@ -44,11 +44,4 @@ final class IsString implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'The value must be a string, :type given.',
-        ];
-    }
 }

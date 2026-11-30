@@ -65,13 +65,4 @@ final class LessThan implements RuleInterface
         $right = DateValues::parse($other, $now, timestamps: false);
         return $left !== null && $right !== null ? $left <=> $right : null;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_COMPARABLE_MESSAGE_ID => 'Cannot compare values with :other.',
-            self::NOT_LESS_MESSAGE_ID => 'The value must be less than :other.',
-            self::NOT_LESS_OR_EQUAL_MESSAGE_ID => 'The value must be less than or equal to :other.',
-        ];
-    }
 }

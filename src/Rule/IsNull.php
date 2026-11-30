@@ -26,9 +26,4 @@ final class IsNull implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::NOT_NULL_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::NOT_NULL_MESSAGE_ID => 'This field must be null.'];
-    }
 }

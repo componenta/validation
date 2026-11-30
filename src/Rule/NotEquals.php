@@ -67,14 +67,4 @@ final class NotEquals implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    /**
-     * Get value from nested array using dot notation.
-     */
-    public static function getMessages(): array
-    {
-        return [
-            self::EQUAL_MESSAGE_ID => 'The value must be different from :other.',
-        ];
-    }
 }

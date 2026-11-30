@@ -58,12 +58,4 @@ final class UploadedFile implements RuleInterface
 
         return true;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_UPLOADED_FILE_MESSAGE_ID => 'The value must be an uploaded file, :type given.',
-            self::UPLOAD_ERROR_MESSAGE_ID => 'File upload failed with error code :code.',
-        ];
-    }
 }

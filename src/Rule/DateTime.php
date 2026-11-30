@@ -40,9 +40,4 @@ final class DateTime implements RuleInterface
     {
         return (!is_string($value) || strlen($value) >= 19) && DateValues::absolute($value, $zone) !== null;
     }
-
-    public static function getMessages(): array
-    {
-        return [self::INVALID_DATE_TIME_MESSAGE_ID => 'The value must be a valid absolute date and time.'];
-    }
 }

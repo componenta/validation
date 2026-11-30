@@ -124,15 +124,4 @@ final class Count implements RuleInterface
         }
         return $tooFew ? self::TOO_FEW_MESSAGE_ID : self::TOO_MANY_MESSAGE_ID;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_COUNTABLE_MESSAGE_ID => 'Value must be an array or countable, :type given.',
-            self::TOO_FEW_MESSAGE_ID => 'Must have at least :min items.',
-            self::TOO_MANY_MESSAGE_ID => 'Must have at most :max items.',
-            self::OUT_OF_RANGE_MESSAGE_ID => 'Must have between :min and :max items.',
-            self::EXACT_MESSAGE_ID => 'Must have exactly :expected items.',
-        ];
-    }
 }

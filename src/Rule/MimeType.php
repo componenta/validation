@@ -109,13 +109,4 @@ final class MimeType implements RuleInterface
     {
         return $this->detector->detectMimeType($file->getStream())?->value;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_UPLOADED_FILE_MESSAGE_ID => 'The value must be an uploaded file, :type given.',
-            self::UPLOAD_ERROR_MESSAGE_ID => 'MIME type cannot be checked because upload failed with error code :code.',
-            self::INVALID_MIME_TYPE_MESSAGE_ID => 'File type :actual is not allowed. Allowed types: :allowed.',
-        ];
-    }
 }

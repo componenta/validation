@@ -52,13 +52,4 @@ final class NotRegex implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, $this->messageId ?? self::MATCH_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
-            self::INVALID_ENCODING_MESSAGE_ID => 'The value must be valid UTF-8.',
-            self::MATCH_MESSAGE_ID => 'The value matches a forbidden format.',
-        ];
-    }
 }

@@ -58,11 +58,4 @@ final class IsInt implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_INT_MESSAGE_ID => 'The value must be an integer.',
-        ];
-    }
 }

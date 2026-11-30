@@ -111,14 +111,4 @@ final class Distinct implements RuleInterface
         }
         return null;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_ARRAY_MESSAGE_ID => 'The value must be an array.',
-            self::DUPLICATES_MESSAGE_ID => 'Duplicate values found.',
-            self::MISSING_KEY_MESSAGE_ID => 'Every item must contain the selected key.',
-            self::INVALID_VALUE_MESSAGE_ID => 'Case-insensitive comparison requires valid UTF-8.',
-        ];
-    }
 }

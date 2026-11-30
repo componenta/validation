@@ -18,39 +18,74 @@ use PHPUnit\Framework\TestCase;
 
 final class MessageCatalogContractTest extends TestCase
 {
-    public function testEveryPublishedRuleMessageIsAvailableInEveryBundledLocale(): void
+    public function testBundledCatalogContainsExactlyTheDeclaredRuleMessageIds(): void
     {
         $catalog = Dictionary::loadAll()->messages;
-        $messages = [];
-        foreach (glob(dirname(__DIR__) . '/src/Rule/*.php') as $file) {
-            $class = 'Componenta\\Validation\\Rule\\' . basename($file, '.php');
-            if (!is_subclass_of($class, RuleInterface::class) || !method_exists($class, 'getMessages')) {
-                continue;
-            }
-            foreach ($class::getMessages() as $id => $template) {
-                self::assertIsString($id);
-                self::assertNotSame('', $id);
-                self::assertIsString($template);
-                self::assertNotSame('', trim($template), $class . ': ' . $id);
-                $messages[$id] = true;
-            }
-        }
-
-        // Conditional aliases deliberately have no separate PHP classes.
+        // Generic rejection is available to application rules. Conditional
+        // declarations currently construct their identifiers from these names.
+        $ids = ['validation.invalid' => true];
         foreach (['required_if', 'required_unless', 'required_with', 'required_with_all',
             'required_without', 'required_without_all', 'prohibited_if', 'prohibited_unless'] as $name) {
-            $messages['validation.' . $name] = true;
+            $ids['validation.' . $name] = true;
         }
 
-        self::assertArrayHasKey('validation.required', $messages);
-        self::assertArrayHasKey('validation.filled_fields.range', $messages);
+        foreach (glob(dirname(__DIR__) . '/src/Rule/*.php') as $file) {
+            $class = 'Componenta\\Validation\\Rule\\' . basename($file, '.php');
+            if (is_subclass_of($class, RuleInterface::class)) {
+                self::assertFalse(method_exists($class, 'getMessages'), $class);
+            }
+            // Inspect literal identifiers, including constants and inline
+            // violations, without loading a second dictionary from each rule.
+            foreach (token_get_all((string) file_get_contents($file)) as $token) {
+                if (!is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                    continue;
+                }
+                $value = substr($token[1], 1, -1);
+                if (preg_match('/\Avalidation\.[a-z_][a-z_0-9]*(?:\.[a-z_][a-z_0-9]*)*\z/', $value) === 1) {
+                    $ids[$value] = true;
+                }
+            }
+        }
+
+        self::assertArrayHasKey('validation.required', $ids);
+        self::assertArrayHasKey('validation.filled_fields.range', $ids);
+        $expected = array_keys($ids);
+        sort($expected);
         foreach ($catalog as $locale => $dictionary) {
-            foreach (array_keys($messages) as $id) {
-                self::assertArrayHasKey($id, $dictionary, $locale . ': ' . $id);
-                self::assertNotSame('', trim($dictionary[$id]), $locale . ': ' . $id);
+            $actual = array_keys($dictionary);
+            sort($actual);
+            self::assertSame($expected, $actual, $locale);
+            foreach ($dictionary as $id => $template) {
+                self::assertNotSame('', trim($template), $locale . ': ' . $id);
             }
         }
         self::assertSame($catalog['es_ES'], Dictionary::fromDefaults(['es_US'])->messages['es_US']);
+    }
+
+    public function testBundledDictionaryFilesDoNotSilentlyOverwriteDuplicateIdentifiers(): void
+    {
+        foreach (['en_US', 'ru_RU', 'de_DE', 'fr_FR', 'es_US'] as $locale) {
+            $file = dirname(__DIR__) . '/dictionary/' . $locale . '.php';
+            $keys = [];
+            $tokens = token_get_all((string) file_get_contents($file));
+            foreach ($tokens as $index => $token) {
+                if (!is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                    continue;
+                }
+                $next = $index + 1;
+                while (isset($tokens[$next]) && is_array($tokens[$next])
+                    && in_array($tokens[$next][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                    ++$next;
+                }
+                if (!isset($tokens[$next]) || !is_array($tokens[$next]) || $tokens[$next][0] !== T_DOUBLE_ARROW) {
+                    continue;
+                }
+                $id = substr($token[1], 1, -1);
+                self::assertArrayNotHasKey($id, $keys, $locale . ': ' . $id);
+                $keys[$id] = true;
+            }
+            self::assertSame(array_keys(Dictionary::fromDefaults([$locale])->messages[$locale]), array_keys($keys), $locale);
+        }
     }
 
     public function testAllBundledCatalogsUseTheSameMessageIdsAndPlaceholderNames(): void
@@ -61,8 +96,14 @@ final class MessageCatalogContractTest extends TestCase
         sort($expectedIds);
 
         $placeholders = static function (string $template): array {
-            preg_match_all('/:[a-zA-Z_][a-zA-Z_0-9]*/', $template, $matches);
-            $names = array_values(array_unique($matches[0]));
+            preg_match_all('/::|:([a-zA-Z_][a-zA-Z_0-9]*)/', $template, $matches, PREG_SET_ORDER);
+            $names = [];
+            foreach ($matches as $match) {
+                if (isset($match[1])) {
+                    $names[$match[1]] = true;
+                }
+            }
+            $names = array_keys($names);
             sort($names);
             return $names;
         };

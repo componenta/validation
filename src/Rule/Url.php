@@ -79,13 +79,4 @@ final class Url implements RuleInterface
         };
         return new Violations(new Violation($field->path, $failure, $parameters));
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
-            self::INVALID_URL_MESSAGE_ID => 'The URL is not valid.',
-            self::INVALID_PROTOCOL_MESSAGE_ID => 'The URL must use one of these protocols: :protocols.',
-        ];
-    }
 }

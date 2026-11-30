@@ -68,12 +68,4 @@ final class AlphaNumeric implements RuleInterface
 
         return true;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
-            self::INVALID_MESSAGE_ID => 'The value may only contain letters and numbers.',
-        ];
-    }
 }

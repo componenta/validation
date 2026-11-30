@@ -36,9 +36,4 @@ final class Date implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::INVALID_DATE_MESSAGE_ID, ['type' => get_debug_type($field->value)]));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::INVALID_DATE_MESSAGE_ID => 'The value must be a valid date.'];
-    }
 }

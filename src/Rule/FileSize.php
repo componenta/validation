@@ -116,14 +116,4 @@ final class FileSize implements RuleInterface
     {
         return Byte::humanize($bytes);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_UPLOADED_FILE_MESSAGE_ID => 'The value must be an uploaded file, :type given.',
-            self::UNKNOWN_SIZE_MESSAGE_ID => 'The file size could not be determined.',
-            self::TOO_LARGE_MESSAGE_ID => 'File size must not exceed :max, :actual given.',
-            self::TOO_SMALL_MESSAGE_ID => 'File size must be at least :min, :actual given.',
-        ];
-    }
 }

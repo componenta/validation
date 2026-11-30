@@ -67,14 +67,4 @@ final class Equals implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    /**
-     * Get value from nested array using dot notation.
-     */
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_EQUAL_MESSAGE_ID => 'The value must match :other.',
-        ];
-    }
 }

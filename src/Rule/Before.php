@@ -72,13 +72,4 @@ final class Before implements RuleInterface
         $order = DateValues::compareShifted($value, $reference, $this->graceMinutes * 60);
         return $this->orEqual ? $order <= 0 : $order < 0;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::INVALID_DATE_MESSAGE_ID => 'The value must be a valid date.',
-            self::NOT_BEFORE_MESSAGE_ID => 'The date must be before :date.',
-            self::NOT_BEFORE_OR_EQUAL_MESSAGE_ID => 'The date must be before or equal to :date.',
-        ];
-    }
 }

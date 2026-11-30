@@ -38,9 +38,4 @@ final class Exists implements RuleInterface
         }
         return new Violations(new Violation($field->path, self::NOT_EXISTS_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::NOT_EXISTS_MESSAGE_ID => 'The selected :attribute does not exist.'];
-    }
 }

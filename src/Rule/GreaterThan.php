@@ -65,13 +65,4 @@ final class GreaterThan implements RuleInterface
         $right = DateValues::parse($other, $now, timestamps: false);
         return $left !== null && $right !== null ? $left <=> $right : null;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_COMPARABLE_MESSAGE_ID => 'Cannot compare values with :other.',
-            self::NOT_GREATER_MESSAGE_ID => 'The value must be greater than :other.',
-            self::NOT_GREATER_OR_EQUAL_MESSAGE_ID => 'The value must be greater than or equal to :other.',
-        ];
-    }
 }

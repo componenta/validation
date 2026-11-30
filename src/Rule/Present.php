@@ -26,9 +26,4 @@ final class Present implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::PRESENT_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::PRESENT_MESSAGE_ID => 'This field must be present.'];
-    }
 }

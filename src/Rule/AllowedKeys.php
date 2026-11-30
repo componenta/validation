@@ -38,9 +38,4 @@ final class AllowedKeys implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MESSAGE_ID => 'Only configured keys are allowed.'];
-    }
 }

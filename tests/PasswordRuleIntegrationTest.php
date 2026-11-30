@@ -96,12 +96,25 @@ final class PasswordRuleIntegrationTest extends TestCase
         $validator->method('validate')->willReturn(new PasswordValidationResult($violations, PasswordStrength::Weak));
         $rule = new Password($validator);
         $dictionary = Dictionary::loadAll()->messages;
-        self::assertSame(Password::getMessages(), array_intersect_key($dictionary['en_US'], Password::getMessages()));
+        $expectedIds = [
+            Password::NOT_STRING_MESSAGE_ID,
+            Password::TOO_SHORT_MESSAGE_ID,
+            Password::TOO_LONG_MESSAGE_ID,
+            Password::TOO_MANY_BYTES_MESSAGE_ID,
+            Password::INVALID_ENCODING_MESSAGE_ID,
+            Password::CONTAINS_NULL_BYTE_MESSAGE_ID,
+            Password::BLOCKLISTED_MESSAGE_ID,
+            Password::INSUFFICIENT_STRENGTH_MESSAGE_ID,
+            Password::INVALID_PASSWORD_MESSAGE_ID,
+        ];
+        sort($expectedIds);
         self::assertSame($dictionary['es_ES'], Dictionary::fromDefaults(['es_US'])->messages['es_US']);
         $formatter = new MessageFormatter(new Dictionary($dictionary));
 
         foreach (array_keys($dictionary) as $locale) {
-            self::assertSame(count(Password::getMessages()), count(array_filter(array_keys($dictionary[$locale]), static fn (string $id): bool => str_starts_with($id, 'validation.password.'))));
+            $ids = array_values(array_filter(array_keys($dictionary[$locale]), static fn (string $id): bool => str_starts_with($id, 'validation.password.')));
+            sort($ids);
+            self::assertSame($expectedIds, $ids, $locale);
             $path = 'password';
             $result = RuleHarness::validate($rule, 'secret', $path);
             $expected = array_map(static fn (PasswordViolation $v): array => [match ($v->name) {

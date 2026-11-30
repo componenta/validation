@@ -71,13 +71,4 @@ final class Phone implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Phone number must be a string, :type given.',
-            self::INVALID_PHONE_MESSAGE_ID => 'Phone number is not valid for :region format.',
-            self::INVALID_REGION_MESSAGE_ID => 'Phone number must be from :region region, but :actual_region was detected.',
-        ];
-    }
 }

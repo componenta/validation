@@ -56,9 +56,4 @@ final class Cidr implements RuleInterface
     {
         return $this($field->value) ? true : new Violations(new Violation($field->path, self::INVALID_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::INVALID_MESSAGE_ID => 'The value must be a valid CIDR network.'];
-    }
 }

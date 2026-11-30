@@ -69,14 +69,4 @@ final class Range implements RuleInterface
         return $this->min !== null && $this->max !== null ? self::OUT_OF_RANGE_MESSAGE_ID
             : ($small ? self::TOO_SMALL_MESSAGE_ID : self::TOO_LARGE_MESSAGE_ID);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_NUMERIC_MESSAGE_ID => 'Value must be numeric, :type given.',
-            self::TOO_SMALL_MESSAGE_ID => 'The value must be at least :min.',
-            self::TOO_LARGE_MESSAGE_ID => 'The value must be at most :max.',
-            self::OUT_OF_RANGE_MESSAGE_ID => 'The value must be between :min and :max.',
-        ];
-    }
 }

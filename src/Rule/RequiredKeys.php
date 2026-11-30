@@ -41,9 +41,4 @@ final class RequiredKeys implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MESSAGE_ID => 'All configured keys must be present.'];
-    }
 }

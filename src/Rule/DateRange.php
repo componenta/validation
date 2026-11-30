@@ -76,12 +76,4 @@ final class DateRange implements RuleInterface
         return $this->min !== null && $this->max !== null ? Range::OUT_OF_RANGE_MESSAGE_ID
             : ($small ? Range::TOO_SMALL_MESSAGE_ID : Range::TOO_LARGE_MESSAGE_ID);
     }
-
-    public static function getMessages(): array
-    {
-        return [self::INVALID_DATE_MESSAGE_ID => 'The value must be a valid date.'] + array_intersect_key(
-            Range::getMessages(),
-            array_fill_keys([Range::TOO_SMALL_MESSAGE_ID, Range::TOO_LARGE_MESSAGE_ID, Range::OUT_OF_RANGE_MESSAGE_ID], true),
-        );
-    }
 }

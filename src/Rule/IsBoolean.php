@@ -79,11 +79,4 @@ final class IsBoolean implements RuleInterface
 
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_BOOLEAN_MESSAGE_ID => 'The value must be a boolean.',
-        ];
-    }
 }

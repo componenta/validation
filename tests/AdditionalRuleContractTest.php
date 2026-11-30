@@ -25,7 +25,8 @@ final class AdditionalRuleContractTest extends TestCase
         self::assertSame($name, $rule->name);
         $context = new RuleContext();
         $path = FieldPath::fromString('input');
-        $formatter = new MessageFormatter(Dictionary::loadAll());
+        $dictionary = Dictionary::loadAll();
+        $formatter = new MessageFormatter($dictionary);
         foreach ($valid as $value) {
             self::assertTrue($rule($value));
             self::assertTrue($rule->validate(FieldValue::present($path, $value), $context));
@@ -39,7 +40,7 @@ final class AdditionalRuleContractTest extends TestCase
             self::assertSame('input', (string) $violation->path);
             self::assertSame('validation.' . $name, $violation->messageId);
             self::assertSame([], $violation->parameters);
-            foreach (array_keys(Dictionary::loadAll()->messages) as $locale) {
+            foreach (array_keys($dictionary->messages) as $locale) {
                 self::assertNotSame('', $formatter->format($violation, $locale));
             }
         }

@@ -81,19 +81,4 @@ final class Password implements RuleInterface
             default => self::INVALID_PASSWORD_MESSAGE_ID,
         };
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Password must be a string, :type given.',
-            self::TOO_SHORT_MESSAGE_ID => 'Password is too short.',
-            self::TOO_LONG_MESSAGE_ID => 'Password is too long.',
-            self::TOO_MANY_BYTES_MESSAGE_ID => 'Password exceeds the allowed byte length.',
-            self::INVALID_ENCODING_MESSAGE_ID => 'Password must be valid UTF-8.',
-            self::CONTAINS_NULL_BYTE_MESSAGE_ID => 'Password must not contain a null byte.',
-            self::BLOCKLISTED_MESSAGE_ID => 'Choose a password that is not common, expected or compromised.',
-            self::INSUFFICIENT_STRENGTH_MESSAGE_ID => 'Password is not strong enough.',
-            self::INVALID_PASSWORD_MESSAGE_ID => 'Password does not satisfy the configured policy.',
-        ];
-    }
 }

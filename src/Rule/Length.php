@@ -139,16 +139,4 @@ final class Length implements RuleInterface
 
         return true;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::INVALID_ENCODING_MESSAGE_ID => 'The value must be valid UTF-8.',
-            self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
-            self::TOO_SHORT_MESSAGE_ID => 'Must be at least :min characters long.',
-            self::TOO_LONG_MESSAGE_ID => 'Must be at most :max characters long.',
-            self::OUT_OF_RANGE_MESSAGE_ID => 'Length must be between :min and :max characters.',
-            self::EXACT_MESSAGE_ID => 'Must be exactly :expected characters long.',
-        ];
-    }
 }

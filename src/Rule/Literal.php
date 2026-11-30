@@ -36,9 +36,4 @@ final class Literal implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MESSAGE_ID => 'The value must equal the configured literal.'];
-    }
 }

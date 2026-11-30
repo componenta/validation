@@ -38,9 +38,4 @@ final class Unique implements RuleInterface
         }
         return new Violations(new Violation($field->path, self::NOT_UNIQUE_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::NOT_UNIQUE_MESSAGE_ID => 'The :attribute has already been taken.'];
-    }
 }

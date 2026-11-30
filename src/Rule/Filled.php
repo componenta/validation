@@ -45,11 +45,4 @@ final class Filled implements RuleInterface
         $violations[] = new Violation($path, self::FILLED_MESSAGE_ID);
         return new Violations(...$violations);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::FILLED_MESSAGE_ID => 'This field must not be empty when present.',
-        ];
-    }
 }

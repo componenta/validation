@@ -65,12 +65,4 @@ final class IsArray implements RuleInterface
 
         return true;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_ARRAY_MESSAGE_ID => 'The value must be an array.',
-            self::NOT_LIST_MESSAGE_ID => 'The value must be a list.',
-        ];
-    }
 }

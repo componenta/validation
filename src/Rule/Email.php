@@ -89,17 +89,4 @@ final class Email implements RuleInterface
 
         return true;
     }
-
-    /**
-     * Returns default English message templates for this rule.
-     *
-     * @return array<string, string> Message ID => Template
-     */
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Email must be a string, :type given.',
-            self::INVALID_EMAIL_MESSAGE_ID => 'Email address is not valid.',
-        ];
-    }
 }

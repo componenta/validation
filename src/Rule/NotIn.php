@@ -83,11 +83,4 @@ final class NotIn implements RuleInterface
         }
         return gettype($value);
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_IN_MESSAGE_ID => 'The value must not be one of: :values.',
-        ];
-    }
 }

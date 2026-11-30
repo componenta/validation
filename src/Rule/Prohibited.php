@@ -28,9 +28,4 @@ final class Prohibited implements RuleInterface
     {
         return $this($field->value) ? true : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MESSAGE_ID => 'This field must be absent or empty.'];
-    }
 }

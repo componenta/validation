@@ -87,13 +87,4 @@ final class Uuid implements RuleInterface
             ? $uuid
             : null;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
-            self::INVALID_UUID_MESSAGE_ID => 'The value is not a valid UUID.',
-            self::INVALID_VERSION_MESSAGE_ID => 'Expected UUID version :expected, got version :actual.',
-        ];
-    }
 }

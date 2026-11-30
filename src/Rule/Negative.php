@@ -66,12 +66,4 @@ final class Negative implements RuleInterface
 
         return true;
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_NUMERIC_MESSAGE_ID => 'Value must be numeric, :type given.',
-            self::NOT_NEGATIVE_MESSAGE_ID => 'The value must be negative.',
-        ];
-    }
 }

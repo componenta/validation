@@ -52,13 +52,4 @@ final class Regex implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, $this->messageId ?? self::NO_MATCH_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            self::NOT_STRING_MESSAGE_ID => 'Value must be a string, :type given.',
-            self::INVALID_ENCODING_MESSAGE_ID => 'The value must be valid UTF-8.',
-            self::NO_MATCH_MESSAGE_ID => 'The value format is invalid.',
-        ];
-    }
 }

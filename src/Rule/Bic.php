@@ -27,9 +27,4 @@ final class Bic implements RuleInterface
     {
         return $this($field->value) ? true : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MESSAGE_ID => 'The value must have a valid BIC format.'];
-    }
 }

@@ -64,16 +64,4 @@ final class FilledFields implements RuleInterface
         }
         return new Violations(new Violation($field->path, $id, $parameters));
     }
-
-    public static function getMessages(): array
-    {
-        return [
-            'validation.exactly_one' => 'Exactly one of :fields must be filled.',
-            'validation.at_least_one' => 'At least one of :fields must be filled.',
-            'validation.mutually_exclusive' => 'At most one of :fields may be filled.',
-            'validation.filled_fields.min' => 'At least :min of :fields must be filled; :actual are filled.',
-            'validation.filled_fields.max' => 'At most :max of :fields may be filled; :actual are filled.',
-            'validation.filled_fields.range' => 'Between :min and :max of :fields must be filled; :actual are filled.',
-        ];
-    }
 }

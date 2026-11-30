@@ -131,8 +131,9 @@ final class RuleViolationContractTest extends TestCase
         self::assertSame('items.0.value', (string) $violation->path);
         self::assertSame($id, $violation->messageId);
         self::assertSame($parameters, $violation->parameters);
-        $formatter = new MessageFormatter(Dictionary::loadAll());
-        foreach (array_keys(Dictionary::loadAll()->messages) as $locale) {
+        $dictionary = Dictionary::loadAll();
+        $formatter = new MessageFormatter($dictionary);
+        foreach (array_keys($dictionary->messages) as $locale) {
             $message = $formatter->format($violation, $locale);
             self::assertNotSame('', $message);
             self::assertDoesNotMatchRegularExpression('/:[a-z_][a-z_0-9]*/i', $message);

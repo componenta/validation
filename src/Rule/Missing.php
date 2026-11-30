@@ -26,9 +26,4 @@ final class Missing implements RuleInterface
             ? true
             : new Violations(new Violation($field->path, self::MISSING_MESSAGE_ID));
     }
-
-    public static function getMessages(): array
-    {
-        return [self::MISSING_MESSAGE_ID => 'This field must be absent.'];
-    }
 }
