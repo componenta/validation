@@ -15,14 +15,12 @@ final readonly class RuleFactoryFactory
 {
     public function __invoke(ContainerInterface $container): RuleFactory
     {
-        $database = $container->has(DatabaseInterface::class)
-            ? $container->get(DatabaseInterface::class)
-            : null;
-        $detector = $container->has(MimeTypeDetectorInterface::class)
-            ? $container->get(MimeTypeDetectorInterface::class)
-            : null;
+        $hasDatabase = $container->has(DatabaseInterface::class);
+        $database = $hasDatabase ? $container->get(DatabaseInterface::class) : null;
+        $hasDetector = $container->has(MimeTypeDetectorInterface::class);
+        $detector = $hasDetector ? $container->get(MimeTypeDetectorInterface::class) : null;
 
-        if ($database !== null && !$database instanceof DatabaseInterface) {
+        if ($hasDatabase && !$database instanceof DatabaseInterface) {
             throw new \InvalidArgumentException(sprintf(
                 '%s service must implement %s.',
                 DatabaseInterface::class,
@@ -30,7 +28,7 @@ final readonly class RuleFactoryFactory
             ));
         }
 
-        if ($detector !== null && !$detector instanceof MimeTypeDetectorInterface) {
+        if ($hasDetector && !$detector instanceof MimeTypeDetectorInterface) {
             throw new \InvalidArgumentException(sprintf(
                 '%s service must implement %s.',
                 MimeTypeDetectorInterface::class,
