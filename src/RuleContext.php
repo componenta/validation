@@ -28,6 +28,7 @@ final class RuleContext
 
     public readonly bool $stopOnFirstFailure;
 
+    private bool $initialized = false;
     private History $historyValue;
     private readonly DateTimeImmutable $referenceTime;
     private readonly ValidationBudget $executionBudget;
@@ -58,7 +59,7 @@ final class RuleContext
         ?DateTimeInterface $now = null,
         ValidationLimits $limits = new ValidationLimits(),
     ) {
-        if (array_key_exists('data', get_object_vars($this))) {
+        if ($this->initialized) {
             throw new \LogicException('Rule context is already initialized.');
         }
         $ownedAttributes = [];
@@ -83,6 +84,7 @@ final class RuleContext
         $this->stopOnFirstFailure = $stopOnFirstFailure;
         $this->historyValue = new History();
         $this->referenceTime = $referenceTime;
+        $this->initialized = true;
     }
 
     /** @internal Validator provides the history of completed top-level evaluations. */

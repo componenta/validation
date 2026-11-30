@@ -141,12 +141,14 @@ final class RuleDefinitionParser
         return $match[0];
     }
 
+    /** @phpstan-impure Advances the cursor past whitespace. */
     private function peek(): ?string
     {
         $this->offset += strspn($this->source, " \t\r\n\v\f", $this->offset);
         return $this->source[$this->offset] ?? null;
     }
 
+    /** @phpstan-impure Advances the cursor on a match. */
     private function consume(string $token): bool
     {
         if ($this->peek() !== $token) {

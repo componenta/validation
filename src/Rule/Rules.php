@@ -21,7 +21,8 @@ final readonly class Rules implements RuleCollectorInterface
     /** @param iterable<mixed, mixed> $rules */
     public function __construct(iterable $rules)
     {
-        if (array_key_exists('items', get_object_vars($this))) {
+        // Casting to array inspects backed slots without evaluating property hooks.
+        if (array_key_exists('items', (array) $this)) {
             throw new LogicException('Rule collection is already initialized.');
         }
         $owned = [];
