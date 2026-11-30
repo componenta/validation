@@ -38,18 +38,18 @@ final readonly class RelatedFields
 
     public function anyFilled(FieldValue $field, RuleContext $context): bool
     {
-        return $this->filled($field, $context) !== [];
+        return $this->countFilled($field, $context) !== 0;
     }
 
     public function allFilled(FieldValue $field, RuleContext $context): bool
     {
-        return count($this->filled($field, $context)) === count($this->references);
+        return $this->countFilled($field, $context) === count($this->references);
     }
 
-    /** @return list<string> Configured references to filled fields. */
-    public function filled(FieldValue $field, RuleContext $context): array
+    /** Count filled references, resolving all of them to detect duplicate concrete paths. */
+    public function countFilled(FieldValue $field, RuleContext $context): int
     {
-        $filled = [];
+        $filled = 0;
         $seen = [$field->path->value => true];
         foreach ($this->references as $reference) {
             $other = $context->resolve($reference, $field->path);
@@ -58,7 +58,7 @@ final readonly class RelatedFields
             }
             $seen[$other->path->value] = true;
             if ($other->present && ValuePresence::isFilled($other->value)) {
-                $filled[] = $reference;
+                ++$filled;
             }
         }
         return $filled;

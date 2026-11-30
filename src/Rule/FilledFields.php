@@ -36,7 +36,7 @@ final class FilledFields implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $count = count($this->fields->filled($field, $context)) + (int) ValuePresence::isFilled($field->value);
+        $count = $this->fields->countFilled($field, $context) + (int) ValuePresence::isFilled($field->value);
         if (($this->min === null || $count >= $this->min) && ($this->max === null || $count <= $this->max)) {
             return true;
         }
