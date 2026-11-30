@@ -4,6 +4,30 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
+// A comparison uses one dependency installation and fresh PHP processes.
+// Restrict the alternative source tree to this package's namespace; never
+// fall back to current source if a class is missing in the baseline.
+$sourceRoot = realpath($argv[1] ?? dirname(__DIR__));
+if ($sourceRoot === false || !is_dir($sourceRoot . '/src')) {
+    throw new InvalidArgumentException('Expected a Validation source checkout.');
+}
+spl_autoload_register(static function (string $class) use ($sourceRoot): void {
+    $prefix = 'Componenta\\Validation\\';
+    if (!str_starts_with($class, $prefix)) {
+        return;
+    }
+    $path = $sourceRoot . '/src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+    if (!is_file($path)) {
+        throw new RuntimeException('Benchmark source is missing ' . $class);
+    }
+    require $path;
+}, prepend: true);
+
+$actual = (new ReflectionClass(\Componenta\Validation\Validator::class))->getFileName();
+if ($actual !== $sourceRoot . '/src/Validator.php') {
+    throw new RuntimeException('Benchmark loaded Validation from an unexpected source tree.');
+}
+
 use Componenta\Validation\ValidationOptions;
 use Componenta\Validation\Internal\ValidationBudget;
 use Componenta\Validation\Error\Violations;
@@ -51,6 +75,48 @@ function requireSuccess(mixed $value): void
 }
 
 printf("PHP %s; median of 7 samples; peak extra allocated memory\n", PHP_VERSION);
+// Separate construction cost from reuse and from actual validation work.
+$factory = new RuleFactory();
+foreach ([100, 1000, 10000] as $size) {
+    measure('factory construction', $size, static function () use ($size): void {
+        for ($i = 0; $i < $size; ++$i) {
+            $factory = new RuleFactory();
+            if (!$factory->has('required') || $factory->has('password')) {
+                throw new RuntimeException('Unexpected default registration.');
+            }
+        }
+    });
+    measure('named rule creation', $size, static function () use ($size, $factory): void {
+        for ($i = 0; $i < $size; ++$i) {
+            $rule = $factory->createNamed('length', [2, 4]);
+            requireSuccess($rule('abc'));
+            if ($rule('a')) {
+                throw new RuntimeException('Named rule did not enforce its lower bound.');
+            }
+        }
+    });
+    measure('nested declaration', $size, static function () use ($size, $factory): void {
+        for ($i = 0; $i < $size; ++$i) {
+            $rule = $factory->createRule('allof(required,oneof(regex("~^ok$~D"),length(3,5)))');
+            requireSuccess($rule('ok'));
+            requireSuccess($rule('valid'));
+            if ($rule('') || $rule('x')) {
+                throw new RuntimeException('Nested declaration lost a constraint.');
+            }
+        }
+    });
+    $definitions = [];
+    for ($i = 0; $i < $size; ++$i) {
+        $definitions['field_' . $i] = 'required|int(true)';
+    }
+    measure('schema construction', $size, static function () use ($definitions, $factory, $size): void {
+        $rules = $factory->createRules($definitions);
+        if (count($rules) !== $size || !$rules->get('field_0')(1) || $rules->get('field_0')('1')) {
+            throw new RuntimeException('Schema compilation changed its rules.');
+        }
+    });
+}
+
 foreach ([100, 1000, 10000] as $size) {
     $data = [];
     $rules = [];

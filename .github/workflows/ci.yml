@@ -83,6 +83,18 @@ jobs:
       - name: Benchmark validation workloads
         if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: php -d pcov.enabled=0 tools/benchmark.php
+      - name: Checkout comparison baseline
+        if: matrix.php == '8.5' && matrix.pair.detector == '3.0' && github.ref == 'refs/heads/compat/mimetype-detector-v3'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 45a0f09960637df41a92d6f3bd85bbe0db2e9d85
+          path: .benchmark-baseline
+          persist-credentials: false
+      - name: Compare validation revisions on the same runner
+        if: matrix.php == '8.5' && matrix.pair.detector == '3.0' && github.ref == 'refs/heads/compat/mimetype-detector-v3'
+        run: |
+          php -d pcov.enabled=0 tools/compare-benchmarks.php .benchmark-baseline
+          rm -rf .benchmark-baseline
       - name: Measure line coverage
         if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: composer coverage
