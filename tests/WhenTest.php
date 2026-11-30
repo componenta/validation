@@ -63,7 +63,7 @@ final class WhenTest extends TestCase
         $rule = match ($declaration) {
             'direct' => When::forField('enabled', true, new Required(), new Email()),
             'callback' => new When(static fn (): bool => false, new Required(), new Email()),
-            'factory' => (new RuleFactory())->createRule('when:enabled:true,required,email'),
+            'factory' => (new RuleFactory())->createRule('when("enabled",true,required,email)'),
         };
         $validator = new Validator(['value' => $rule]);
 

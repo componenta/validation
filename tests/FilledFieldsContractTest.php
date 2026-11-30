@@ -26,6 +26,7 @@ final class FilledFieldsContractTest extends TestCase
             $rules = [
                 new FilledFields(['a', 'b'], $min, $max),
                 $factory->createNamed('filled_fields', [$min, $max, 'a', 'b']),
+                $factory->createRule('filled_fields(' . json_encode($min, JSON_THROW_ON_ERROR) . ',' . json_encode($max, JSON_THROW_ON_ERROR) . ',"a","b")'),
             ];
             foreach (range(0, 7) as $mask) {
                 $data = [];
@@ -49,7 +50,7 @@ final class FilledFieldsContractTest extends TestCase
             ['at_least_one', [], 'min', ['min' => 1, 'actual' => 0]],
             ['mutually_exclusive', ['a' => false, 'b' => 0], 'max', ['max' => 1, 'actual' => 2]],
         ] as [$name, $data, $kind, $parameters]) {
-            foreach ([$factory->createRule($name . '("a","b")'), $factory->createRule($name . ':a,b'), $factory->createNamed($name, ['a', 'b'])] as $rule) {
+            foreach ([$factory->createRule($name . '("a","b")'), $factory->createNamed($name, ['a', 'b'])] as $rule) {
                 self::assertInstanceOf(FilledFields::class, $rule);
                 self::assertSame('filled_fields', $rule->name);
                 $field = FieldValue::missing(FieldPath::fromString('value'));

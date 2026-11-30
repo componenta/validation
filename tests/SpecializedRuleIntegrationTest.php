@@ -125,7 +125,7 @@ final class SpecializedRuleIntegrationTest extends TestCase
     {
         $factory = new RuleFactory();
         $email = $factory->createRule('email');
-        $phone = $factory->createRule('phone:GB');
+        $phone = $factory->createRule('phone("GB")');
 
         self::assertInstanceOf(Email::class, $email);
         self::assertInstanceOf(Phone::class, $phone);

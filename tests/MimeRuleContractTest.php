@@ -36,13 +36,13 @@ final class MimeRuleContractTest extends TestCase
 
     public static function definitions(): iterable
     {
-        yield 'direct matching type' => ['mime_type:text/plain', true];
-        yield 'direct mixed case' => ['mime_type:TEXT/Plain', true];
-        yield 'file mixed case' => ['file:0,Text/PLAIN', true];
-        yield 'direct nonmatching type' => ['mime_type:image/png', false];
-        yield 'file matching type' => ['file:0,text/plain', true];
-        yield 'file nonmatching type' => ['file:0,image/png', false];
-        yield 'file size and type' => ['file:1KB,text/plain', true];
+        yield 'direct matching type' => ['mime_type("text/plain")', true];
+        yield 'direct mixed case' => ['mime_type("TEXT/Plain")', true];
+        yield 'file mixed case' => ['file(null,"Text/PLAIN")', true];
+        yield 'direct nonmatching type' => ['mime_type("image/png")', false];
+        yield 'file matching type' => ['file(null,"text/plain")', true];
+        yield 'file nonmatching type' => ['file(null,"image/png")', false];
+        yield 'file size and type' => ['file("1KB","text/plain")', true];
     }
 
     public function testWildcardAllowlistIsRejectedBeforeReadingContent(): void
@@ -50,7 +50,7 @@ final class MimeRuleContractTest extends TestCase
         $detector = $this->createMock(MimeTypeDetectorInterface::class);
         $detector->expects(self::never())->method('detectMimeType');
         $factory = new RuleFactory(detector: $detector);
-        foreach (['mime_type:text/*', 'mime_type:*/*', 'file:0,text/*', 'file:0,*/*', 'mime_type:*/plain'] as $definition) {
+        foreach (['mime_type("text/*")', 'mime_type("*/*")', 'file(null,"text/*")', 'file(null,"*/*")', 'mime_type("*/plain")'] as $definition) {
             try {
                 $factory->createRule($definition);
                 self::fail('Wildcard was accepted: ' . $definition);

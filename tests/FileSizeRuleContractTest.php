@@ -70,7 +70,7 @@ final class FileSizeRuleContractTest extends TestCase
             'named' => $factory->createNamed('file_size', [2048, 1024]),
             'call syntax' => $factory->createRule('file_size(2048,1024)'),
             'unit bounds' => $factory->createRule('file_size("2 KiB","1 KiB")'),
-            'legacy syntax' => $factory->createRule('file_size:2048,1024'),
+            'exact byte strings' => $factory->createRule('file_size("2048","1024")'),
         ];
         $file = $this->createStub(UploadedFileInterface::class);
         $file->method('getError')->willReturn(UPLOAD_ERR_OK);
@@ -116,7 +116,7 @@ final class FileSizeRuleContractTest extends TestCase
         foreach ([
             $factory->createNamed('file_size', [2048]),
             $factory->createRule('file_size(2048)'),
-            $factory->createRule('file_size:2048'),
+            $factory->createRule('file_size("2 KiB")'),
         ] as $rule) {
             self::assertTrue($rule($file));
         }
@@ -129,6 +129,6 @@ final class FileSizeRuleContractTest extends TestCase
         $file->method('getError')->willReturn(UPLOAD_ERR_OK);
         $file->method('getSize')->willReturn(1);
         self::assertFalse($factory->createRule('file(0)')($file));
-        self::assertTrue($factory->createRule('file:0')($file));
+        self::assertTrue($factory->createRule('file(null)')($file));
     }
 }

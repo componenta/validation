@@ -69,7 +69,7 @@ final class ProviderRegressionTest extends TestCase
 }
 final class NullableProviderDto
 {
-    #[Validate('nullable|email|length:1,255')]
+    #[Validate('nullable(email|length(1,255))')]
     public ?string $email = null;
 }
 interface DelegatedValidatorContract extends ValidatorInterface {}

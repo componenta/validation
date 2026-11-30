@@ -53,8 +53,8 @@ final class ModifierContractTest extends TestCase
         yield 'required sibling is not bypassed' => [new AllOf(new Required(), new Nullable(new Email())), [['value' => 'a@example.com']], [[], ['value' => null], ['value' => 'bad']]];
         yield 'nested wrapper scope' => [new AllOf(new Nullable(new Email()), new Required()), [['value' => 'a@example.com']], [[], ['value' => null]]];
         yield 'explicit OR skip' => [new OneOf(new Sometimes(new Email()), new IsNull()), [[], ['value' => null], ['value' => 'a@example.com']], [['value' => 'bad']]];
-        yield 'legacy suffix modifier' => [(new RuleFactory())->createRule('required|nullable|email'), [['value' => 'a@example.com']], [[], ['value' => null]]];
-        yield 'legacy nullable pipe' => [(new RuleFactory())->createRule('nullable|email'), [['value' => null], ['value' => 'a@example.com']], [[], ['value' => 'bad']]];
+        yield 'typed sibling and wrapper' => [(new RuleFactory())->createRule('required|nullable(email)'), [['value' => 'a@example.com']], [[], ['value' => null]]];
+        yield 'typed nullable wrapper' => [(new RuleFactory())->createRule('nullable(email)'), [['value' => null], ['value' => 'a@example.com']], [[], ['value' => 'bad']]];
     }
 
     public function testSkippedChildrenAreNotExecutedAndUnwrappedSiblingsStillRun(): void
@@ -130,7 +130,7 @@ final class ModifierContractTest extends TestCase
         yield ['nullable'];
         yield ['sometimes'];
         yield ['required|nullable'];
-        yield ['exclude_if:draft,true'];
+        yield ['exclude_if("draft",true)'];
     }
 
     public function testNamedFactoryAndAttributeDoNotReparseArguments(): void

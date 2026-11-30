@@ -43,10 +43,10 @@ final class ExcludeIfTest extends TestCase
         yield 'wrapped one of' => [new When(Conditions::not(Conditions::equals('is_draft', true)), new OneOf(new Required()))];
         yield 'wrapped sequential' => [new When(Conditions::not(Conditions::equals('is_draft', true)), new Sequential(new Required()))];
         yield 'named factory' => [(new RuleFactory())->createNamed('exclude_if', ['is_draft', true, new Required()])];
-        yield 'legacy string guard first' => [(new RuleFactory())->createRule('exclude_if:is_draft,true|required')];
-        yield 'legacy string guard last' => [(new RuleFactory())->createRule('required|exclude_if:is_draft,true')];
-        yield 'legacy one of guard first' => [(new RuleFactory())->createRule('oneof:exclude_if:is_draft,true|required')];
-        yield 'legacy one of guard last' => [(new RuleFactory())->createRule('oneof:required|exclude_if:is_draft,true')];
+        yield 'typed wrapped required' => [(new RuleFactory())->createRule('exclude_if("is_draft",true,required)')];
+        yield 'typed wrapped conjunction' => [(new RuleFactory())->createRule('exclude_if("is_draft",true,allof(required))')];
+        yield 'typed wrapped alternative' => [(new RuleFactory())->createRule('exclude_if("is_draft",true,oneof(required))')];
+        yield 'typed wrapped sequence' => [(new RuleFactory())->createRule('exclude_if("is_draft",true,sequential(required))')];
     }
 
     #[DataProvider('composites')]

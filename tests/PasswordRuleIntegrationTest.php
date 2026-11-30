@@ -165,7 +165,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         self::assertTrue($factory->has('password'));
         self::assertFalse($factory->has('password_policy'));
 
-        foreach (['password:8', 'password:8,all,repeat', 'password_policy'] as $definition) {
+        foreach (['password(8)', 'password(8,"all","repeat")', 'password_policy'] as $definition) {
             try {
                 $factory->createRule($definition);
                 self::fail('Removed password syntax was accepted: ' . $definition);
@@ -187,7 +187,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         $providers = [
             new AttributeValidationProvider($validators, $factory),
             new MapValidationProvider([
-                ModernPasswordDto::class => ['password' => 'password|confirmed:repeat'],
+                ModernPasswordDto::class => ['password' => 'password|confirmed("repeat")'],
             ], $validators, $factory),
         ];
         foreach ($providers as $provider) {
@@ -229,6 +229,6 @@ final class PasswordRuleIntegrationTest extends TestCase
 
 final class ModernPasswordDto
 {
-    #[Validate('password|confirmed:repeat')]
+    #[Validate('password|confirmed("repeat")')]
     public string $password;
 }

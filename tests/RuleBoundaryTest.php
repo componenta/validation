@@ -82,7 +82,7 @@ final class RuleBoundaryTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         if ($declarative) {
-            (new RuleFactory())->createRule('max:' . $bound);
+            (new RuleFactory())->createRule('max(' . json_encode($bound, JSON_THROW_ON_ERROR) . ')');
         } else {
             new DateRange(min: '2025-01-01', max: $bound);
         }
