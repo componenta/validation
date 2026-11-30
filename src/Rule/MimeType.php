@@ -83,9 +83,10 @@ final class MimeType implements RuleInterface
             return new Violations(...$violations);
         }
 
-        if ($value->getError() !== UPLOAD_ERR_OK) {
+        $error = $value->getError();
+        if ($error !== UPLOAD_ERR_OK) {
             $violations[] = new Violation($path, self::UPLOAD_ERROR_MESSAGE_ID, [
-                'code' => $value->getError(),
+                'code' => $error,
             ]);
 
             return new Violations(...$violations);
