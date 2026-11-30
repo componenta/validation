@@ -240,14 +240,26 @@ final class RuleFactory implements RuleFactoryInterface
         return isset($this->factories[$name]) || isset($this->aliases[$name]);
     }
 
-    /** @param array<array-key, mixed> $definitions */
-    public function createRules(array $definitions): array
+    /** @param iterable<array-key, string|RuleInterface> $definitions */
+    public function createRules(iterable $definitions): Rules
     {
-        $rules = [];
+        if ($definitions instanceof Rules) {
+            return $definitions;
+        }
 
+        return new Rules($this->resolveDefinitions($definitions));
+    }
+
+    /** @return iterable<array-key, RuleInterface> */
+    private function resolveDefinitions(iterable $definitions): iterable
+    {
         foreach ($definitions as $field => $definition) {
+            if (!is_int($field) && !is_string($field)) {
+                throw new InvalidArgumentException('Rule collection keys must be strings or integers.');
+            }
+
             if ($definition instanceof RuleInterface) {
-                $rules[$field] = $definition;
+                yield $field => $definition;
                 continue;
             }
 
@@ -260,10 +272,8 @@ final class RuleFactory implements RuleFactoryInterface
                 ));
             }
 
-            $rules[$field] = $this->createRule($definition);
+            yield $field => $this->createRule($definition);
         }
-
-        return $rules;
     }
 
     private function createSingleRule(string $definition, int $depth): RuleInterface

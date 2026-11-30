@@ -28,8 +28,8 @@ interface RuleFactoryInterface
     /**
      * Create multiple rules from field-to-definition map.
      *
-     * @param array<array-key, string|RuleInterface> $definitions Map of field names to rule definitions
-     * @return array<array-key, RuleInterface> Map of field names to rule instances
+     * @param iterable<array-key, string|RuleInterface> $definitions Map of field paths to rule definitions
+     * @return RuleCollectorInterface<RuleInterface> Stable declaration collection
      */
-    public function createRules(array $definitions): array;
+    public function createRules(iterable $definitions): RuleCollectorInterface;
 }

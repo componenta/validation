@@ -12,6 +12,7 @@ use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Rule\Rules;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 
@@ -149,8 +150,35 @@ final class RuleFactoryTest extends TestCase
             'email' => 'email',
         ]);
 
-        self::assertSame($required, $rules['name']);
-        self::assertInstanceOf(Email::class, $rules['email']);
+        self::assertInstanceOf(Rules::class, $rules);
+        self::assertSame($required, $rules->get('name'));
+        self::assertInstanceOf(Email::class, $rules->get('email'));
+        self::assertSame(['name', 'email'], array_keys($rules->toArray()));
+        self::assertSame($rules, $factory->createRules($rules));
+    }
+
+    public function testCreateRulesConsumesAOneShotSourceAndRetainsNativeKeyIdentity(): void
+    {
+        $required = new Required();
+        $email = new Email();
+        $calls = 0;
+        $factory = (new RuleFactory())->withFactory('observe', static function (array $arguments) use (&$calls): RuleInterface {
+            ++$calls;
+            self::assertSame(['value'], $arguments);
+            return new Required();
+        });
+        $definitions = (static function () use ($required, $email): iterable {
+            yield '1' => $required;
+            yield '01' => 'observe("value")';
+            yield 1 => $email;
+        })();
+        $rules = $factory->createRules($definitions);
+        self::assertSame(1, $calls);
+        self::assertSame([1, '01'], array_keys($rules->toArray()));
+        self::assertSame($email, $rules->get('1'));
+        self::assertInstanceOf(Required::class, $rules->get('01'));
+        self::assertSame($rules, $factory->createRules($rules));
+        self::assertSame(1, $calls);
     }
 
     public function testUnavailableServicesHaveActionableDiagnosticsWithoutRegisteringRules(): void

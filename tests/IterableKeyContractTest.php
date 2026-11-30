@@ -8,6 +8,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
+use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
@@ -50,6 +51,21 @@ final class IterableKeyContractTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Rule collection keys must be strings or integers.');
         new Rules($rules);
+    }
+
+    #[DataProvider('invalidKeys')]
+    public function testFactoryRejectsInvalidDefinitionKeysBeforeCreatingTheRule(mixed $key): void
+    {
+        $factory = (new RuleFactory())->withFactory('observe', static function (): never {
+            throw new \LogicException('A malformed key must not reach the rule factory.');
+        });
+        $definitions = (static function () use ($key): iterable {
+            yield $key => 'observe';
+            throw new \LogicException('An invalid key must stop iteration immediately.');
+        })();
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Rule collection keys must be strings or integers.');
+        $factory->createRules($definitions);
     }
 
     public static function invalidKeys(): iterable

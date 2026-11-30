@@ -26,7 +26,7 @@ final readonly class Validator implements ValidatorInterface
         private ClockInterface $clock = new Clock(),
         private ValidationLimits $limits = new ValidationLimits(),
     ) {
-        $this->rules = new Rules($rules);
+        $this->rules = $rules instanceof Rules ? $rules : new Rules($rules);
     }
 
     /** @param iterable<array-key, RuleInterface> $rules */
