@@ -111,6 +111,78 @@ final class ValidationResourceLimitsTest extends TestCase
         $this->assertExceeded('maxInputBytes', fn () => new RuleContext($data, limits: new ValidationLimits(maxInputBytes: 10)));
     }
 
+    public function testDiscardedArraysSpendTheSameBudgetAcrossNestedIterators(): void
+    {
+        $afterYield = 0;
+        $input = static function () use (&$afterYield): array {
+            $generator = static function () use (&$afterYield): iterable {
+                yield 'x' => array_fill(0, 6, 1);
+                ++$afterYield;
+                yield 'x' => 1;
+            };
+            return [$generator(), $generator(), $generator()];
+        };
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($input(), limits: new ValidationLimits(maxInputNodes: 20)));
+        self::assertSame(2, $afterYield);
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($input(), limits: new ValidationLimits(maxInputNodes: 26)));
+        self::assertSame(5, $afterYield);
+        $context = new RuleContext($input(), limits: new ValidationLimits(maxInputNodes: 27));
+        self::assertSame(array_fill(0, 3, ['x' => 1]), $context->data);
+        self::assertSame(8, $afterYield);
+    }
+
+    public function testDiscardedArrayBytesAreChargedAcrossIterators(): void
+    {
+        $input = static function (): array {
+            $generator = static function (): iterable {
+                yield 'x' => [str_repeat('v', 8)];
+                yield 'x' => 1;
+            };
+            return [$generator(), $generator(), $generator()];
+        };
+        $this->assertExceeded('maxInputBytes', fn () => new RuleContext($input(), limits: new ValidationLimits(maxInputBytes: 29)));
+        $context = new RuleContext($input(), limits: new ValidationLimits(maxInputBytes: 30));
+        self::assertSame(array_fill(0, 3, ['x' => 1]), $context->data);
+    }
+
+    public function testRetainedArrayCreditDoesNotCoverNestedIteratorYields(): void
+    {
+        $input = static function (): iterable {
+            yield 'row' => ['a' => ['v' => 7], 'it' => (static function (): iterable {
+                yield 'x' => 1;
+            })()];
+        };
+        $context = new RuleContext($input(), limits: new ValidationLimits(maxInputNodes: 5, maxInputBytes: 10));
+        self::assertSame(['row' => ['a' => ['v' => 7], 'it' => ['x' => 1]]], $context->data);
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($input(), limits: new ValidationLimits(maxInputNodes: 4)));
+    }
+
+    public function testRetainedArrayCreditOnlyCoversObservedSizeAndCannotBeTransferred(): void
+    {
+        $grow = static function (): iterable {
+            $array = ['a' => 1];
+            yield 0 => ['ref' => &$array];
+            $array = [1, 2, 3];
+        };
+        self::assertSame([['ref' => [1, 2, 3]]], (new RuleContext($grow(), limits: new ValidationLimits(maxInputNodes: 5)))->data);
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($grow(), limits: new ValidationLimits(maxInputNodes: 4)));
+        $shrink = static function (): iterable {
+            $array = [1, 2, 3];
+            yield 0 => ['ref' => &$array];
+            $array = [];
+            yield 1 => ['x' => 1];
+        };
+        self::assertSame([['ref' => []], ['x' => 1]], (new RuleContext($shrink(), limits: new ValidationLimits(maxInputNodes: 7)))->data);
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($shrink(), limits: new ValidationLimits(maxInputNodes: 6)));
+
+        $repeated = static function (): iterable {
+            yield '1' => ['x' => 1];
+            yield 1 => ['y' => 2];
+        };
+        self::assertSame([1 => ['y' => 2]], (new RuleContext($repeated(), limits: new ValidationLimits(maxInputNodes: 4)))->data);
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($repeated(), limits: new ValidationLimits(maxInputNodes: 3)));
+    }
+
     public function testDepthAndStringByteLimitsAreInclusive(): void
     {
         $rule = new Required();

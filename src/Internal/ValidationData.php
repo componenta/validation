@@ -50,15 +50,18 @@ final class ValidationData
         array &$activeReferences,
         ?ValidationBudget $budget = null,
         int $depth = 0,
+        ?BufferedInputCredit $credit = null,
     ): void {
         $budget?->checkDepth($depth);
         foreach ($data as $key => $value) {
-            $budget?->input($key, $value);
+            if ($budget !== null && $credit !== null) {
+                $budget->bufferedInput($key, $value, $credit);
+            }
             if (!is_array($value)) {
                 continue;
             }
             $reference = self::enterArrayReference(ReflectionReference::fromArrayElement($data, $key), $activeReferences);
-            self::inspectArray($value, $activeReferences, $budget, $depth + 1);
+            self::inspectArray($value, $activeReferences, $budget, $depth + 1, $credit);
             if ($reference !== null) {
                 unset($activeReferences[$reference]);
             }
@@ -113,24 +116,27 @@ final class ValidationData
         // Iterators can yield arbitrary keys, unlike PHP arrays. Do not
         // silently coerce null, booleans or floats into different field names.
         $entries = [];
-        // Bound arrays retained by a generator before asking for its next
-        // yield. Use a separate preflight snapshot of the remaining budget:
-        // the final pass still charges retained descendants once, after
-        // last-value-wins and any reference changes during outer iteration.
-        $bufferBudget = clone $budget;
+        // Charge all observed array entries against the same run budget.
+        // Only retained arrays receive credit in the final pass. Discarded
+        // arrays never refund the work already done, even across iterators.
+        /** @var array<array-key, BufferedInputCredit> $credits */
+        $credits = [];
         foreach ($data as $key => $value) {
             if (!is_int($key) && !is_string($key)) {
                 throw new InvalidArgumentException('Validation input keys must be strings or integers.');
             }
             $budget->input($key, $value);
-            $bufferBudget->input($key, $value);
             if (is_array($value)) {
+                $credit = new BufferedInputCredit();
                 $bufferReferences = $activeReferences;
-                self::inspectArray($value, $bufferReferences, $bufferBudget, $depth + 1);
+                self::inspectArray($value, $bufferReferences, $budget, $depth + 1, $credit);
+                $credits[$key] = $credit;
+            } else {
+                unset($credits[$key]);
             }
             $entries[$key] = $value;
         }
-        $result = self::readArray($entries, $activeReferences, $iterables, budget: $budget, depth: $depth, countEntries: false);
+        $result = self::readArray($entries, $activeReferences, $iterables, budget: $budget, depth: $depth, countEntries: false, bufferedCredits: $credits);
         $iterables[$data] = $result;
 
         return $result;
@@ -152,6 +158,7 @@ final class ValidationData
      * @param array<array-key, mixed> $data
      * @param array<string, true> $activeReferences
      * @param WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables
+     * @param array<array-key, BufferedInputCredit> $bufferedCredits
      * @return array<array-key, mixed>
      */
     private static function readArray(
@@ -163,19 +170,24 @@ final class ValidationData
         ?ValidationBudget $budget = null,
         int $depth = 0,
         bool $countEntries = true,
+        ?BufferedInputCredit $credit = null,
+        array $bufferedCredits = [],
     ): array {
         $budget?->checkDepth($depth);
         $replacements = [];
         foreach ($data as $key => $value) {
             if ($countEntries) {
-                $budget?->input($key, $value);
+                $budget?->input($key, $value, $credit);
             }
             $slot = ReflectionReference::fromArrayElement($data, $key);
             $replace = $slot !== null;
             if (is_array($value)) {
                 $reference = self::enterArrayReference($slot, $activeReferences);
                 $nestedChanged = false;
-                $value = self::readArray($value, $activeReferences, $iterables, $materializeIterables, $nestedChanged, $budget, $depth + 1);
+                $value = self::readArray(
+                    $value, $activeReferences, $iterables, $materializeIterables, $nestedChanged, $budget, $depth + 1,
+                    credit: $countEntries ? $credit : ($bufferedCredits[$key] ?? null),
+                );
                 $replace = $replace || $nestedChanged;
                 if ($reference !== null) {
                     unset($activeReferences[$reference]);

@@ -25,15 +25,25 @@ final class ValidationBudget
         self::check($depth, $this->limits->maxDepth, 'maxDepth');
     }
 
-    public function input(int|string $key, #[\SensitiveParameter] mixed $value): void
+    public function input(int|string $key, #[\SensitiveParameter] mixed $value, ?BufferedInputCredit $credit = null): void
     {
+        $bytes = self::inputBytes($key, $value);
+        self::consume($this->inputNodes, $credit?->chargeNode() ?? 1, $this->limits->maxInputNodes, 'maxInputNodes');
+        self::consume($this->inputBytes, $credit?->chargeBytes($bytes) ?? $bytes, $this->limits->maxInputBytes, 'maxInputBytes');
+    }
+
+    /** Charge an observed entry now; retain credit only for the final array value. */
+    public function bufferedInput(int|string $key, #[\SensitiveParameter] mixed $value, BufferedInputCredit $credit): void
+    {
+        $bytes = self::inputBytes($key, $value);
         self::consume($this->inputNodes, 1, $this->limits->maxInputNodes, 'maxInputNodes');
-        if (is_string($key)) {
-            self::consume($this->inputBytes, strlen($key), $this->limits->maxInputBytes, 'maxInputBytes');
-        }
-        if (is_string($value)) {
-            self::consume($this->inputBytes, strlen($value), $this->limits->maxInputBytes, 'maxInputBytes');
-        }
+        self::consume($this->inputBytes, $bytes, $this->limits->maxInputBytes, 'maxInputBytes');
+        $credit->record($bytes);
+    }
+
+    private static function inputBytes(int|string $key, #[\SensitiveParameter] mixed $value): int
+    {
+        return (is_string($key) ? strlen($key) : 0) + (is_string($value) ? strlen($value) : 0);
     }
 
     public function target(string $path): void
