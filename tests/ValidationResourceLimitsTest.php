@@ -37,10 +37,52 @@ final class ValidationResourceLimitsTest extends TestCase
         }
     }
 
-    public function testNegativeLimitIsConfigurationError(): void
+    public function testDefaultResourcePolicyMatchesTheDocumentedBudgets(): void
     {
+        $limits = new ValidationLimits();
+        self::assertSame(64, $limits->maxDepth);
+        self::assertSame(100_000, $limits->maxInputNodes);
+        self::assertSame(16 * 1024 * 1024, $limits->maxInputBytes);
+        self::assertSame(100_000, $limits->maxTargets);
+        self::assertSame(16 * 1024 * 1024, $limits->maxPathBytes);
+        self::assertSame(100_000, $limits->maxRuleEvaluations);
+        self::assertSame(10_000, $limits->maxViolations);
+        self::assertSame(1_000, $limits->maxRecordLookups);
+        self::assertSame(1_000_000, $limits->maxPairwiseComparisons);
+        self::assertSame(16 * 1024 * 1024, $limits->maxDivisibilityWork);
+
+        $budget = (new RuleContext())->budget;
+        self::assertSame(1_000, $budget->remaining(\Componenta\Validation\WorkType::RecordLookup));
+        self::assertSame(1_000_000, $budget->remaining(\Componenta\Validation\WorkType::PairwiseComparison));
+        self::assertSame(16 * 1024 * 1024, $budget->remaining(\Componenta\Validation\WorkType::Divisibility));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('resourceLimits')]
+    public function testEachLimitAllowsZeroAndNullButRejectsNegativeValues(string $name): void
+    {
+        $baseline = get_object_vars(new ValidationLimits());
+        foreach ([0, null, PHP_INT_MAX] as $value) {
+            $limits = new ValidationLimits(...[$name => $value]);
+            self::assertSame($value, $limits->{$name});
+            $expected = $baseline;
+            $expected[$name] = $value;
+            self::assertSame($expected, get_object_vars($limits));
+        }
+
         $this->expectException(InvalidArgumentException::class);
-        new ValidationLimits(maxDepth: -1);
+        $this->expectExceptionMessage('Validation limit ' . $name . ' must be nonnegative or null.');
+        new ValidationLimits(...[$name => -1]);
+    }
+
+    public static function resourceLimits(): iterable
+    {
+        foreach ([
+            'maxDepth', 'maxInputNodes', 'maxInputBytes', 'maxTargets', 'maxPathBytes',
+            'maxRuleEvaluations', 'maxViolations', 'maxRecordLookups', 'maxPairwiseComparisons',
+            'maxDivisibilityWork',
+        ] as $limit) {
+            yield $limit => [$limit];
+        }
     }
 
     public function testMaterializationLimitCountsYieldsEvenWithRepeatedKeys(): void
