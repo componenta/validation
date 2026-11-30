@@ -103,4 +103,56 @@ final class RuleContextContractTest extends TestCase
         $local[0]['value'] = 'local';
         self::assertSame([['value' => 'original']], $context->resolve('items')->value);
     }
+
+    public function testReferenceTimeIsCapturedBeforeMaterializingInput(): void
+    {
+        foreach ([
+            new \DateTime('2030-01-01T00:00:00.123456+01:00'),
+            new DateTimeImmutable('2030-01-01T00:00:00.123456+01:00'),
+        ] as $reference) {
+            $input = (static function () use ($reference): iterable {
+                // Even DateTimeImmutable can be reinitialized through its constructor.
+                $reference->__construct('2040-01-01T00:00:00Z');
+                yield 'value' => 'prepared';
+            })();
+
+            $context = new RuleContext($input, now: $reference);
+            self::assertSame(['value' => 'prepared'], $context->data);
+            self::assertSame('2040-01-01T00:00:00+00:00', $reference->format(DATE_ATOM));
+            self::assertSame('2030-01-01T00:00:00.123456+01:00', $context->now->format('Y-m-d\TH:i:s.uP'));
+        }
+    }
+
+    public function testDateRuleUsesClockObservationMadeBeforeGeneratorSideEffects(): void
+    {
+        $clock = new class implements ClockInterface {
+            public DateTimeImmutable $value;
+            public int $calls = 0;
+
+            public function __construct()
+            {
+                $this->value = new DateTimeImmutable('2030-01-01T00:00:00Z');
+            }
+
+            public function now(): DateTimeImmutable
+            {
+                ++$this->calls;
+                return $this->value;
+            }
+        };
+        $input = (static function () use ($clock): iterable {
+            $clock->value->__construct('2020-01-01T00:00:00Z');
+            yield 'date' => '2025-01-01T00:00:00Z';
+        })();
+
+        $validator = new Validator(['date' => new \Componenta\Validation\Rule\Before('now')], clock: $clock);
+        self::assertTrue($validator->validate($input));
+        self::assertSame(1, $clock->calls);
+
+        // A later run still receives a fresh observation from the clock.
+        $result = $validator->validate(['date' => '2025-01-01T00:00:00Z']);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame('validation.before.not_before', $result->items[0]->messageId);
+        self::assertSame(2, $clock->calls);
+    }
 }

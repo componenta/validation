@@ -71,6 +71,10 @@ final class RuleContext
         // Reject malformed metadata before consuming a potentially one-shot
         // input. Prepare both snapshots before assigning readonly state.
         $ownedAttributes = ValidationData::snapshotArray($ownedAttributes);
+        // Snapshot the run's time before advancing any application iterator.
+        $referenceTime = $now === null
+            ? new DateTimeImmutable('now', new DateTimeZone('UTC'))
+            : DateTimeImmutable::createFromInterface($now);
         $budget = new ValidationBudget($limits);
         $ownedData = ValidationData::materialize($data, $budget);
         $this->executionBudget = $budget;
@@ -78,9 +82,7 @@ final class RuleContext
         $this->attributes = $ownedAttributes;
         $this->stopOnFirstFailure = $stopOnFirstFailure;
         $this->historyValue = new History();
-        $this->referenceTime = $now === null
-            ? new DateTimeImmutable('now', new DateTimeZone('UTC'))
-            : DateTimeImmutable::createFromInterface($now);
+        $this->referenceTime = $referenceTime;
     }
 
     /** @internal Validator provides the history of completed top-level evaluations. */
