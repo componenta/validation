@@ -46,4 +46,26 @@ final class UnicodeRuleContractTest extends TestCase
         self::assertTrue((new AlphaNumeric())('a1'));
         self::assertTrue((new AlphaDash())('a1_-'));
     }
+    public function testLongValidUnicodeInputsDoNotExhaustTheRegexMatchBudget(): void
+    {
+        $old = ini_get('pcre.backtrack_limit');
+        try {
+            ini_set('pcre.backtrack_limit', '128');
+            foreach ([
+                [new Alpha(), str_repeat("e\u{0301}", 10000)],
+                [new AlphaNumeric(), str_repeat("e\u{0301}1", 10000)],
+                [new AlphaDash(), str_repeat("e\u{0301}1_-", 10000)],
+            ] as [$rule, $value]) {
+                self::assertTrue($rule($value));
+                self::assertTrue((new Validator(['value' => $rule]))->validate(['value' => $value]));
+                self::assertFalse($rule($value . "!"));
+            }
+            self::assertFalse((new AlphaNumeric())("1\u{0301}"));
+            self::assertFalse((new AlphaDash())("_\u{0301}"));
+            self::assertFalse((new AlphaDash())("-\u{0301}"));
+            self::assertTrue((new AlphaDash())("a\u{0301}\u{0302}_"));
+        } finally {
+            ini_set('pcre.backtrack_limit', $old);
+        }
+    }
 }

@@ -37,8 +37,12 @@ final class Alpha implements RuleInterface
         if (!is_string($value)) {
             return false;
         }
-        $pattern = $this->ascii ? '/^[a-zA-Z]+$/D' : '/(?:\p{L}\p{M}*+)++\z/uA';
-        return preg_match($pattern, $value) === 1;
+        if ($this->ascii) {
+            return preg_match('/^[a-zA-Z]+$/D', $value) === 1;
+        }
+        // Avoid one repeated regex group per code point: long valid inputs
+        // must not exhaust PCRE's match budget merely because of their length.
+        return preg_match('/\A\p{L}[\p{L}\p{M}]*+\z/u', $value) === 1;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure

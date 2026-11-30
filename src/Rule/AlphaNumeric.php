@@ -37,8 +37,13 @@ final class AlphaNumeric implements RuleInterface
         if (!is_string($value)) {
             return false;
         }
-        $pattern = $this->ascii ? '/^[a-zA-Z0-9]+$/D' : '/(?:\p{L}\p{M}*+|\p{N})++\z/uA';
-        return preg_match($pattern, $value) === 1;
+        if ($this->ascii) {
+            return preg_match('/^[a-zA-Z0-9]+$/D', $value) === 1;
+        }
+        // Avoid one repeated regex group per code point: long valid inputs
+        // must not exhaust PCRE's match budget merely because of their length.
+        return preg_match('/\A[\p{L}\p{N}\p{M}]++\z/u', $value) === 1
+            && preg_match('/(?<![\p{L}\p{M}])\p{M}/u', $value) === 0;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
