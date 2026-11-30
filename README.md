@@ -239,6 +239,8 @@ With componenta/validation-app, app:build exports complete validation definition
 
 Production inserts MapValidationProvider before AttributeValidationProvider. A class with custom attributes, rule objects, dynamic arguments or conflicting declarations is omitted from the map and handled entirely through native attributes. Field determines an alias and has priority over Validate::as; it does not define a rule itself. An absent entry returns null from MapValidationProvider so the composite can delegate to the next provider.
 
+Inherited private properties retain their own rule declarations. They are processed after ordinary reflected properties, starting with the nearest ancestor. Assign distinct field aliases if private declarations share a name; duplicate field mappings are rejected. Classes with inherited private validation attributes use native resolution instead of a compiled map.
+
 Each provide() creates rules through the current RuleFactoryInterface and validators through ValidatorFactoryInterface. Native attributes and nested constructor arguments are fresh for each provided validator. Validator services follow their container lifetime. Repeated validate() calls retain the returned validator's own state.
 
 An application factory registration for ValidationProviderInterface, supplied after the package ConfigProviders, replaces the default provider entirely. Its returned provider is used directly, including null results. Existing provider instances can be returned from that factory.

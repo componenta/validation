@@ -9,11 +9,13 @@ use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Rule\RuleInterface;
 use ReflectionClass;
+use ReflectionProperty;
 
 /**
  * @internal Native attribute locations, never evaluated arguments or rule instances.
  * @phpstan-type PropertyMetadata array{rules: list<int>, validate: list<int>, attributes: list<int>, field: list<int>}
- * @phpstan-type Metadata array{properties: array<string, PropertyMetadata>, validated_by: list<int>, complete: bool}
+ * @phpstan-type PrivatePropertyMetadata array{class: class-string, name: string, locations: PropertyMetadata}
+ * @phpstan-type Metadata array{properties: array<string, PropertyMetadata>, inherited_private: list<PrivatePropertyMetadata>, validated_by: list<int>, complete: bool}
  */
 final class AttributeMetadata
 {
@@ -25,29 +27,35 @@ final class AttributeMetadata
         $properties = [];
         $complete = true;
         foreach ($class->getProperties() as $property) {
-            $locations = ['rules' => [], 'validate' => [], 'attributes' => [], 'field' => []];
-            foreach ($property->getAttributes() as $position => $attribute) {
-                $name = $attribute->getName();
-                if (is_a($name, RuleInterface::class, true)) {
-                    $locations['rules'][] = $position;
-                }
-                if (is_a($name, Validate::class, true)) {
-                    $locations['validate'][] = $position;
-                }
-                if (is_a($name, RuleAttribute::class, true)) {
-                    $locations['attributes'][] = $position;
-                }
-                if (is_a($name, Field::class, true)) {
-                    $locations['field'][] = $position;
-                }
-                if (!self::isLoaded($name)) {
-                    $complete = false;
-                }
-            }
-            if ($locations['rules'] !== [] || $locations['validate'] !== [] || $locations['attributes'] !== []) {
+            $locations = self::inspectProperty($property, $complete);
+            if (self::hasRules($locations)) {
                 $properties[$property->getName()] = $locations;
             }
         }
+
+        // ReflectionClass::getProperties() omits private ancestor properties.
+        // Each is a distinct declaration, even if a descendant reuses its name.
+        // Keep the existing name-keyed metadata intact for compiled maps, and
+        // signal that this class requires native resolution.
+        $inheritedPrivate = [];
+        for ($parent = $class->getParentClass(); $parent !== false; $parent = $parent->getParentClass()) {
+            foreach ($parent->getProperties(ReflectionProperty::IS_PRIVATE) as $property) {
+                if ($property->getDeclaringClass()->getName() !== $parent->getName()) {
+                    continue;
+                }
+
+                $locations = self::inspectProperty($property, $complete);
+                if (self::hasRules($locations)) {
+                    $inheritedPrivate[] = [
+                        'class' => $parent->getName(),
+                        'name' => $property->getName(),
+                        'locations' => $locations,
+                    ];
+                    $complete = false;
+                }
+            }
+        }
+
         $validatedBy = [];
         foreach ($class->getAttributes() as $position => $attribute) {
             if (is_a($attribute->getName(), ValidatedBy::class, true)) {
@@ -57,8 +65,47 @@ final class AttributeMetadata
                 $complete = false;
             }
         }
-        return ['properties' => $properties, 'validated_by' => $validatedBy, 'complete' => $complete];
+
+        return [
+            'properties' => $properties,
+            'inherited_private' => $inheritedPrivate,
+            'validated_by' => $validatedBy,
+            'complete' => $complete,
+        ];
     }
+
+    /** @return PropertyMetadata */
+    private static function inspectProperty(ReflectionProperty $property, bool &$complete): array
+    {
+        $locations = ['rules' => [], 'validate' => [], 'attributes' => [], 'field' => []];
+        foreach ($property->getAttributes() as $position => $attribute) {
+            $name = $attribute->getName();
+            if (is_a($name, RuleInterface::class, true)) {
+                $locations['rules'][] = $position;
+            }
+            if (is_a($name, Validate::class, true)) {
+                $locations['validate'][] = $position;
+            }
+            if (is_a($name, RuleAttribute::class, true)) {
+                $locations['attributes'][] = $position;
+            }
+            if (is_a($name, Field::class, true)) {
+                $locations['field'][] = $position;
+            }
+            if (!self::isLoaded($name)) {
+                $complete = false;
+            }
+        }
+
+        return $locations;
+    }
+
+    /** @param PropertyMetadata $locations */
+    private static function hasRules(array $locations): bool
+    {
+        return $locations['rules'] !== [] || $locations['validate'] !== [] || $locations['attributes'] !== [];
+    }
+
     private static function isLoaded(string $name): bool
     {
         return class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false);

@@ -14,6 +14,7 @@ use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\ValidatorInterface;
 use InvalidArgumentException;
 use ReflectionClass;
+use ReflectionProperty;
 
 /** @internal
  *  @phpstan-import-type Metadata from AttributeMetadata
@@ -35,7 +36,7 @@ final readonly class AttributeValidatorFactory
             throw new InvalidArgumentException(sprintf('Class "%s" declares #[ValidatedBy] more than once.', $class->getName()));
         }
         if ($validatedBy !== []) {
-            if ($metadata['properties'] !== []) {
+            if ($metadata['properties'] !== [] || $metadata['inherited_private'] !== []) {
                 throw new InvalidArgumentException(sprintf(
                     'Class "%s" cannot combine #[ValidatedBy] with property validation attributes.', $class->getName(),
                 ));
@@ -50,13 +51,14 @@ final readonly class AttributeValidatorFactory
         }
 
         $fields = [];
-        foreach ($metadata['properties'] as $propertyName => $positions) {
+        foreach (self::declarations($class, $metadata) as [$property, $positions]) {
+            $propertyName = $property->getName();
             if (count($positions['field']) > 1) {
                 throw new InvalidArgumentException(sprintf(
                     'Property "%s::$%s" declares #[Field] more than once.', $class->getName(), $propertyName,
                 ));
             }
-            $attributes = $class->getProperty($propertyName)->getAttributes();
+            $attributes = $property->getAttributes();
             $instances = [];
             $instance = static function (int $position) use ($attributes, &$instances): object {
                 return $instances[$position] ??= $attributes[$position]->newInstance();
@@ -97,6 +99,20 @@ final readonly class AttributeValidatorFactory
         }
 
         return $fields === [] ? null : $this->validators->createFrom($fields);
+    }
+
+    /** @param ReflectionClass<object> $class
+     *  @param Metadata $metadata
+     *  @return iterable<array{ReflectionProperty, array}>
+     */
+    private static function declarations(ReflectionClass $class, array $metadata): iterable
+    {
+        foreach ($metadata['properties'] as $name => $locations) {
+            yield [$class->getProperty($name), $locations];
+        }
+        foreach ($metadata['inherited_private'] as $entry) {
+            yield [new ReflectionProperty($entry['class'], $entry['name']), $entry['locations']];
+        }
     }
 
     private static function assertService(string $service, string $entry): void
