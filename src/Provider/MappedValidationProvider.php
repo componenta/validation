@@ -31,8 +31,11 @@ final class MappedValidationProvider implements ValidationProviderInterface
             return null;
         }
 
-        /** @var ValidatorInterface $validator */
-        $validator = $this->container->get($this->validators[$entryId]);
+        $service = $this->validators[$entryId];
+        $validator = $this->container->get($service);
+        if (!$validator instanceof ValidatorInterface) {
+            throw new \InvalidArgumentException(sprintf('Validator service "%s" must implement %s.', $service, ValidatorInterface::class));
+        }
         return $validator;
     }
 
@@ -44,6 +47,9 @@ final class MappedValidationProvider implements ValidationProviderInterface
      */
     public function register(string $id, string $validatorClass): void
     {
+        if (trim($id) === '' || trim($validatorClass) === '') {
+            throw new \InvalidArgumentException('Validation mappings require non-empty entry and service IDs.');
+        }
         $this->validators[$id] = $validatorClass;
     }
 
