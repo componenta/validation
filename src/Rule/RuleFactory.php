@@ -186,7 +186,7 @@ final class RuleFactory implements RuleFactoryInterface
             throw new InvalidArgumentException('Rule arguments must be a positional list.');
         }
         if ($registration['signature'] !== null) {
-            $arguments = RuleArguments::normalize($canonical, $registration['signature'], $arguments);
+            RuleArguments::assertValid($canonical, $registration['signature'], $arguments);
         }
         return ($registration['factory'])($arguments);
     }
@@ -202,7 +202,7 @@ final class RuleFactory implements RuleFactoryInterface
 
     private static function normalizeName(string $name): string
     {
-        return strtolower(trim($name));
+        return strtolower(trim($name, " \t\r\n\v\f"));
     }
 
     private function resolveName(string $name): string

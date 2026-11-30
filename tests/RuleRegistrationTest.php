@@ -61,6 +61,8 @@ final class RuleRegistrationTest extends TestCase
         yield ['rule:argument'];
         yield ['rule()'];
         yield ['rule|other'];
+        yield ["\0rule"];
+        yield ["rule\0"];
     }
 
     public function testAliasUsesOnlyTheSignatureOfItsCurrentRegistration(): void
@@ -196,5 +198,35 @@ final class RuleRegistrationTest extends TestCase
             }
             self::assertSame($failure, $caught);
         }
+    }
+
+    public function testNamedAndDeclarativeNamesUseTheSameWhitespaceGrammar(): void
+    {
+        $base = new RuleFactory();
+        $factory = $base->withFactory("\f CUSTOM-CHOICE \t", static fn (array $values): In => new In($values));
+        $factory = $factory->withAlias("\v ALT \r", "\f custom-choice \n");
+
+        self::assertTrue($factory->has("\fALT\n"));
+        self::assertTrue(($factory->createNamed("\f ALT \r", ['x']))('x'));
+        self::assertTrue(($factory->createRule("\f ALT (\"x\") \v"))('x'));
+        self::assertFalse($base->has('alt'));
+
+        foreach (["\0required", "required\0"] as $name) {
+            self::assertFalse($factory->has($name));
+            foreach ([
+                fn () => $factory->createNamed($name),
+                fn () => $factory->createRule($name),
+                fn () => $factory->withAlias($name, 'required'),
+                fn () => $factory->withAlias('new-alias', $name),
+            ] as $create) {
+                try {
+                    $create();
+                    self::fail('A NUL byte was silently removed from a rule name.');
+                } catch (InvalidArgumentException) {
+                    self::assertFalse($factory->has('new-alias'));
+                }
+            }
+        }
+        self::assertTrue(($factory->createNamed('required'))('value'));
     }
 }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Internal;
 
+use Componenta\Number\NumberParser;
+use Componenta\Number\NumericComparator;
 use InvalidArgumentException;
 use JsonException;
 
@@ -60,7 +62,7 @@ final class RuleDefinitionParser
             }
         }
 
-        return ['name' => strtolower($name), 'arguments' => $arguments];
+        return ['name' => $name, 'arguments' => $arguments];
     }
 
     private function argument(int $depth): mixed
@@ -77,10 +79,14 @@ final class RuleDefinitionParser
             }
             $this->offset += strlen($match[0]);
             try {
-                return RuleArguments::nativeNumber($match[0]);
+                $number = NumberParser::tryParse($match[0]);
+                if ($number !== null && NumericComparator::compareDecimal($number, $match[0]) === 0) {
+                    return $number;
+                }
             } catch (InvalidArgumentException) {
-                throw $this->syntaxError('Number cannot be represented exactly; quote exact decimal bounds.');
+                // Invalid numeric conversion is a declaration syntax error.
             }
+            throw $this->syntaxError('Number cannot be represented exactly; quote exact decimal bounds.');
         }
 
         $start = $this->offset;

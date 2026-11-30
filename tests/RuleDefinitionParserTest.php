@@ -184,4 +184,32 @@ final class RuleDefinitionParserTest extends TestCase
         yield ['in:001,1'];
         yield ["required\0"];
     }
+
+    #[DataProvider('malformedSyntax')]
+    public function testMalformedSyntaxReportsTheByteAndDoesNotInvokeFactories(string $definition, string $message): void
+    {
+        $calls = 0;
+        $factory = (new RuleFactory())->withFactory('capture', static function () use (&$calls): RuleInterface {
+            ++$calls;
+            return new Required();
+        });
+        try {
+            $factory->createRule($definition);
+            self::fail('Malformed definition was accepted.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame($message, $exception->getMessage());
+            self::assertSame(0, $calls);
+        }
+    }
+
+    public static function malformedSyntax(): iterable
+    {
+        yield 'blank' => [" \f\t", 'Rule definition cannot be empty.'];
+        yield 'invalid numeric token' => ['capture(+)', 'Invalid number literal. At byte 8.'];
+        yield 'unterminated quote' => ['capture("abc', 'Unterminated string literal. At byte 12.'];
+        yield 'invalid JSON escape' => ['capture("x\q")', 'Invalid string literal. At byte 13.'];
+        yield 'unexpected colon' => ['capture:1', 'Unexpected token. At byte 7.'];
+        yield 'unexpected close' => ['capture())', 'Unexpected token. At byte 9.'];
+        yield 'unrepresentable number' => ['capture(1e999)', 'Number cannot be represented exactly; quote exact decimal bounds. At byte 13.'];
+    }
 }

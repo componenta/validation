@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Validation\Internal;
 
 use Componenta\Mime\MimeType;
-use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Lookup\RecordLookupInterface;
@@ -20,7 +19,7 @@ final class RuleArguments
      * Minimum arity, fixed parameter types and optional variadic type.
      * A question mark admits null.
      */
-    public static function normalize(string $name, array $signature, array $arguments): array
+    public static function assertValid(string $name, array $signature, array $arguments): void
     {
         [$min, $types, $variadic] = array_pad($signature, 3, null);
         $count = count($arguments);
@@ -33,7 +32,6 @@ final class RuleArguments
             $nullable = str_starts_with($type, '?');
             $type = ltrim($type, '?');
             if ($nullable && $value === null) {
-                $arguments[$index] = null;
                 continue;
             }
 
@@ -59,19 +57,6 @@ final class RuleArguments
             if ($type === 'field') {
                 PathSyntax::assertReference($value);
             }
-            $arguments[$index] = $value;
         }
-
-        return $arguments;
-    }
-
-    /** Parse a native numeric literal without losing its decimal value. */
-    public static function nativeNumber(string $value): int|float
-    {
-        $number = NumberParser::tryParse($value);
-        if ($number === null || NumericComparator::compareDecimal($number, $value) !== 0) {
-            throw new InvalidArgumentException('Number cannot be represented exactly as a native value; quote exact decimal strings.');
-        }
-        return $number;
     }
 }
