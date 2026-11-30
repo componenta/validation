@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Provider;
 
+use Componenta\Validation\Attribute\ValidatedBy;
 use Componenta\Validation\Internal\AttributeMetadata;
 use Componenta\Validation\ValidatorInterface;
 use Psr\Container\ContainerInterface;
+use ReflectionAttribute;
 use ReflectionClass;
 
 /**
@@ -31,6 +33,9 @@ final readonly class ValidatedByProvider implements ValidationProviderInterface
         }
 
         $class = new ReflectionClass($entryId);
+        if ($class->getAttributes(ValidatedBy::class, ReflectionAttribute::IS_INSTANCEOF) === []) {
+            return null;
+        }
         $validatorClass = AttributeMetadata::delegatedService($class, AttributeMetadata::inspect($class));
 
         if ($validatorClass === null) {

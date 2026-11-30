@@ -51,6 +51,12 @@ class ResolutionPrivateParentDto
 #[ResolutionAttribute(ResolutionValidatorContract::class)]
 final class ResolutionConflictingInheritedDto extends ResolutionPrivateParentDto {}
 
+final class ResolutionUnrelatedPropertyDto
+{
+    #[ResolutionNeverLoadPropertyAttribute]
+    public string $value;
+}
+
 final class ProviderServiceResolutionContractTest extends TestCase
 {
     #[DataProvider('invalidServices')]
@@ -87,6 +93,26 @@ final class ProviderServiceResolutionContractTest extends TestCase
         $mapped = $this->mapped($container);
         self::assertNull($mapped->provide('unknown'));
         self::assertNull((new ValidatedByProvider($container))->provide(\stdClass::class));
+    }
+
+    public function testDelegationOnlyProviderDoesNotInspectPropertiesWithoutDelegation(): void
+    {
+        $container = $this->createMock(ContainerInterface::class);
+        $container->expects(self::never())->method('get');
+        $attempts = [];
+        $loader = static function (string $class) use (&$attempts): void {
+            if ($class === __NAMESPACE__ . '\ResolutionNeverLoadPropertyAttribute') {
+                $attempts[] = $class;
+                throw new \LogicException('Unrelated property metadata must not be loaded.');
+            }
+        };
+        spl_autoload_register($loader, prepend: true);
+        try {
+            self::assertNull((new ValidatedByProvider($container))->provide(ResolutionUnrelatedPropertyDto::class));
+            self::assertSame([], $attempts);
+        } finally {
+            spl_autoload_unregister($loader);
+        }
     }
 
     public function testValidServicesRetainIdentityIncludingDerivedAttributes(): void
