@@ -36,7 +36,7 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: mbstring
           coverage: ${{ matrix.php == '8.5' && matrix.pair.detector == '3.0' && 'pcov' || 'none' }}
-          tools: composer:v2
+          tools: ${{ matrix.php == '8.4' && 'composer:v2, phpstan:2.3.7' || 'composer:v2' }}
 
       - name: Lint source and tests independently of dependencies
         run: find src tests tools dictionary -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
@@ -73,6 +73,12 @@ jobs:
       - run: composer show componenta/mimetype-detector
       - run: composer test
       - run: composer audit --no-dev
+
+      - name: PHPStan maximum-level analysis
+        if: matrix.php == '8.4'
+        run: |
+          phpstan --version
+          phpstan analyse src --level=max --memory-limit=1G --no-progress --error-format=raw
 
       - name: Benchmark validation workloads
         if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
