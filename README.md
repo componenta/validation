@@ -20,6 +20,7 @@ The core package can be used without `componenta/app` or `componenta/validation-
 
 ```php
 use Componenta\Validation\Rule\RuleFactory;
+use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Validator;
 
 $rules = new RuleFactory();
@@ -34,7 +35,7 @@ $result = $validator->validate([
 ]);
 
 if ($result !== true) {
-    $errors = $result->toArray();
+    $errors = MessageFormatter::fromDefaults()->formatAll($result, 'en_US');
 }
 ```
 
@@ -48,7 +49,7 @@ $validator = $factory->createFrom([
 
 `ValidatorInterface::validate()` accepts iterable input, including arrays, rewindable iterators, and one-shot generators. The validator retains a per-call array of values for traversal and cross-field checks. A shared iterable instance is read once per call. Recursive collections raise `InvalidArgumentException`.
 
-The return value is `true` on success or `ErrorMessageCollectorInterface` on failure. For a stable field-to-list representation, use `Componenta\Validation\Error\ErrorMessageLists::from($result)` when validation fails. It groups messages by each violation's concrete path, always returns lists and preserves message order within each path. The existing nested `toArray()` contract is unchanged. For JSON objects including numeric field names, encode `(object) ErrorMessageLists::from($result)`. `ContextInterface::THROW_ON_FAILURE_ATTRIBUTE` changes validation failures into `ValidationException`.
+`validate()` returns `true` on success or a nonempty immutable `Componenta\Validation\Error\Violations` on rejection. Its `items` preserve global evaluation order; `groupByPath()` groups metadata by canonical field path. Format explicitly using `MessageFormatter::formatAll($result, $locale)`: every field maps to a nonempty list of messages. For a JSON object including numeric field names, encode `(object) $errors`. To throw on rejection, use `(new Componenta\Validation\ValidationEnforcer($validator))->enforce($data, $options)`. Optional `ValidationOptions` controls `stopOnFirstFailure`, `skipUnknownFields` and application attributes only. Every run begins with empty history; formatting does not belong to validation.
 
 ## Optional services
 
@@ -93,7 +94,7 @@ Each `Validator::validate()` has an independent budget. Override the immutable p
 The divisibility estimate uses the raw string length (minimum 1), native integer text length, or a conservative width of 32 for a float. Integer/integer checks use the native fast path and do not spend decimal work. The budget includes divisor preparation even if cached. Exhaustion aborts; arithmetic within the budget remains exact. A standalone MultipleOf call uses its own default work budget. Validation explicitly uses Number's decimal comparison contract, not native binary64 ordering. The underlying Divisor per-operand limit is replaced by the validation work budget; explicitly disabling it is appropriate only for trusted inputs.
 
 Limits are inclusive; null explicitly disables an individual limit. Arrays yielded by an iterator are charged to the run-wide input budget before the next yield, even if overwritten later. A retained array receives credit for its already charged entries and bytes during final materialization; growth after reference changes is charged in addition, and discarded arrays never refund spent budget. Nested iterators are consumed only for retained values, with their yields charged independently. Exceeding one throws
-`Componenta\Validation\Exception\ValidationLimitExceeded` with its `limit` name. This is an aborted validation, not a successful result or a normal rule failure. Handle it at the application boundary. A stop-on-first-failure option does not bypass input materialization limits. Use `RuleContext::evaluate($rule, $field)` in custom composite rules to share the evaluation budget. A custom walker is bounded at yielded targets; its internal work and custom callbacks/services require their own limits. Transport body limits, upload size limits and database timeouts remain application responsibilities.
+`Componenta\Validation\Exception\ValidationLimitExceeded` with its `limit` name. This is an aborted validation, not a successful result or a normal rule failure. Handle it at the application boundary. A stop-on-first-failure option does not bypass input materialization limits. Use `RuleContext::evaluate($rule, $field)` in custom composite rules to share the evaluation budget. Custom walkers receive the shared TraversalBudgetInterface and must charge each visited path with visit(), including intermediate and repeated visits. Arbitrary custom callbacks and external services still require their own limits. Transport body limits, upload size limits and database timeouts remain application responsibilities.
 
 PCRE backtracking, recursion and JIT stack exhaustion also abort via `ValidationLimitExceeded` (`pcre.backtrack`, `pcre.recursion`, `pcre.jitStack`). Both positive and negative regex rules preserve this exception: an interrupted match cannot be interpreted as a successful non-match.
 

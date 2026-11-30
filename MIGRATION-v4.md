@@ -1,6 +1,6 @@
 # Migration to Validation 4
 
-Validation 4 changes rule execution, modifier scope, error representation and declarative argument handling. The ValidatorInterface entry point still returns true or ErrorMessageCollectorInterface.
+Validation 4 changes rule execution, modifier scope, error representation and declarative argument handling. Both ValidatorInterface and RuleInterface return true or a nonempty immutable Violations. The old error collectors and message wrappers have been removed.
 
 ## Password
 
@@ -23,12 +23,12 @@ The Email and Phone rules still check the raw input rather than normalize it. In
 - Implement `validate(FieldValue $field, RuleContext $context): true|Violations` on custom rules. Use FieldValue::present() or FieldValue::missing() with a FieldPath for standalone rule execution.
 - Custom walkers implement `walk(array $data, RuleCollectorInterface $rules, TraversalBudgetInterface $budget): iterable`. Input is already materialized; call `$budget->visit($path)` before every visited path, including intermediate and repeated visits. Do not materialize again. Construct `Target` from a `FieldValue` and an optional `RuleInterface`. Its `field`, `path`, `value` and `present` properties are derived from that observation. Standalone `FieldValue::present()` snapshots array references; objects and resources remain borrowed.
 - Read the current value and path through FieldValue. Read all materialized input through `$context->data`; resolve references using `$context->resolve($reference, $field->path)`.
-- `Context::getAttribute()` returns an explicitly stored null; its fallback is used only for absent keys, including projected history attributes.
-- Seed validation with `Context::withHistory()`. Legacy processed-list and last-entry attributes are projections of one History. Supplying both must agree; a last-only string update appends it if different. Removing either legacy key removes its associated sequence.
+- Pass `new ValidationOptions(stopOnFirstFailure: true, skipUnknownFields: false, attributes: [...])` as needed, instead of Context. There are no reserved attribute keys and no seed history. The context no longer exposes the rules map or root rule name. Every independent validation starts with empty history.
+- Configure the rule schema through Validator construction or withRules(). To enforce rejection, use `new ValidationEnforcer($validator)` and call `enforce($data, $options)`. A ValidationException exposes the exact immutable `violations` result; infrastructure failures are not converted into validation rejection.
 - Read completed top-level evaluations from `$context->history->fields` and `$context->history->rules`. The history is not a success log.
 - Return `Componenta\Validation\Error\Violations` with at least one `Violation`. The old `RuleFailure` class is removed. Do not construct an error collector inside a rule. A general rejection uses `validation.invalid`; empty failures are impossible through the constructor.
 - Migrate Callback and WhenCallback functions and condition callbacks in When to the new field/context arguments. Conditions must return bool. For programmatic checks, use the public `Componenta\Validation\Rule\Callback` instead of the former internal `CallbackRule`.
-- MessageFormatterInterface now accepts a Violation and locale. ErrorMessage no longer retains the execution context. `MessageFormatter` receives a `DictionaryInterface`. Construct `new Dictionary($messages)` or `Dictionary::fromDefaults($locales)` and use the dictionary's immutable `withMessages($locale, $messages)` to override templates. `Dictionary::loadAll()` returns a dictionary object. The formatter no longer has dictionary mutation methods.
+- MessageFormatterInterface now accepts a Violation and locale. Violations contain metadata only, without formatting services or execution state. Use `MessageFormatter::formatAll($violations, $locale)` for a field-to-list projection. There is no `toArray()` method on validation results or per-validator locale/formatter configuration. `MessageFormatter` receives a `DictionaryInterface`. Construct `new Dictionary($messages)` or `Dictionary::fromDefaults($locales)` and use the dictionary's immutable `withMessages($locale, $messages)` to override templates. `Dictionary::loadAll()` returns a dictionary object. The formatter no longer has dictionary mutation methods.
 - Custom RuleFactoryInterface implementations must implement createNamed(string $name, array $arguments = []): RuleInterface. RuleAttribute passes typed arguments directly.
 - Rules::withRule() takes a field path or pattern and a rule; it no longer uses the rule name as the field key.
 
