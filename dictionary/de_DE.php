@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.invalid' => 'Der Wert ist ungültig.',
     'validation.image' => 'Die Datei muss einen erkennbaren Rasterbild-Header haben.',
     'validation.image_dimensions' => 'Die Bildabmessungen sind ungültig oder außerhalb der erlaubten Grenzen.',
     'validation.aspect_ratio' => 'Das Bild muss das erforderliche Seitenverhältnis haben.',

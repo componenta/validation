@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Clock\Clock;
 use Componenta\Number\NumericComparator;
@@ -42,15 +44,15 @@ final class GreaterThan implements RuleInterface
         return $order !== null && ($this->orEqual ? $order >= 0 : $order > 0);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $order = $this->compare($field->value, $context->resolve($this->otherField, $field->path)->value, $context->now);
         if ($order === null) {
-            return new RuleFailure(new Violation($field->path, self::NOT_COMPARABLE_MESSAGE_ID, ['other' => $this->otherField]));
+            return new Violations(new Violation($field->path, self::NOT_COMPARABLE_MESSAGE_ID, ['other' => $this->otherField]));
         }
         return ($this->orEqual ? $order >= 0 : $order > 0)
             ? true
-            : new RuleFailure(new Violation($field->path, $this->orEqual ? self::NOT_GREATER_OR_EQUAL_MESSAGE_ID : self::NOT_GREATER_MESSAGE_ID, ['other' => $this->otherField]));
+            : new Violations(new Violation($field->path, $this->orEqual ? self::NOT_GREATER_OR_EQUAL_MESSAGE_ID : self::NOT_GREATER_MESSAGE_ID, ['other' => $this->otherField]));
     }
 
     private function compare(#[\SensitiveParameter] mixed $value, #[\SensitiveParameter] mixed $other, DateTimeImmutable $now): ?int

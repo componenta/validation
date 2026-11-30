@@ -7,7 +7,7 @@ namespace Componenta\Validation\Tests;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Count;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Countable;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -79,11 +79,11 @@ final class CountProviderContractTest extends TestCase
         if ($result === true) {
             return true;
         }
-        self::assertInstanceOf(RuleFailure::class, $result);
-        self::assertCount(1, $result->violations);
-        self::assertSame('items', $result->violations[0]->path->value);
-        self::assertSame(Count::EXACT_MESSAGE_ID, $result->violations[0]->messageId);
-        self::assertSame(['expected' => 2, 'actual' => 3], $result->violations[0]->parameters);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertCount(1, $result->items);
+        self::assertSame('items', $result->items[0]->path->value);
+        self::assertSame(Count::EXACT_MESSAGE_ID, $result->items[0]->messageId);
+        self::assertSame(['expected' => 2, 'actual' => 3], $result->items[0]->parameters);
         return false;
     }
 }

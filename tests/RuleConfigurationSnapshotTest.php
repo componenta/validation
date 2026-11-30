@@ -12,7 +12,7 @@ use Componenta\Validation\Rule\Prohibited;
 use Componenta\Validation\Rule\In;
 use Componenta\Validation\Rule\NotIn;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\When;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
@@ -62,9 +62,9 @@ final class RuleConfigurationSnapshotTest extends TestCase
             $otherResult = $rule->validate($field, $nonmatching);
             if ($success) {
                 self::assertTrue($result, $rule->name);
-                self::assertInstanceOf(RuleFailure::class, $otherResult, $rule->name);
+                self::assertInstanceOf(Violations::class, $otherResult, $rule->name);
             } else {
-                self::assertInstanceOf(RuleFailure::class, $result, $rule->name);
+                self::assertInstanceOf(Violations::class, $result, $rule->name);
                 self::assertTrue($otherResult, $rule->name);
             }
         }

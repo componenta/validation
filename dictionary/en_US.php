@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.invalid' => 'The value is invalid.',
     'validation.image' => 'The upload must have a recognized raster image header.',
     'validation.image_dimensions' => 'The encoded image dimensions are invalid or outside the allowed bounds.',
     'validation.aspect_ratio' => 'The encoded image must have the required aspect ratio.',

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
@@ -64,7 +66,7 @@ final class Url implements RuleInterface
         return null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $failure = $this->failure($field->value);
         if ($failure === null) {
@@ -75,7 +77,7 @@ final class Url implements RuleInterface
             self::INVALID_PROTOCOL_MESSAGE_ID => ['protocols' => implode(', ', $this->protocols ?? [])],
             default => [],
         };
-        return new RuleFailure(new Violation($field->path, $failure, $parameters));
+        return new Violations(new Violation($field->path, $failure, $parameters));
     }
 
     public static function getMessages(): array

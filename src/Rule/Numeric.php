@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 use Componenta\Number\NumericComparator;
 
@@ -33,7 +35,7 @@ final class Numeric implements RuleInterface
         return NumericComparator::isNumeric($value);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if ($this($value)) {
@@ -46,7 +48,7 @@ final class Numeric implements RuleInterface
             'type' => get_debug_type($value),
         ]);
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     public static function getMessages(): array

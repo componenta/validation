@@ -10,7 +10,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
@@ -34,9 +34,9 @@ final class AdditionalRuleContractTest extends TestCase
         foreach ($invalid as $value) {
             self::assertFalse($rule($value));
             $result = $rule->validate(FieldValue::present($path, $value), $context);
-            self::assertInstanceOf(RuleFailure::class, $result);
-            self::assertCount(1, $result->violations);
-            $violation = $result->violations[0];
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertCount(1, $result->items);
+            $violation = $result->items[0];
             self::assertSame('input', (string) $violation->path);
             self::assertSame('validation.' . $name, $violation->messageId);
             self::assertSame([], $violation->parameters);

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -27,7 +29,7 @@ final class IsString implements RuleInterface
         return is_string($value);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if ($this($value)) {
@@ -40,7 +42,7 @@ final class IsString implements RuleInterface
             'type' => get_debug_type($value),
         ]);
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     public static function getMessages(): array

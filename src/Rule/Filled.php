@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -31,7 +33,7 @@ final class Filled implements RuleInterface
         return ValuePresence::isFilled($value);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if (!$field->present || $this($value)) {
@@ -41,7 +43,7 @@ final class Filled implements RuleInterface
         $violations = [];
         $path = $field->path;
         $violations[] = new Violation($path, self::FILLED_MESSAGE_ID);
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     public static function getMessages(): array

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -52,7 +54,7 @@ final class NotIn implements RuleInterface
         return !in_array($value, $this->forbidden, $this->strict);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if ($field->present && $this->matchesSnapshot($value)) {
@@ -65,7 +67,7 @@ final class NotIn implements RuleInterface
             'values' => implode(', ', array_map($this->stringify(...), $this->forbidden)),
         ]);
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     private function stringify(mixed $value): string

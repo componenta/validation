@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -46,7 +48,7 @@ final class AlphaNumeric implements RuleInterface
             && preg_match('/(?<![\p{L}\p{M}])\p{M}/u', $value) === 0;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -56,12 +58,12 @@ final class AlphaNumeric implements RuleInterface
             $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if (!$this($value)) {
             $violations[] = new Violation($path, self::INVALID_MESSAGE_ID);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

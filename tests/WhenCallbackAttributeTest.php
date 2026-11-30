@@ -47,12 +47,12 @@ final class WhenCallbackAttributeTest extends TestCase
         $calls = [];
         $attribute = new WhenCallback(
             static fn (\Componenta\Validation\Field\FieldValue $field): bool => is_string($field->value),
-            then: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Rule\RuleFailure {
+            then: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Error\Violations {
                 $calls[] = ['then', $field->value, (string) $field->path];
 
                 return (new Email())->validate($field, $context);
             },
-            else: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Rule\RuleFailure {
+            else: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Error\Violations {
                 $calls[] = ['else', $field->value, (string) $field->path];
 
                 return (new IsInt(strict: true))->validate($field, $context);

@@ -9,7 +9,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\Internal\ValidationBudget;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Walker\TraversalBudgetInterface;
 use DateTimeImmutable;
@@ -114,12 +114,12 @@ final class RuleContext
     }
 
     /** Evaluate a child rule using the same execution budget, without advancing history. */
-    public function evaluate(RuleInterface $rule, FieldValue $field): true|RuleFailure
+    public function evaluate(RuleInterface $rule, FieldValue $field): true|Violations
     {
         $this->executionBudget->evaluate($field->path->value);
         $result = $rule->validate($field, $this);
         if ($result !== true) {
-            $this->executionBudget->checkViolationCount(count($result->violations));
+            $this->executionBudget->checkViolationCount(count($result->items));
         }
         return $result;
     }

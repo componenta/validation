@@ -15,7 +15,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Provider\AttributeValidationProvider;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use PHPUnit\Framework\TestCase;
@@ -34,9 +34,9 @@ final class AttributeOrderContractTest extends TestCase
                 public function __construct(private string $label, array &$events) {
                     $this->events = &$events;
                 }
-                public function validate(FieldValue $field, RuleContext $context): true|RuleFailure {
+                public function validate(FieldValue $field, RuleContext $context): true|Violations {
                     $this->events[] = $this->label;
-                    return new RuleFailure(new Violation($field->path, 'validation.required'));
+                    return new Violations(new Violation($field->path, 'validation.required'));
                 }
             };
         });
@@ -90,7 +90,7 @@ final class DualRoleAttribute extends RuleAttribute implements RuleInterface
     public static int $calls = 0;
     public string $name { get => 'dual-role'; }
     public function __construct() { parent::__construct('unregistered'); }
-    public function validate(FieldValue $field, RuleContext $context): true|RuleFailure {
+    public function validate(FieldValue $field, RuleContext $context): true|Violations {
         ++self::$calls;
         return true;
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\RegexPattern;
@@ -35,20 +37,20 @@ final class NotRegex implements RuleInterface
         return is_string($value) && $this->pattern->match($value) === false;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         if (!is_string($field->value)) {
-            return new RuleFailure(new Violation($field->path, self::NOT_STRING_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($field->value),
             ]));
         }
         $matched = $this->pattern->match($field->value);
         if ($matched === null) {
-            return new RuleFailure(new Violation($field->path, self::INVALID_ENCODING_MESSAGE_ID));
+            return new Violations(new Violation($field->path, self::INVALID_ENCODING_MESSAGE_ID));
         }
         return $matched === false
             ? true
-            : new RuleFailure(new Violation($field->path, $this->messageId ?? self::MATCH_MESSAGE_ID));
+            : new Violations(new Violation($field->path, $this->messageId ?? self::MATCH_MESSAGE_ID));
     }
 
     public static function getMessages(): array

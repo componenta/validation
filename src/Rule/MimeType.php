@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Mime\MimeType as DetectedMimeType;
 use Componenta\Detector\MimeTypeDetectorInterface;
@@ -67,7 +69,7 @@ final class MimeType implements RuleInterface
         return $mimeType !== null && isset($this->allowed[$mimeType]);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -78,7 +80,7 @@ final class MimeType implements RuleInterface
                 'type' => get_debug_type($value),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if ($value->getError() !== UPLOAD_ERR_OK) {
@@ -86,7 +88,7 @@ final class MimeType implements RuleInterface
                 'code' => $value->getError(),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         $mimeType = $this->detect($value);
@@ -96,7 +98,7 @@ final class MimeType implements RuleInterface
                 'actual' => $mimeType ?? 'unknown',
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

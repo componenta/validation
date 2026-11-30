@@ -16,7 +16,7 @@ use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
@@ -142,8 +142,8 @@ final class ErrorCollectorSnapshotTest extends TestCase
     {
         $rule = new class implements RuleInterface {
             public string $name { get => 'custom'; }
-            public function validate(FieldValue $field, RuleContext $context): true|RuleFailure {
-                return new RuleFailure(
+            public function validate(FieldValue $field, RuleContext $context): true|Violations {
+                return new Violations(
                     new Violation(FieldPath::fromString('0'), 'first'),
                     new Violation(FieldPath::fromString('other'), 'second'),
                     new Violation(FieldPath::fromString('0'), 'third'),

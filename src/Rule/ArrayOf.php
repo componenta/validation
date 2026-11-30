@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
@@ -25,11 +27,11 @@ final class ArrayOf implements RuleInterface
         return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if (!is_array($value)) {
-            return new RuleFailure(new Violation($field->path, self::NOT_ARRAY_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::NOT_ARRAY_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]));
         }
@@ -42,14 +44,14 @@ final class ArrayOf implements RuleInterface
             }
 
             $violations ??= [];
-            $context->budget->checkViolationCount(count($violations) + count($result->violations));
-            array_push($violations, ...$result->violations);
+            $context->budget->checkViolationCount(count($violations) + count($result->items));
+            array_push($violations, ...$result->items);
             if ($context->stopOnFirstFailure) {
                 break;
             }
         }
 
-        return $violations === null ? true : new RuleFailure(...$violations);
+        return $violations === null ? true : new Violations(...$violations);
     }
 
     public static function getMessages(): array

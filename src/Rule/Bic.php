@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -21,9 +23,9 @@ final class Bic implements RuleInterface
         return is_string($value) && preg_match('/\A[A-Z0-9]{4}[A-Z]{2}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\z/', $value) === 1;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        return $this($field->value) ? true : new RuleFailure(new Violation($field->path, self::MESSAGE_ID));
+        return $this($field->value) ? true : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
 
     public static function getMessages(): array

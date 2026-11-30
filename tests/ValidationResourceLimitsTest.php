@@ -15,7 +15,7 @@ use Componenta\Validation\Rule\Exists;
 use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\MultipleOf;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Sequential;
 use Componenta\Validation\Rule\Unique;
@@ -242,7 +242,7 @@ final class ValidationResourceLimitsTest extends TestCase
         $success = new class($calls) implements RuleInterface {
             public string $name { get => 'success'; }
             public function __construct(private int &$calls) {}
-            public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
+            public function validate(FieldValue $field, RuleContext $context): true|Violations
             {
                 ++$this->calls;
                 return true;
@@ -339,7 +339,7 @@ final class ValidationResourceLimitsTest extends TestCase
         $lookup->expects(self::never())->method('exists');
         $context = new RuleContext(limits: new ValidationLimits(maxRecordLookups: 0));
         $field = FieldValue::present(FieldPath::fromString('x'), false);
-        self::assertInstanceOf(RuleFailure::class, $context->evaluate(new Exists($lookup), $field));
-        self::assertInstanceOf(RuleFailure::class, $context->evaluate(new Unique($lookup), $field));
+        self::assertInstanceOf(Violations::class, $context->evaluate(new Exists($lookup), $field));
+        self::assertInstanceOf(Violations::class, $context->evaluate(new Unique($lookup), $field));
     }
 }

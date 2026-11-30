@@ -25,14 +25,14 @@ use Psr\Http\Message\UploadedFileInterface;
 
 final class ValidationFailureContractTest extends TestCase
 {
-    public function testAReportedFailureRemainsAFailureWithoutMessages(): void
+    public function testGeneralViolationIsAReportedFailure(): void
     {
         $rule = new class implements RuleInterface {
             public string $name { get => 'reject'; }
 
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
-                return new \Componenta\Validation\Rule\RuleFailure();
+                return new \Componenta\Validation\Error\Violations(new \Componenta\Validation\Error\Violation($field->path, 'validation.invalid'));
             }
         };
         $validator = new Validator(['field' => $rule]);
@@ -40,7 +40,8 @@ final class ValidationFailureContractTest extends TestCase
         $errors = $validator->validate(['field' => 'value']);
 
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
-        self::assertSame([], $errors->toArray());
+        self::assertCount(1, $errors);
+        self::assertSame(['field' => 'The value is invalid.'], $errors->toArray());
     }
 
     public function testThrowOnFailureDoesNotRequireFormattingTheErrors(): void

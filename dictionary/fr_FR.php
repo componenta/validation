@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.invalid' => 'La valeur est invalide.',
     'validation.image' => 'Le fichier doit avoir un en-tête d’image matricielle reconnu.',
     'validation.image_dimensions' => 'Les dimensions de l’image sont invalides ou hors des limites autorisées.',
     'validation.aspect_ratio' => 'L’image doit avoir les proportions requises.',

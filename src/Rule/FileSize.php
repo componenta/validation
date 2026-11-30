@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Stdlib\Byte;
 use Componenta\Validation\Field\FieldValue;
@@ -55,7 +57,7 @@ final class FileSize implements RuleInterface
         return $size !== null && $size >= $this->min && $size <= $this->max;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -66,12 +68,12 @@ final class FileSize implements RuleInterface
                 'type' => get_debug_type($value),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         $error = $value->getError();
         if ($error !== UPLOAD_ERR_OK) {
-            return new RuleFailure(new Violation($path, UploadedFile::UPLOAD_ERROR_MESSAGE_ID, ['code' => $error]));
+            return new Violations(new Violation($path, UploadedFile::UPLOAD_ERROR_MESSAGE_ID, ['code' => $error]));
         }
 
         $size = $value->getSize();
@@ -79,7 +81,7 @@ final class FileSize implements RuleInterface
         if ($size === null || $size < 0) {
             $violations[] = new Violation($path, self::UNKNOWN_SIZE_MESSAGE_ID);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if ($size > $this->max) {
@@ -88,7 +90,7 @@ final class FileSize implements RuleInterface
                 'actual' => self::formatSize($size),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if ($size < $this->min) {
@@ -97,7 +99,7 @@ final class FileSize implements RuleInterface
                 'actual' => self::formatSize($size),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

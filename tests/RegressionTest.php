@@ -53,9 +53,9 @@ final class RegressionTest extends TestCase
                 get => 'validate_only';
             }
 
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
-                return $field->value === 'ok' ? true : new \Componenta\Validation\Rule\RuleFailure();
+                return $field->value === 'ok' ? true : new \Componenta\Validation\Error\Violations(new \Componenta\Validation\Error\Violation($field->path, 'validation.invalid'));
             }
         };
 

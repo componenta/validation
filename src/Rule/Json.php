@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -31,9 +33,9 @@ final class Json implements RuleInterface
         return is_string($value) && json_validate($value, $this->maxDepth);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        return $this($field->value) ? true : new RuleFailure(new Violation($field->path, self::INVALID_MESSAGE_ID));
+        return $this($field->value) ? true : new Violations(new Violation($field->path, self::INVALID_MESSAGE_ID));
     }
 
     public static function getMessages(): array

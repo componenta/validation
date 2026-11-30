@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
@@ -32,7 +34,7 @@ final class UploadedFile implements RuleInterface
             && $value->getError() === UPLOAD_ERR_OK;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -43,7 +45,7 @@ final class UploadedFile implements RuleInterface
                 'type' => get_debug_type($value),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if ($value->getError() !== UPLOAD_ERR_OK) {
@@ -51,7 +53,7 @@ final class UploadedFile implements RuleInterface
                 'code' => $value->getError(),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

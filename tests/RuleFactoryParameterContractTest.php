@@ -8,7 +8,7 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -32,8 +32,8 @@ final class RuleFactoryParameterContractTest extends TestCase
             foreach ($rejected as $value) {
                 self::assertFalse($rule($value), $definition);
                 $failure = $rule->validate(FieldValue::present($path, $value), $context);
-                self::assertInstanceOf(RuleFailure::class, $failure, $definition);
-                self::assertSame('value', $failure->violations[0]->path->value);
+                self::assertInstanceOf(Violations::class, $failure, $definition);
+                self::assertSame('value', $failure->items[0]->path->value);
             }
         }
     }
@@ -98,7 +98,7 @@ final class RuleFactoryParameterContractTest extends TestCase
                     if ($success) {
                         self::assertTrue($result, $definition);
                     } else {
-                        self::assertInstanceOf(RuleFailure::class, $result, $definition);
+                        self::assertInstanceOf(Violations::class, $result, $definition);
                     }
                     self::assertSame($success, $rule($value, $other), $definition);
                 }
@@ -154,8 +154,8 @@ final class RuleFactoryParameterContractTest extends TestCase
         foreach ([['regex("~^ok$~","custom.regex")', 'bad'], ['not_regex("~^bad$~","custom.regex")', 'bad']] as [$definition, $value]) {
             $rule = (new RuleFactory())->createRule($definition);
             $result = $rule->validate(FieldValue::present(FieldPath::fromString('value'), $value), new RuleContext());
-            self::assertInstanceOf(RuleFailure::class, $result);
-            self::assertSame('custom.regex', $result->violations[0]->messageId);
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame('custom.regex', $result->items[0]->messageId);
         }
     }
 }

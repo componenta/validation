@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Number\Divisor;
 use Componenta\Validation\Error\Violation;
@@ -37,10 +39,10 @@ final class MultipleOf implements RuleInterface
         return $this->divisor->matches($value);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         DivisibilityWork::charge($context->budget, $field->value, $this->divisor->divisor);
-        return $this->divisor->matches($field->value) ? true : new RuleFailure(new Violation($field->path, self::INVALID_MESSAGE_ID));
+        return $this->divisor->matches($field->value) ? true : new Violations(new Violation($field->path, self::INVALID_MESSAGE_ID));
     }
 
     public static function getMessages(): array

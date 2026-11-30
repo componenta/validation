@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Lookup\RecordLookupInterface;
@@ -26,7 +28,7 @@ final class Exists implements RuleInterface
         return (is_int($value) || is_string($value)) && $this->lookup->exists($value);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         if ($field->present && (is_int($field->value) || is_string($field->value))) {
             $context->budget->consume(WorkType::RecordLookup);
@@ -34,7 +36,7 @@ final class Exists implements RuleInterface
                 return true;
             }
         }
-        return new RuleFailure(new Violation($field->path, self::NOT_EXISTS_MESSAGE_ID));
+        return new Violations(new Violation($field->path, self::NOT_EXISTS_MESSAGE_ID));
     }
 
     public static function getMessages(): array

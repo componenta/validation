@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Stdlib\PhoneValidationError;
 use Componenta\Stdlib\PhoneValidator;
@@ -31,7 +33,7 @@ final class Phone implements RuleInterface
         return is_string($value) && PhoneValidator::validate($value, $this->region) === null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if (!is_string($value)) {
@@ -61,13 +63,13 @@ final class Phone implements RuleInterface
     }
 
     /** @param array<string, mixed> $placeholders */
-    private function failure(FieldValue $field, string $messageId, array $placeholders): RuleFailure
+    private function failure(FieldValue $field, string $messageId, array $placeholders): Violations
     {
         $path = $field->path;
         $violations = [];
         $violations[] = new Violation($path, $messageId, $placeholders);
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     public static function getMessages(): array

@@ -11,7 +11,7 @@ use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\FilledFields;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use InvalidArgumentException;
@@ -55,10 +55,10 @@ final class FilledFieldsContractTest extends TestCase
                 self::assertSame($name, $rule->name);
                 $field = FieldValue::missing(FieldPath::fromString('value'));
                 $result = $rule->validate($field, new RuleContext($data));
-                self::assertInstanceOf(RuleFailure::class, $result);
-                self::assertCount(1, $result->violations);
-                self::assertSame('validation.' . $name, $result->violations[0]->messageId);
-                self::assertSame(['fields' => 'value, a, b'], $result->violations[0]->parameters);
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertCount(1, $result->items);
+                self::assertSame('validation.' . $name, $result->items[0]->messageId);
+                self::assertSame(['fields' => 'value, a, b'], $result->items[0]->parameters);
             }
         }
     }
@@ -73,8 +73,8 @@ final class FilledFieldsContractTest extends TestCase
             ['filled_fields(2,3,"a","b")', [], 'range', ['min' => 2, 'max' => 3, 'actual' => 0]],
         ] as [$definition, $data, $kind, $parameters]) {
             $result = $factory->createRule($definition)->validate($field, new RuleContext($data));
-            self::assertInstanceOf(RuleFailure::class, $result);
-            $violation = $result->violations[0];
+            self::assertInstanceOf(Violations::class, $result);
+            $violation = $result->items[0];
             self::assertSame('validation.filled_fields.' . $kind, $violation->messageId);
             self::assertSame(['fields' => 'value, a, b', ...$parameters], $violation->parameters);
             foreach (Dictionary::loadAll()->messages as $locale => $messages) {

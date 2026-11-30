@@ -9,7 +9,7 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\DivisibilityWork;
 use Componenta\Validation\Rule\Callback;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\ValidationLimits;
 use Componenta\Validation\WorkType;
@@ -101,7 +101,7 @@ final class RuleBudgetContractTest extends TestCase
     {
         $context = new RuleContext(limits: new ValidationLimits(maxRecordLookups: 2));
         $field = FieldValue::present(FieldPath::fromString('x'), 'value');
-        $rule = new Callback(static function (FieldValue $field, RuleContext $context): true|RuleFailure {
+        $rule = new Callback(static function (FieldValue $field, RuleContext $context): true|Violations {
             $context->budget->consume(WorkType::RecordLookup);
             return true;
         });

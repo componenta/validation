@@ -18,7 +18,7 @@ use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\Present;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Sequential;
 use Componenta\Validation\Rule\Sometimes;
@@ -63,10 +63,10 @@ final class ModifierContractTest extends TestCase
         $spy = new class implements RuleInterface {
             public string $name = 'spy';
             public int $calls = 0;
-            public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
+            public function validate(FieldValue $field, RuleContext $context): true|Violations
             {
                 ++$this->calls;
-                return new RuleFailure();
+                return new Violations(new \Componenta\Validation\Error\Violation($field->path, 'validation.invalid'));
             }
         };
         $path = FieldPath::fromString('value');
@@ -80,13 +80,15 @@ final class ModifierContractTest extends TestCase
 
         $rule = new AllOf(new ExcludeIf('draft', true, $spy), $spy);
         $result = $rule->validate($presentNull, $context);
-        self::assertInstanceOf(RuleFailure::class, $result);
-        self::assertSame([], $result->violations);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertCount(1, $result);
+        self::assertSame('validation.invalid', $result->items[0]->messageId);
+        self::assertSame($path, $result->items[0]->path);
         self::assertSame(1, $spy->calls);
 
         self::assertTrue((new OneOf($spy, new IsNull()))->validate($presentNull, new RuleContext(stopOnFirstFailure: true)));
         self::assertSame(2, $spy->calls);
-        self::assertInstanceOf(RuleFailure::class, (new Sequential($spy, $spy))->validate($presentNull, $context));
+        self::assertInstanceOf(Violations::class, (new Sequential($spy, $spy))->validate($presentNull, $context));
         self::assertSame(3, $spy->calls);
     }
 

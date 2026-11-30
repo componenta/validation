@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\RuleContext;
@@ -31,7 +33,7 @@ final class AllOf implements RuleInterface
         return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $errors = null;
         $stopFirst = $context->stopOnFirstFailure;
@@ -43,14 +45,14 @@ final class AllOf implements RuleInterface
             }
 
             $errors ??= [];
-            $context->budget->checkViolationCount(count($errors) + count($result->violations));
-            array_push($errors, ...$result->violations);
+            $context->budget->checkViolationCount(count($errors) + count($result->items));
+            array_push($errors, ...$result->items);
 
             if ($stopFirst) {
                 break;
             }
         }
 
-        return $errors === null ? true : new RuleFailure(...$errors);
+        return $errors === null ? true : new Violations(...$errors);
     }
 }

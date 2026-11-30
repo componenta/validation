@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Clock\Clock;
 use Componenta\Validation\Error\Violation;
@@ -27,11 +29,11 @@ final class DateTime implements RuleInterface
         return $this->matches($value, (new Clock())->now()->getTimezone());
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return $this->matches($field->value, $context->now->getTimezone())
             ? true
-            : new RuleFailure(new Violation($field->path, self::INVALID_DATE_TIME_MESSAGE_ID));
+            : new Violations(new Violation($field->path, self::INVALID_DATE_TIME_MESSAGE_ID));
     }
 
     private function matches(#[\SensitiveParameter] mixed $value, DateTimeZone $zone): bool

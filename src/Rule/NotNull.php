@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -18,11 +20,11 @@ final class NotNull implements RuleInterface
         get => 'not_null';
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return $field->present && $field->value !== null
             ? true
-            : new RuleFailure(new Violation($field->path, self::NULL_MESSAGE_ID));
+            : new Violations(new Violation($field->path, self::NULL_MESSAGE_ID));
     }
 
     public static function getMessages(): array

@@ -89,10 +89,10 @@ final class FileSizeRuleContractTest extends TestCase
                 continue;
             }
 
-            self::assertInstanceOf(\Componenta\Validation\Rule\RuleFailure::class, $result, $mode);
-            self::assertCount(1, $result->violations, $mode);
-            self::assertSame($failureId, $result->violations[0]->messageId, $mode);
-            self::assertSame('upload', $result->violations[0]->path->value, $mode);
+            self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $result, $mode);
+            self::assertCount(1, $result->items, $mode);
+            self::assertSame($failureId, $result->items[0]->messageId, $mode);
+            self::assertSame('upload', $result->items[0]->path->value, $mode);
         }
     }
 

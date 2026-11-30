@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Closure;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
@@ -17,13 +19,13 @@ final class Callback implements RuleInterface
         get => 'callback';
     }
 
-    /** @param callable(FieldValue, RuleContext): (true|RuleFailure) $callback */
+    /** @param callable(FieldValue, RuleContext): (true|Violations) $callback */
     public function __construct(callable $callback)
     {
         $this->callback = Closure::fromCallable($callback);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return ($this->callback)($field, $context);
     }

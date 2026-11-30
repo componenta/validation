@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Stdlib\PasswordViolation;
 use Componenta\Validation\Field\FieldValue;
@@ -37,7 +39,7 @@ final class Password implements RuleInterface
         return is_string($value) && $this->validator->validate($value)->isValid();
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $path = $field->path;
@@ -48,7 +50,7 @@ final class Password implements RuleInterface
                 'type' => get_debug_type($value),
             ]);
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         // No other form values are forwarded implicitly to the password validator.
@@ -63,7 +65,7 @@ final class Password implements RuleInterface
             $violations[] = new Violation($path, self::messageId($violation));
         }
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     private static function messageId(PasswordViolation $violation): string

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'validation.invalid' => 'El valor no es válido.',
     'validation.image' => 'El archivo debe tener una cabecera de imagen ráster reconocida.',
     'validation.image_dimensions' => 'Las dimensiones de la imagen son inválidas o están fuera de los límites permitidos.',
     'validation.aspect_ratio' => 'La imagen debe tener la relación de aspecto requerida.',

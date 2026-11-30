@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -48,7 +50,7 @@ final class NotEquals implements RuleInterface
         return !ValueEquality::matches($value, $other, $this->strict);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $other = $context->resolve($this->otherField, $field->path);
@@ -63,7 +65,7 @@ final class NotEquals implements RuleInterface
             'other' => $this->otherField,
         ]);
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     /**

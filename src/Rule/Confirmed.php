@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -38,7 +40,7 @@ final class Confirmed implements RuleInterface
         return ValueEquality::matches($value, $confirmation, true);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $path = $field->path;
@@ -53,7 +55,7 @@ final class Confirmed implements RuleInterface
         $violations[] = new Violation($path, self::NOT_MATCH_MESSAGE_ID, [
             'confirmation' => $this->confirmationField,
         ]);
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     public static function getMessages(): array

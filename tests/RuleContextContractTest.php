@@ -29,7 +29,7 @@ final class RuleContextContractTest extends TestCase
             public string $name { get => 'observe'; }
             public array $contexts = [];
             public array $fields = [];
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
                 if (!$context instanceof RuleContext) {
                     throw new \LogicException('Expected runtime context.');
@@ -70,7 +70,7 @@ final class RuleContextContractTest extends TestCase
             public string $name { get => 'observe'; }
             public ?RuleContext $observed = null;
             public function __construct(private object $expected) {}
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
                 if (!$context instanceof RuleContext || $context->data['object'] !== $this->expected) {
                     throw new \LogicException('Borrowed identity was not retained.');

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -24,9 +26,9 @@ final class Time implements RuleInterface
         return is_string($value) && preg_match('/\A(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,6})?)?\z/', $value) === 1;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        return $this($field->value) ? true : new RuleFailure(new Violation($field->path, self::INVALID_TIME_MESSAGE_ID));
+        return $this($field->value) ? true : new Violations(new Violation($field->path, self::INVALID_TIME_MESSAGE_ID));
     }
 
     public static function getMessages(): array

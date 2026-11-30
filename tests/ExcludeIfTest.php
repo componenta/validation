@@ -59,7 +59,7 @@ final class ExcludeIfTest extends TestCase
 
             public function __construct(private \RuntimeException $failure) {}
 
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
                 ++$this->calls;
                 throw $this->failure;

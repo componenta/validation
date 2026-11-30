@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\RuleContext;
@@ -31,7 +33,7 @@ final class OneOf implements RuleInterface
         return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $stopFirst = $context->stopOnFirstFailure;
         $firstErrors = null;
@@ -46,13 +48,14 @@ final class OneOf implements RuleInterface
             $firstErrors ??= $result;
             if (!$stopFirst) {
                 $errors ??= [];
-                $context->budget->checkViolationCount(count($errors) + count($result->violations));
-                array_push($errors, ...$result->violations);
+                $context->budget->checkViolationCount(count($errors) + count($result->items));
+                array_push($errors, ...$result->items);
             }
         }
 
+        // At least one child is required and every child failed here.
         return $stopFirst
-            ? $firstErrors ?? new RuleFailure()
-            : new RuleFailure(...($errors ?? []));
+            ? $firstErrors ?? throw new \LogicException('Missing alternative failure.')
+            : new Violations(...($errors ?? throw new \LogicException('Missing alternative failures.')));
     }
 }

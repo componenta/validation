@@ -12,7 +12,7 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Callback;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Sequential;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\ValidationLimits;
@@ -28,17 +28,17 @@ final class CallbackRuleContractTest extends TestCase
     {
         $field = FieldValue::missing(FieldPath::fromString('items.0.id'));
         $context = new RuleContext(['other' => 42]);
-        $failure = new RuleFailure(new Violation($field->path, Required::REQUIRED_MESSAGE_ID));
+        $failure = new Violations(new Violation($field->path, Required::REQUIRED_MESSAGE_ID));
         $calls = 0;
         $callable = new class($field, $context, $failure, $calls) {
             public function __construct(
                 private readonly FieldValue $field,
                 private readonly RuleContext $context,
-                private readonly RuleFailure $failure,
+                private readonly Violations $failure,
                 private int &$calls,
             ) {}
 
-            public function check(FieldValue $field, RuleContext $context): true|RuleFailure
+            public function check(FieldValue $field, RuleContext $context): true|Violations
             {
                 if ($field !== $this->field || $context !== $this->context) {
                     throw new RuntimeException('Unexpected execution arguments.');
@@ -57,7 +57,7 @@ final class CallbackRuleContractTest extends TestCase
 
     public function testCallbackComposesWithoutLosingTheSharedExecutionBudget(): void
     {
-        $rule = new Callback(static fn (FieldValue $field, RuleContext $context): true|RuleFailure =>
+        $rule = new Callback(static fn (FieldValue $field, RuleContext $context): true|Violations =>
             $context->evaluate(new Required(), $field));
         $validator = new Validator(['value' => new Sequential(new Required(), $rule)], limits: new ValidationLimits(maxRuleEvaluations: 4));
         self::assertTrue($validator->validate(['value' => 'ready']));
@@ -70,12 +70,11 @@ final class CallbackRuleContractTest extends TestCase
         $validator->withLimits(new ValidationLimits(maxRuleEvaluations: 3))->validate(['value' => 'ready']);
     }
 
-    public function testEmptyFailureIsNotAValidationSuccess(): void
+    public function testCallbackCannotReportAnEmptyFailure(): void
     {
-        $validator = new Validator(['value' => new Callback(static fn (): RuleFailure => new RuleFailure())]);
-        $result = $validator->validate(['value' => 'x'], Context::stopOnFirstFailure());
-        self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
-        self::assertCount(0, $result);
+        $validator = new Validator(['value' => new Callback(static fn (): Violations => new Violations())]);
+        $this->expectException(\ArgumentCountError::class);
+        $validator->validate(['value' => 'x'], Context::stopOnFirstFailure());
     }
 
     #[DataProvider('invalidResults')]

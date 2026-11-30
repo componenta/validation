@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\RuleContext;
@@ -22,7 +22,7 @@ final class IterableKeyContractTest extends TestCase
     {
         $rule = new class implements RuleInterface {
             public string $name { get => 'guard'; }
-            public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
+            public function validate(FieldValue $field, RuleContext $context): true|Violations
             {
                 throw new \LogicException('No rule may execute for malformed input keys.');
             }

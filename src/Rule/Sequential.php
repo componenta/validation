@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\RuleContext;
@@ -31,7 +33,7 @@ final class Sequential implements RuleInterface
         return $this->validate(FieldValue::present(FieldPath::fromString(''), $value), new RuleContext()) === true;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         foreach ($this->rules as $rule) {
             $result = $context->evaluate($rule, $field);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
@@ -44,7 +46,7 @@ final class Accepted implements RuleInterface
         return $this->isAccepted($value);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         if ($this->isAccepted($value)) {
@@ -56,7 +58,7 @@ final class Accepted implements RuleInterface
 
         $violations[] = new Violation($path, self::NOT_ACCEPTED_MESSAGE_ID);
 
-        return new RuleFailure(...$violations);
+        return new Violations(...$violations);
     }
 
     private function isAccepted(mixed $value): bool

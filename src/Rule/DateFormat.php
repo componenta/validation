@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Clock\Clock;
@@ -43,7 +45,7 @@ final class DateFormat implements RuleInterface
         return is_string($value) && DateTimeParser::tryParseFormat($this->format, $value, (new Clock())->now()->getTimezone()) !== null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -53,14 +55,14 @@ final class DateFormat implements RuleInterface
             $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if (DateTimeParser::tryParseFormat($this->format, $value, $context->now->getTimezone()) === null) {
             $violations[] = new Violation($path, self::INVALID_FORMAT_MESSAGE_ID, [
                 'format' => $this->format,
             ]);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

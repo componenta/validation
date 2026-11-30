@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Number\NumericComparator;
 use Componenta\Validation\Error\Violation;
@@ -43,10 +45,10 @@ final class Range implements RuleInterface
         return $this->failure($value) === null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $id = $this->failure($field->value);
-        return $id === null ? true : new RuleFailure(new Violation($field->path, $id, match ($id) {
+        return $id === null ? true : new Violations(new Violation($field->path, $id, match ($id) {
             self::NOT_NUMERIC_MESSAGE_ID => ['type' => get_debug_type($field->value)],
             self::TOO_SMALL_MESSAGE_ID => ['min' => $this->min],
             self::TOO_LARGE_MESSAGE_ID => ['max' => $this->max],

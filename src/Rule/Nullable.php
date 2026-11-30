@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 
@@ -16,7 +18,7 @@ final class Nullable implements RuleInterface
 
     public function __construct(private readonly RuleInterface $rule) {}
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return $field->present && $field->value === null
             ? true

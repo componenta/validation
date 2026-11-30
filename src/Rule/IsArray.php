@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
@@ -43,7 +45,7 @@ final class IsArray implements RuleInterface
         return true;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -53,12 +55,12 @@ final class IsArray implements RuleInterface
             $violations[] = new Violation($path, self::NOT_ARRAY_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         if ($this->list && !array_is_list($value)) {
             $violations[] = new Violation($path, self::NOT_LIST_MESSAGE_ID);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -34,7 +36,7 @@ final class FilledFields implements RuleInterface
         $this->fields = new RelatedFields($fields);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $count = count($this->fields->filled($field, $context)) + (int) ValuePresence::isFilled($field->value);
         if (($this->min === null || $count >= $this->min) && ($this->max === null || $count <= $this->max)) {
@@ -60,7 +62,7 @@ final class FilledFields implements RuleInterface
             }
             $parameters['actual'] = $count;
         }
-        return new RuleFailure(new Violation($field->path, $id, $parameters));
+        return new Violations(new Violation($field->path, $id, $parameters));
     }
 
     public static function getMessages(): array

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 
 use Countable;
@@ -75,11 +77,11 @@ final class Count implements RuleInterface
         return $count !== null && $this->boundFailure($count) === null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $count = self::readCount($field->value);
         if ($count === null) {
-            return new RuleFailure(new Violation($field->path, self::NOT_COUNTABLE_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::NOT_COUNTABLE_MESSAGE_ID, [
                 'type' => get_debug_type($field->value),
             ]));
         }
@@ -89,7 +91,7 @@ final class Count implements RuleInterface
             return true;
         }
 
-        return new RuleFailure(new Violation($field->path, $id, match ($id) {
+        return new Violations(new Violation($field->path, $id, match ($id) {
             self::EXACT_MESSAGE_ID => ['expected' => $this->min, 'actual' => $count],
             self::OUT_OF_RANGE_MESSAGE_ID => ['min' => $this->min, 'max' => $this->max, 'actual' => $count],
             self::TOO_FEW_MESSAGE_ID => ['min' => $this->min, 'actual' => $count],

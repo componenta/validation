@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Conditions;
 use Componenta\Validation\RuleContext;
@@ -25,7 +27,7 @@ final class ExcludeIf implements RuleInterface
         $this->when = new When(Conditions::not(Conditions::equals($otherField, $value)), $rule);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return $this->when->validate($field, $context);
     }

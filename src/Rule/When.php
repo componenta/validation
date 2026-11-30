@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Conditions;
 use Componenta\Validation\Internal\RuleArguments;
@@ -59,7 +61,7 @@ final class When implements RuleInterface
         return new self(Conditions::equals($field, $expected), $then, $else);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $condition = ($this->callback)($field, $context);
         if (!is_bool($condition)) {

@@ -22,7 +22,7 @@ final class CallbackAttributeTest extends TestCase
     public function testCallbackReceivesTheValueAndContextDuringValidation(): void
     {
         $calls = [];
-        $attribute = new Callback(static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Rule\RuleFailure {
+        $attribute = new Callback(static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context) use (&$calls): true|\Componenta\Validation\Error\Violations {
             $calls[] = [$field->value, (string) $field->path];
 
             return (new IsInt(strict: true))->validate($field, $context);

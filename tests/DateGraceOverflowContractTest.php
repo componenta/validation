@@ -8,7 +8,7 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\After;
 use Componenta\Validation\Rule\Before;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use DateTimeImmutable;
@@ -25,9 +25,9 @@ final class DateGraceOverflowContractTest extends TestCase
         if ($accepted) {
             self::assertTrue($result);
         } else {
-            self::assertInstanceOf(RuleFailure::class, $result);
-            self::assertCount(1, $result->violations);
-            self::assertSame('date', $result->violations[0]->path->value);
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertCount(1, $result->items);
+            self::assertSame('date', $result->items[0]->path->value);
         }
     }
 

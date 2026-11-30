@@ -18,7 +18,7 @@ use Componenta\Validation\Rule\Email;
 use Componenta\Validation\Rule\IsInt;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
@@ -92,7 +92,7 @@ foreach ([100, 1000, 10000] as $size) {
 
     $observer = new class implements RuleInterface {
         public string $name { get => 'history_observer'; }
-        public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
+        public function validate(FieldValue $field, RuleContext $context): true|Violations
         {
             if ($field->value > 0 && $context->history->lastField !== 'field_' . ($field->value - 1)) {
                 throw new RuntimeException('History was not preserved.');

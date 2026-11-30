@@ -34,7 +34,7 @@ final class RuleHarness
         }
 
         $errors = new ErrorMessageCollector();
-        foreach ($result->violations as $violation) {
+        foreach ($result->items as $violation) {
             $errors->add((string) $violation->path, new ErrorMessage(
                 $violation,
                 (string) $options->getAttribute(ContextInterface::LOCALE_ATTRIBUTE, ConfigKey::LOCALE_EN),

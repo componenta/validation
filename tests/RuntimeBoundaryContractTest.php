@@ -12,7 +12,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\History;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleCollectorInterface;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;

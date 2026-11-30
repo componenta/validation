@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -18,11 +20,11 @@ final class Present implements RuleInterface
         get => 'present';
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return $field->present
             ? true
-            : new RuleFailure(new Violation($field->path, self::PRESENT_MESSAGE_ID));
+            : new Violations(new Violation($field->path, self::PRESENT_MESSAGE_ID));
     }
 
     public static function getMessages(): array

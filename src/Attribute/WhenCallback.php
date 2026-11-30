@@ -8,7 +8,7 @@ use Attribute;
 use Closure;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\Callback;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Rule\RuleInterface;
@@ -20,8 +20,8 @@ final class WhenCallback extends RuleAttribute
 {
     /**
      * @param Closure(FieldValue, RuleContext): bool $condition
-     * @param string|(Closure(FieldValue, RuleContext): (true|RuleFailure)) $then
-     * @param string|(Closure(FieldValue, RuleContext): (true|RuleFailure)) $else
+     * @param string|(Closure(FieldValue, RuleContext): (true|Violations)) $then
+     * @param string|(Closure(FieldValue, RuleContext): (true|Violations)) $else
      */
     public function __construct(
         private readonly Closure $condition,
@@ -41,7 +41,7 @@ final class WhenCallback extends RuleAttribute
         );
     }
 
-    /** @param string|(Closure(FieldValue, RuleContext): (true|RuleFailure)) $branch */
+    /** @param string|(Closure(FieldValue, RuleContext): (true|Violations)) $branch */
     private static function buildBranch(RuleFactoryInterface $factory, string|Closure $branch): RuleInterface
     {
         return $branch instanceof Closure ? new Callback($branch) : $factory->createRule($branch);

@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Rule\FileExtension;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\RuleContext;
@@ -25,9 +25,9 @@ final class FileExtensionContractTest extends TestCase
             $file = $this->upload($name);
             self::assertFalse($rule($file));
             $failure = $rule->validate(FieldValue::present(FieldPath::fromString('avatar'), $file), new RuleContext());
-            self::assertInstanceOf(RuleFailure::class, $failure);
-            self::assertSame('validation.file_extension', $failure->violations[0]->messageId);
-            self::assertSame([], $failure->violations[0]->parameters);
+            self::assertInstanceOf(Violations::class, $failure);
+            self::assertSame('validation.file_extension', $failure->items[0]->messageId);
+            self::assertSame([], $failure->items[0]->parameters);
         }
         self::assertFalse($rule('photo.png'));
     }

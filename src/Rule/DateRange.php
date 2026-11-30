@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -49,10 +51,10 @@ final class DateRange implements RuleInterface
         return $this->failure($value) === null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $id = $this->failure($field->value);
-        return $id === null ? true : new RuleFailure(new Violation($field->path, $id, match ($id) {
+        return $id === null ? true : new Violations(new Violation($field->path, $id, match ($id) {
             self::INVALID_DATE_MESSAGE_ID => [],
             Range::TOO_SMALL_MESSAGE_ID => ['min' => $this->min->format('Y-m-d H:i:s.uP')],
             Range::TOO_LARGE_MESSAGE_ID => ['max' => $this->max->format('Y-m-d H:i:s.uP')],

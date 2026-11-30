@@ -8,7 +8,7 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\In;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
@@ -27,7 +27,7 @@ final class LegacyGrammarContractTest extends TestCase
                 $result = $rule->validate(FieldValue::present($path, $value), new RuleContext());
                 self::assertSame($expected, $result === true, $definition);
                 if (!$expected) {
-                    self::assertInstanceOf(RuleFailure::class, $result);
+                    self::assertInstanceOf(Violations::class, $result);
                 }
             }
         }
@@ -91,7 +91,7 @@ final class LegacyGrammarContractTest extends TestCase
             $factory->register($name, static function () use ($spy, $name): RuleInterface {
                 return new class($spy, $name) implements RuleInterface {
                     public function __construct(private readonly \stdClass $spy, public readonly string $name) {}
-                    public function validate(FieldValue $field, RuleContext $context): true|RuleFailure
+                    public function validate(FieldValue $field, RuleContext $context): true|Violations
                     {
                         $this->spy->calls[] = $this->name;
                         return true;

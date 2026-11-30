@@ -41,13 +41,13 @@ final class NativeWhenRuleCallbackDto
     #[WhenCallback(
         validatePublishedEmail(...),
         then: self::validatePublishedValue(...),
-        else: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure {
+        else: static function (\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations {
             return (new IsInt(strict: true))->validate($field, $context);
         },
     )]
     public mixed $value = null;
 
-    private static function validatePublishedValue(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+    private static function validatePublishedValue(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
     {
         return (new AllOf(new Required(), new Email()))->validate($field, $context);
     }

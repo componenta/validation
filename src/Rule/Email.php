@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Stdlib\EmailValidator;
 
@@ -54,15 +56,15 @@ final class Email implements RuleInterface
     /**
      * Validates the value within a context.
      *
-     * Returns `true` if valid, otherwise an RuleFailure
+     * Returns `true` if valid, otherwise an Violations
      * containing validation errors.
      *
      * @param mixed $value The value to validate
      * @param RuleContext $context Validation context
      *
-     * @return true|RuleFailure
+     * @return true|Violations
      */
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -74,7 +76,7 @@ final class Email implements RuleInterface
                 ['type' => get_debug_type($value)],
             );
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         // Check email format
@@ -82,7 +84,7 @@ final class Email implements RuleInterface
             $violations[] = new Violation($path, self::INVALID_EMAIL_MESSAGE_ID,
             );
 
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

@@ -11,7 +11,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\ExcludeIf;
 use Componenta\Validation\Rule\Prohibited;
 use Componenta\Validation\Rule\Required;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\When;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
@@ -117,11 +117,11 @@ final class RequiredCompositionContractTest extends TestCase
         $result = $rule->validate(FieldValue::missing($path), new RuleContext($data));
         self::assertInstanceOf(When::class, $rule);
         self::assertSame(substr($messageId, strlen('validation.')), $rule->name);
-        self::assertInstanceOf(RuleFailure::class, $result);
-        self::assertCount(1, $result->violations);
-        self::assertSame($path, $result->violations[0]->path);
-        self::assertSame($messageId, $result->violations[0]->messageId);
-        self::assertSame($parameters, $result->violations[0]->parameters);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertCount(1, $result->items);
+        self::assertSame($path, $result->items[0]->path);
+        self::assertSame($messageId, $result->items[0]->messageId);
+        self::assertSame($parameters, $result->items[0]->parameters);
     }
 
     public static function failureMetadata(): iterable
@@ -147,9 +147,9 @@ final class RequiredCompositionContractTest extends TestCase
         ] as [$name, $field, $prefix]) {
             $rule = $factory->createNamed($name, ['a', $expected]);
             $result = $rule->validate($field, new RuleContext(['a' => $expected]));
-            self::assertInstanceOf(RuleFailure::class, $result);
-            self::assertCount(1, $result->violations);
-            $violation = $result->violations[0];
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertCount(1, $result->items);
+            $violation = $result->items[0];
             self::assertSame(['field' => 'a', 'value' => $expected], $violation->parameters);
             self::assertSame($prefix . $display . '.', $formatter->format($violation, 'en_US'));
         }

@@ -12,7 +12,7 @@ use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Rule\NotRegex;
 use Componenta\Validation\Rule\Regex;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\Url;
 use Componenta\Validation\RuleContext;
@@ -31,8 +31,8 @@ final class RegexUrlContractTest extends TestCase
         self::assertFalse($rule("\xff"));
         self::assertFalse($rule(null));
         $result = $rule->validate(FieldValue::present(FieldPath::fromString('value'), "\xff"), new RuleContext());
-        self::assertInstanceOf(RuleFailure::class, $result);
-        self::assertSame(NotRegex::INVALID_ENCODING_MESSAGE_ID, $result->violations[0]->messageId);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame(NotRegex::INVALID_ENCODING_MESSAGE_ID, $result->items[0]->messageId);
         $factory = new RuleFactory();
         self::assertTrue((new Validator(['v' => $factory->createRule('not_regex:~^(red|blue)$~|required')]))->validate(['v' => 'green']));
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, (new Validator(['v' => $factory->createRule('not_regex("~^(red|blue)$~")')]))->validate(['v' => 'red']));
@@ -46,10 +46,10 @@ final class RegexUrlContractTest extends TestCase
     {
         $rule = new Regex('~\Asecret-pattern\z~', 'custom.format');
         $result = $rule->validate(FieldValue::present(FieldPath::fromString('value'), 'secret-input'), new RuleContext());
-        self::assertInstanceOf(RuleFailure::class, $result);
-        self::assertSame('custom.format', $result->violations[0]->messageId);
-        self::assertSame([], $result->violations[0]->parameters);
-        self::assertSame('Check the format.', (new MessageFormatter(Dictionary::fromDefaults()->withMessages('en_US', ['custom.format' => 'Check the format.'])))->format($result->violations[0], 'en_US'));
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame('custom.format', $result->items[0]->messageId);
+        self::assertSame([], $result->items[0]->parameters);
+        self::assertSame('Check the format.', (new MessageFormatter(Dictionary::fromDefaults()->withMessages('en_US', ['custom.format' => 'Check the format.'])))->format($result->items[0], 'en_US'));
     }
 
     public function testUrlSchemePolicyIsExplicit(): void

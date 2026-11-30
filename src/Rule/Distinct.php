@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
@@ -39,10 +41,10 @@ final class Distinct implements RuleInterface
         return $this->failure($value, new RuleContext()) === null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $failure = $this->failure($field->value, $context);
-        return $failure === null ? true : new RuleFailure(new Violation($field->path, $failure));
+        return $failure === null ? true : new Violations(new Violation($field->path, $failure));
     }
 
     private function failure(#[\SensitiveParameter] mixed $value, RuleContext $context): ?string

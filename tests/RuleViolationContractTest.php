@@ -17,7 +17,7 @@ use Componenta\Validation\Rule\Length;
 use Componenta\Validation\Rule\Negative;
 use Componenta\Validation\Rule\Positive;
 use Componenta\Validation\Rule\Range;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -123,11 +123,11 @@ final class RuleViolationContractTest extends TestCase
         yield [UPLOAD_ERR_PARTIAL, 3, 'validation.uploaded_file.upload_error', ['code' => UPLOAD_ERR_PARTIAL]];
     }
 
-    private function assertFailure(true|RuleFailure $result, string $id, array $parameters): void
+    private function assertFailure(true|Violations $result, string $id, array $parameters): void
     {
-        self::assertInstanceOf(RuleFailure::class, $result);
-        self::assertCount(1, $result->violations);
-        $violation = $result->violations[0];
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertCount(1, $result->items);
+        $violation = $result->items[0];
         self::assertSame('items.0.value', (string) $violation->path);
         self::assertSame($id, $violation->messageId);
         self::assertSame($parameters, $violation->parameters);

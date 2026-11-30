@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
+
+use Componenta\Validation\Error\Violations;
 use Attribute;
 use Componenta\Number\NumericComparator;
 
@@ -39,7 +41,7 @@ final class Positive implements RuleInterface
         return $order !== null && ($this->allowZero ? $order >= 0 : $order > 0);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
         $violations = [];
@@ -50,7 +52,7 @@ final class Positive implements RuleInterface
             $violations[] = new Violation($path, self::NOT_NUMERIC_MESSAGE_ID, [
                 'type' => get_debug_type($value),
             ]);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         $isValid = $this->allowZero ? $order >= 0 : $order > 0;
@@ -59,7 +61,7 @@ final class Positive implements RuleInterface
             $violations[] = new Violation($path, self::NOT_POSITIVE_MESSAGE_ID, [
                 'allow_zero' => $this->allowZero ? 'yes' : 'no',
             ]);
-            return new RuleFailure(...$violations);
+            return new Violations(...$violations);
         }
 
         return true;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Clock\Clock;
 use Componenta\Validation\Error\Violation;
@@ -48,17 +50,17 @@ final class Before implements RuleInterface
         return $valueDate !== null && $referenceDate !== null && $this->matches($valueDate, $referenceDate);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $now = $context->now;
         $date = DateValues::parse($field->value, $now);
         $reference = $this->reference->resolve($field, $context, $now);
         if ($date === null || $reference === null) {
-            return new RuleFailure(new Violation($field->path, self::INVALID_DATE_MESSAGE_ID));
+            return new Violations(new Violation($field->path, self::INVALID_DATE_MESSAGE_ID));
         }
         return $this->matches($date, $reference)
             ? true
-            : new RuleFailure(new Violation(
+            : new Violations(new Violation(
                 $field->path,
                 $this->orEqual ? self::NOT_BEFORE_OR_EQUAL_MESSAGE_ID : self::NOT_BEFORE_MESSAGE_ID,
                 ['date' => $this->reference->label],

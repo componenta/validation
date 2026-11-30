@@ -27,7 +27,7 @@ final class NestedValidationTest extends TestCase
         $nested = new class($inner) implements RuleInterface {
             public function __construct(private ValidatorInterface $inner) {}
             public string $name { get => 'nested'; }
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
                 $result = $this->inner->validate(['email' => null]);
                 if ($result !== true) {
@@ -56,7 +56,7 @@ final class NestedValidationTest extends TestCase
         $factory = $this->factory();
         $pause = new class implements RuleInterface {
             public string $name { get => 'pause'; }
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
                 \Fiber::suspend();
                 return true;
@@ -86,7 +86,7 @@ final class NestedValidationTest extends TestCase
             public array $fields = [];
             public string $name { get => 'observe'; }
 
-            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Rule\RuleFailure
+            public function validate(\Componenta\Validation\Field\FieldValue $field, \Componenta\Validation\RuleContext $context): true|\Componenta\Validation\Error\Violations
             {
                 $this->observed[] = $context;
                 $this->fields[] = $field;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Identity\Uuid as IdentityUuid;
 use Componenta\Identity\UuidVariant;
@@ -43,19 +45,19 @@ final class Uuid implements RuleInterface
         return $uuid !== null && ($this->version === null || $uuid->version === $this->version);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         if (!is_string($field->value)) {
-            return new RuleFailure(new Violation($field->path, self::NOT_STRING_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::NOT_STRING_MESSAGE_ID, [
                 'type' => get_debug_type($field->value),
             ]));
         }
         $uuid = $this->parse($field->value);
         if ($uuid === null) {
-            return new RuleFailure(new Violation($field->path, self::INVALID_UUID_MESSAGE_ID));
+            return new Violations(new Violation($field->path, self::INVALID_UUID_MESSAGE_ID));
         }
         if ($this->version !== null && $uuid->version !== $this->version) {
-            return new RuleFailure(new Violation($field->path, self::INVALID_VERSION_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::INVALID_VERSION_MESSAGE_ID, [
                 'expected' => $this->version,
                 'actual' => $uuid->version,
             ]));

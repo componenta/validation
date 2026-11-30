@@ -165,6 +165,6 @@ final class StandaloneComparisonContractTest extends TestCase
         $context = new RuleContext(['other' => ['value' => '1']]);
         self::assertTrue((new Equals('other', strict: false))->validate($field, $context));
         self::assertTrue((new NotEquals('other'))->validate($field, $context));
-        self::assertInstanceOf(\Componenta\Validation\Rule\RuleFailure::class, (new Confirmed('other'))->validate($field, $context));
+        self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, (new Confirmed('other'))->validate($field, $context));
     }
 }

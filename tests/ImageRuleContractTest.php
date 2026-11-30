@@ -17,7 +17,7 @@ use Componenta\Validation\Rule\AspectRatio;
 use Componenta\Validation\Rule\Image;
 use Componenta\Validation\Rule\ImageDimensions;
 use Componenta\Validation\Rule\RuleFactory;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
@@ -44,8 +44,8 @@ final class ImageRuleContractTest extends TestCase
             [$upload, $position] = $this->upload($png, 3);
             self::assertFalse($rule($upload));
             $result = $rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext());
-            self::assertInstanceOf(RuleFailure::class, $result);
-            self::assertSame('file', (string) $result->violations[0]->path);
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame('file', (string) $result->items[0]->path);
             self::assertSame(3, $position->value);
         }
     }
@@ -89,7 +89,7 @@ final class ImageRuleContractTest extends TestCase
         foreach ([new Image($reader), new ImageDimensions(maxWidth: 100, reader: $reader), new AspectRatio(16, 9, $reader)] as $rule) {
             self::assertFalse($rule($upload));
             self::assertFalse($rule('not an upload'));
-            self::assertInstanceOf(RuleFailure::class, $rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext()));
+            self::assertInstanceOf(Violations::class, $rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext()));
         }
     }
 
@@ -233,8 +233,8 @@ final class ImageRuleContractTest extends TestCase
         ] as $rule) {
             self::assertFalse($rule($upload));
             $result = $rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext());
-            self::assertInstanceOf(RuleFailure::class, $result);
-            self::assertSame(ImageDimensions::MESSAGE_ID, $result->violations[0]->messageId);
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertSame(ImageDimensions::MESSAGE_ID, $result->items[0]->messageId);
         }
 
         $reader = $this->createStub(ImageMetadataReaderInterface::class);

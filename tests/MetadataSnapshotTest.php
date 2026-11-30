@@ -6,7 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
@@ -37,7 +37,7 @@ final class MetadataSnapshotTest extends TestCase
         $observer = new class implements RuleInterface {
             public string $name { get => 'observe'; }
             public ?RuleContext $snapshot = null;
-            public function validate(FieldValue $field, RuleContext $context): true|RuleFailure {
+            public function validate(FieldValue $field, RuleContext $context): true|Violations {
                 $this->snapshot = $context;
                 return true;
             }

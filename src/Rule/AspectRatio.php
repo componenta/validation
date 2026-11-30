@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Image\Metadata\ImageMetadataReaderInterface;
 use Componenta\Image\Metadata\NativeImageMetadataReader;
@@ -36,9 +38,9 @@ final class AspectRatio implements RuleInterface
         return $metadata !== null && $metadata->dimensions->hasSameAspectRatio($this->ratio);
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        return $this($field->value) ? true : new RuleFailure(new Violation($field->path, self::MESSAGE_ID));
+        return $this($field->value) ? true : new Violations(new Violation($field->path, self::MESSAGE_ID));
     }
 
     public static function getMessages(): array

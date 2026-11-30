@@ -12,7 +12,7 @@ use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\Callback;
 use Componenta\Validation\Rule\Required;
 use Componenta\Validation\Rule\RuleCollectorInterface;
-use Componenta\Validation\Rule\RuleFailure;
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\ValidationLimits;
 use Componenta\Validation\Validator;
@@ -44,7 +44,7 @@ final class ValidatorConfigurationContractTest extends TestCase
             'first' => [Required::REQUIRED_MESSAGE_ID => 'changed :attribute'],
         ]));
         $required = new Required();
-        $rule = new Callback(static function (FieldValue $field, RuleContext $context) use ($required): true|RuleFailure {
+        $rule = new Callback(static function (FieldValue $field, RuleContext $context) use ($required): true|Violations {
             self::assertSame('2030-01-02T03:04:05.123456+01:00', $context->now->format('Y-m-d\TH:i:s.uP'));
             return $required->validate($field, $context);
         });

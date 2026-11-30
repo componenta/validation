@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
+use Componenta\Validation\Error\Violations;
+
 use Attribute;
 use Componenta\Clock\Clock;
 use Componenta\Validation\Error\Violation;
@@ -28,11 +30,11 @@ final class Date implements RuleInterface
         return DateValues::parse($value, (new Clock())->now(), $this->allowRelative, timestamps: false) !== null;
     }
 
-    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
+    public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         return DateValues::parse($field->value, $context->now, $this->allowRelative, timestamps: false) !== null
             ? true
-            : new RuleFailure(new Violation($field->path, self::INVALID_DATE_MESSAGE_ID, ['type' => get_debug_type($field->value)]));
+            : new Violations(new Violation($field->path, self::INVALID_DATE_MESSAGE_ID, ['type' => get_debug_type($field->value)]));
     }
 
     public static function getMessages(): array
