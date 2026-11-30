@@ -40,7 +40,7 @@ final class ValidationData
     {
         if (is_array($value)) {
             $activeReferences = [];
-            self::inspectArray($value, $activeReferences, $budget, $depth + 1);
+            self::inspectArray($value, $activeReferences);
         }
     }
 
@@ -58,7 +58,7 @@ final class ValidationData
                 continue;
             }
             $reference = self::enterArrayReference(ReflectionReference::fromArrayElement($data, $key), $activeReferences);
-            self::inspectArray($value, $activeReferences);
+            self::inspectArray($value, $activeReferences, $budget, $depth + 1);
             if ($reference !== null) {
                 unset($activeReferences[$reference]);
             }
