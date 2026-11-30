@@ -37,7 +37,8 @@ final class HistoryContractTest extends TestCase
         self::assertNull($empty->lastField);
         self::assertNull($empty->lastRule);
         self::assertCount(1, $first);
-        self::assertSame($path, $first->last->path);
+        self::assertEquals($path, $first->last->path);
+        self::assertSame($path->segments, $first->last->path->segments);
         self::assertSame('required', $first->last->rule);
         self::assertCount(2, $second);
         self::assertSame(['items.0.a\\.b', 'items.0.a\\.b'], $second->fields);
@@ -104,6 +105,18 @@ final class HistoryContractTest extends TestCase
         self::assertCount(100001, $saved->fields);
         self::assertSame('first', $saved->fields[0]);
         unset($saved);
+    }
+
+    public function testHistoryRetainsOnlyCanonicalPathValueNotTheFieldPathObject(): void
+    {
+        $path = FieldPath::fromSegments(['items', 'a.b', '*']);
+        $reference = \WeakReference::create($path);
+        $history = (new History())->withProcessed($path, 'required');
+        unset($path);
+        self::assertNull($reference->get());
+        self::assertSame(['items.a\\.b.\\*'], $history->fields);
+        self::assertSame(['items', 'a.b', '*'], $history->last->path->segments);
+        self::assertSame('required', $history->lastRule);
     }
 
     public function testReferencesAndReturnedArraysCannotMutateHistory(): void

@@ -6,6 +6,8 @@ namespace Componenta\Validation;
 
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Internal\HistoryForest;
+use Componenta\Validation\Internal\HistoryTree;
+use Closure;
 use Countable;
 use InvalidArgumentException;
 use LogicException;
@@ -19,24 +21,28 @@ final class History implements Countable
 
     /** @var list<string> Materialized in execution order; O(n) time and space. */
     public array $rules {
-        get => array_map(static fn (HistoryEntry $entry): string => $entry->rule, $this->entries());
+        get => $this->values(static fn (HistoryTree $entry): string => $entry->rule);
     }
 
     /** @var list<string> Materialized in execution order; O(n) time and space. */
     public array $fields {
-        get => array_map(static fn (HistoryEntry $entry): string => $entry->path->value, $this->entries());
+        get => $this->values(static fn (HistoryTree $entry): string => $entry->field);
     }
 
+    /** Materializes the typed path on demand; compare entry values, not identity. */
     public ?HistoryEntry $last {
-        get => $this->tail?->tree->value;
+        get => $this->tail === null ? null : new HistoryEntry(
+            FieldPath::fromString($this->tail->tree->field),
+            $this->tail->tree->rule,
+        );
     }
 
     public ?string $lastRule {
-        get => $this->last?->rule;
+        get => $this->tail?->tree->rule;
     }
 
     public ?string $lastField {
-        get => $this->last?->path->value;
+        get => $this->tail?->tree->field;
     }
 
     public function __construct()
@@ -51,7 +57,7 @@ final class History implements Countable
     public function withProcessed(FieldPath $path, string $rule): self
     {
         $next = clone $this;
-        $next->tail = HistoryForest::append(new HistoryEntry($path, $rule), $this->tail);
+        $next->tail = HistoryForest::append($path->value, $rule, $this->tail);
         ++$next->length;
         return $next;
     }
@@ -61,23 +67,24 @@ final class History implements Countable
         return $this->length;
     }
 
-    /** @return list<HistoryEntry> */
-    private function entries(): array
+    /**
+     * @template T
+     * @param Closure(HistoryTree): T $project
+     * @return list<T>
+     */
+    private function values(Closure $project): array
     {
-        $entries = [];
+        $values = [];
         for ($node = $this->tail; $node !== null; $node = $node->previous) {
-            $node->tree->appendNewestFirst($entries);
+            $node->tree->appendNewestFirst($values, $project);
         }
-        return array_reverse($entries);
+        return array_reverse($values);
     }
 
     /** @return list<array{string, string}> */
     public function __serialize(): array
     {
-        return array_map(
-            static fn (HistoryEntry $entry): array => [$entry->path->value, $entry->rule],
-            $this->entries(),
-        );
+        return $this->values(static fn (HistoryTree $entry): array => [$entry->field, $entry->rule]);
     }
 
     public function __unserialize(array $data): void
@@ -96,8 +103,8 @@ final class History implements Countable
                 || !is_string($pair[0]) || !is_string($pair[1])) {
                 throw new InvalidArgumentException('Invalid serialized history entry.');
             }
-            $entry = new HistoryEntry(FieldPath::fromString($pair[0]), $pair[1]);
-            $tail = HistoryForest::append($entry, $tail);
+            $field = FieldPath::fromString($pair[0])->value;
+            $tail = HistoryForest::append($field, $pair[1], $tail);
             ++$length;
         }
 
