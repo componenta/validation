@@ -35,7 +35,7 @@ final class MimeType implements RuleInterface
         $types = [];
         foreach ($allowed as $type) {
             // Only concrete media types are valid in an exact allowlist.
-            if (!is_string($type) || preg_match('~\A[A-Za-z0-9][A-Za-z0-9!#(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)/(?:[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}|\*)^_.+-]{0,126}\z~', $type) !== 1) {
+            if (!is_string($type) || preg_match('~\A[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]{0,126}\z~', $type) !== 1) {
                 throw new \InvalidArgumentException('Invalid MIME type in allowlist.');
             }
             $types[] = strtolower($type);
