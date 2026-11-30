@@ -9,6 +9,7 @@ use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Formatter\MessageFormatter;
+use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Rule\NotRegex;
 use Componenta\Validation\Rule\Regex;
 use Componenta\Validation\Rule\RuleFailure;
@@ -48,7 +49,7 @@ final class RegexUrlContractTest extends TestCase
         self::assertInstanceOf(RuleFailure::class, $result);
         self::assertSame('custom.format', $result->violations[0]->messageId);
         self::assertSame([], $result->violations[0]->parameters);
-        self::assertSame('Check the format.', MessageFormatter::fromDefaults()->withMessage('en_US', 'custom.format', 'Check the format.')->format($result->violations[0], 'en_US'));
+        self::assertSame('Check the format.', (new MessageFormatter(Dictionary::fromDefaults()->withMessages('en_US', ['custom.format' => 'Check the format.'])))->format($result->violations[0], 'en_US'));
     }
 
     public function testUrlSchemePolicyIsExplicit(): void

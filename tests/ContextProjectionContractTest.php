@@ -6,6 +6,7 @@ namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Context;
 use Componenta\Validation\ContextInterface as Keys;
+use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\History;
 use Componenta\Validation\Rule\Required;
@@ -174,7 +175,7 @@ final class ContextProjectionContractTest extends TestCase
         yield ['currentRule', 'withCurrentRule', Keys::CURRENT_RULE_ATTRIBUTE, 'required'];
         yield ['validationRules', 'withValidationRules', Keys::VALIDATION_RULES_ATTRIBUTE, ['x' => new Required()]];
         yield ['skipMissingRules', 'withSkipMissingRules', Keys::SKIP_MISSING_RULES_ATTRIBUTE, false];
-        yield ['messageFormatter', 'withMessageFormatter', Keys::MESSAGE_FORMATTER_ATTRIBUTE, new MessageFormatter([])];
+        yield ['messageFormatter', 'withMessageFormatter', Keys::MESSAGE_FORMATTER_ATTRIBUTE, new MessageFormatter(new Dictionary([]))];
     }
 
     public function testDefaultBooleanOptionsAreEnabled(): void

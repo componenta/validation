@@ -7,6 +7,7 @@ namespace Componenta\Validation\Tests;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Exception\ValidationLimitExceeded;
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\Callback;
 use Componenta\Validation\Rule\Required;
@@ -35,13 +36,13 @@ final class ValidatorConfigurationContractTest extends TestCase
         };
         $walker = self::walker();
         $otherWalker = self::walker();
-        $formatter = new MessageFormatter([
+        $formatter = new MessageFormatter(new Dictionary([
             'first' => [Required::REQUIRED_MESSAGE_ID => 'first :attribute'],
             'second' => [Required::REQUIRED_MESSAGE_ID => 'second :attribute'],
-        ]);
-        $otherFormatter = new MessageFormatter([
+        ]));
+        $otherFormatter = new MessageFormatter(new Dictionary([
             'first' => [Required::REQUIRED_MESSAGE_ID => 'changed :attribute'],
-        ]);
+        ]));
         $required = new Required();
         $rule = new Callback(static function (FieldValue $field, RuleContext $context) use ($required): true|RuleFailure {
             self::assertSame('2030-01-02T03:04:05.123456+01:00', $context->now->format('Y-m-d\TH:i:s.uP'));

@@ -119,7 +119,7 @@ final class DateRuleContractTest extends TestCase
 
     public function testLocalizedEqualityMessagesAreNotComposedFromEnglishFragments(): void
     {
-        $validator = new Validator(['value' => new GreaterThan('other', orEqual: true)], formatter: new MessageFormatter(Dictionary::load(['ru_RU'])), locale: 'ru_RU');
+        $validator = new Validator(['value' => new GreaterThan('other', orEqual: true)], formatter: new MessageFormatter(Dictionary::fromDefaults(['ru_RU'])), locale: 'ru_RU');
         $errors = $validator->validate(['value' => 1, 'other' => 2]);
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $errors);
         self::assertSame(['value' => 'Значение должно быть больше или равно other.'], $errors->toArray());

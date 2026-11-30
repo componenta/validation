@@ -11,6 +11,7 @@ use Componenta\Validation\Error\ErrorMessageCollector;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\ErrorMessageInterface;
 use Componenta\Validation\Error\ErrorMessageLists;
+use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +34,7 @@ final readonly class ReadOnlyErrorCollector implements ErrorMessageCollectorInte
 final class CustomErrorCollectorTest extends TestCase
 {
     private function message(string $text): ErrorMessage {
-        $context = new Context([ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE => new MessageFormatter(['en_US' => ['required' => 'required', 'first error' => 'first error', 'second error' => 'second error']])]);
+        $context = new Context([ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE => new MessageFormatter(new Dictionary(['en_US' => ['required' => 'required', 'first error' => 'first error', 'second error' => 'second error']]))]);
         return new ErrorMessage(new \Componenta\Validation\Error\Violation(\Componenta\Validation\Field\FieldPath::fromString('field'), $text), formatter: $context->getAttribute(ContextInterface::MESSAGE_FORMATTER_ATTRIBUTE));
     }
 

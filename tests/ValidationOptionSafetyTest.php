@@ -52,7 +52,7 @@ final class ValidationOptionSafetyTest extends TestCase
     public function testDictionaryLoadsOnlyBundledLocales(mixed $locale): void
     {
         $this->expectException(InvalidArgumentException::class);
-        Dictionary::load(['en_US', $locale]);
+        Dictionary::fromDefaults(['en_US', $locale]);
     }
 
     public static function invalidLocales(): iterable
@@ -69,10 +69,10 @@ final class ValidationOptionSafetyTest extends TestCase
 
     public function testCustomLocaleStillWorksWithExplicitDictionary(): void
     {
-        $formatter = new MessageFormatter(['custom' => ['validation.required' => 'Custom message']]);
+        $formatter = new MessageFormatter(new Dictionary(['custom' => ['validation.required' => 'Custom message']]));
         $validator = new Validator(['name' => new Required()], formatter: $formatter, locale: 'custom');
         $errors = $validator->validate([]);
         self::assertSame(['name' => 'Custom message'], $errors->toArray());
-        self::assertSame(Dictionary::load(['es_US'])['es_US'], Dictionary::load(['es_ES'])['es_ES']);
+        self::assertSame(Dictionary::fromDefaults(['es_US'])->messages['es_US'], Dictionary::fromDefaults(['es_ES'])->messages['es_ES']);
     }
 }

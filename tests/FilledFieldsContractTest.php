@@ -77,9 +77,9 @@ final class FilledFieldsContractTest extends TestCase
             $violation = $result->violations[0];
             self::assertSame('validation.filled_fields.' . $kind, $violation->messageId);
             self::assertSame(['fields' => 'value, a, b', ...$parameters], $violation->parameters);
-            foreach (Dictionary::loadAll() as $locale => $messages) {
+            foreach (Dictionary::loadAll()->messages as $locale => $messages) {
                 self::assertArrayHasKey($violation->messageId, $messages);
-                $text = (new MessageFormatter([$locale => $messages]))->format($violation, $locale);
+                $text = (new MessageFormatter(new Dictionary([$locale => $messages])))->format($violation, $locale);
                 self::assertNotSame('', $text);
                 self::assertDoesNotMatchRegularExpression('/:(fields|min|max|actual)\b/', $text);
             }

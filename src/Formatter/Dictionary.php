@@ -7,8 +7,8 @@ namespace Componenta\Validation\Formatter;
 use Componenta\Validation\ConfigKey;
 use InvalidArgumentException;
 
-/** Loads bundled dictionaries only. Custom dictionaries are passed to MessageFormatter. */
-final class Dictionary
+/** Immutable array-backed source of message templates. */
+final readonly class Dictionary implements DictionaryInterface
 {
     private const array BUNDLED = [
         ConfigKey::LOCALE_EN => 'en_US.php',
@@ -19,10 +19,43 @@ final class Dictionary
         'es_US' => 'es_US.php',
     ];
 
-    /** @param list<string> $locales
-     * @return array<string, array<string, string>>
-     */
-    public static function load(array $locales): array
+    /** @var array<string, array<string, string>> */
+    public array $messages;
+
+    /** @param array<string, array<string, string>> $messages */
+    public function __construct(array $messages)
+    {
+        $owned = [];
+        foreach ($messages as $locale => $templates) {
+            if (!is_string($locale) || $locale === '' || !is_array($templates)) {
+                throw new InvalidArgumentException('Invalid message dictionary locale.');
+            }
+            $owned[$locale] = [];
+            foreach ($templates as $id => $template) {
+                if (!is_string($id) || $id === '' || !is_string($template)) {
+                    throw new InvalidArgumentException('Invalid message dictionary entry.');
+                }
+                $owned[$locale][$id] = $template;
+            }
+        }
+        $this->messages = $owned;
+    }
+
+    public function find(string $messageId, string $locale): ?string
+    {
+        return $this->messages[$locale][$messageId] ?? null;
+    }
+
+    /** @param array<string, string> $messages Overrides or extends one locale only. */
+    public function withMessages(string $locale, array $messages): self
+    {
+        $dictionary = $this->messages;
+        $dictionary[$locale] = array_replace($dictionary[$locale] ?? [], $messages);
+        return new self($dictionary);
+    }
+
+    /** @param list<string> $locales */
+    public static function fromDefaults(array $locales = [ConfigKey::LOCALE_EN]): self
     {
         $dictionary = [];
         $dir = dirname(__DIR__, 2) . '/dictionary';
@@ -35,17 +68,12 @@ final class Dictionary
         foreach ($locales as $locale) {
             $dictionary[$locale] = require $dir . '/' . self::BUNDLED[$locale];
         }
-        return $dictionary;
+        return new self($dictionary);
     }
 
-    public static function fromDefaults(): array
+    public static function loadAll(): self
     {
-        return self::load([ConfigKey::LOCALE_EN]);
-    }
-
-    public static function loadAll(): array
-    {
-        return self::load([
+        return self::fromDefaults([
             ConfigKey::LOCALE_EN,
             ConfigKey::LOCALE_FR,
             ConfigKey::LOCALE_DE,

@@ -40,7 +40,7 @@ final class AdditionalRuleContractTest extends TestCase
             self::assertSame('input', (string) $violation->path);
             self::assertSame('validation.' . $name, $violation->messageId);
             self::assertSame([], $violation->parameters);
-            foreach (array_keys(Dictionary::loadAll()) as $locale) {
+            foreach (array_keys(Dictionary::loadAll()->messages) as $locale) {
                 self::assertNotSame('', $formatter->format($violation, $locale));
             }
         }

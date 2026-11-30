@@ -18,7 +18,7 @@ final class MessageCatalogContractTest extends TestCase
 {
     public function testEveryPublishedRuleMessageIsAvailableInEveryBundledLocale(): void
     {
-        $catalog = Dictionary::loadAll();
+        $catalog = Dictionary::loadAll()->messages;
         $messages = [];
         foreach (glob(dirname(__DIR__) . '/src/Rule/*.php') as $file) {
             $class = 'Componenta\\Validation\\Rule\\' . basename($file, '.php');
@@ -48,12 +48,12 @@ final class MessageCatalogContractTest extends TestCase
                 self::assertNotSame('', trim($dictionary[$id]), $locale . ': ' . $id);
             }
         }
-        self::assertSame($catalog['es_ES'], Dictionary::load(['es_US'])['es_US']);
+        self::assertSame($catalog['es_ES'], Dictionary::fromDefaults(['es_US'])->messages['es_US']);
     }
 
     public function testAllBundledCatalogsUseTheSameMessageIdsAndPlaceholderNames(): void
     {
-        $catalog = Dictionary::loadAll();
+        $catalog = Dictionary::loadAll()->messages;
         $english = $catalog['en_US'];
         $expectedIds = array_keys($english);
         sort($expectedIds);
@@ -81,9 +81,9 @@ final class MessageCatalogContractTest extends TestCase
 
     public function testFormattingReplacesOnlyCompletePlaceholderNames(): void
     {
-        $formatter = new MessageFormatter([
+        $formatter = new MessageFormatter(new Dictionary([
             'en' => ['test' => ':min / :minimum / :min_2 / :min2 / :min / :unknown / :attribute'],
-        ]);
+        ]));
         $violation = new Violation(FieldPath::fromString('items.0.value'), 'test', [
             'min' => 3,
             'min_2' => ':min',
@@ -97,9 +97,9 @@ final class MessageCatalogContractTest extends TestCase
 
     public function testFormattingPreservesDistinctScalarMeanings(): void
     {
-        $formatter = new MessageFormatter([
+        $formatter = new MessageFormatter(new Dictionary([
             'en' => ['test' => ':yes / :no / :nil / :zero / :empty / :decimal / :text'],
-        ]);
+        ]));
         $violation = new Violation(FieldPath::fromString('value'), 'test', [
             'yes' => true,
             'no' => false,
@@ -116,13 +116,15 @@ final class MessageCatalogContractTest extends TestCase
     public function testFormatterSnapshotsAndMergesOnlyTheSelectedLocale(): void
     {
         $template = 'original :attribute :min :minimum :value';
-        $original = new MessageFormatter([
+        $dictionary = new Dictionary([
             'en' => ['test.message' => &$template, 'keep' => 'kept'],
             'ru' => ['test.message' => 'original ru'],
         ]);
+        $original = new MessageFormatter($dictionary);
         $template = 'external mutation';
-        $next = $original->withMessage('en', 'test.message', 'changed :attribute :min :minimum :value');
-        $added = $next->withMessages('custom', ['test.message' => 'custom :attribute']);
+        $nextDictionary = $dictionary->withMessages('en', ['test.message' => 'changed :attribute :min :minimum :value']);
+        $next = new MessageFormatter($nextDictionary);
+        $added = new MessageFormatter($nextDictionary->withMessages('custom', ['test.message' => 'custom :attribute']));
         $violation = new Violation(FieldPath::fromString('items.0.value'), 'test.message', [
             'min' => ':minimum', 'minimum' => 10, 'value' => null,
         ]);
@@ -141,7 +143,7 @@ final class MessageCatalogContractTest extends TestCase
     public function testMalformedDictionaryIsRejected(array $dictionary): void
     {
         $this->expectException(InvalidArgumentException::class);
-        new MessageFormatter($dictionary);
+        new Dictionary($dictionary);
     }
 
     public static function invalidDictionaries(): iterable
@@ -154,9 +156,35 @@ final class MessageCatalogContractTest extends TestCase
         yield 'nonstring template' => [['en' => ['test.message' => 42]]];
     }
 
+    public function testFormatterUsesDictionaryContractAndDistinguishesMissingFromEmpty(): void
+    {
+        $dictionary = new class implements \Componenta\Validation\Formatter\DictionaryInterface {
+            public array $requests = [];
+            public function find(string $messageId, string $locale): ?string
+            {
+                $this->requests[] = [$messageId, $locale];
+                return match ($messageId) {
+                    'empty' => '',
+                    'template' => 'Error at :attribute',
+                    default => null,
+                };
+            }
+        };
+        $formatter = new MessageFormatter($dictionary);
+        $path = FieldPath::fromString('items.0.value');
+        self::assertSame('', $formatter->format(new Violation($path, 'empty'), 'custom'));
+        self::assertSame('Error at items.0.value', $formatter->format(new Violation($path, 'template'), 'custom'));
+        try {
+            $formatter->format(new Violation($path, 'missing'), 'custom');
+            self::fail('An absent template was accepted.');
+        } catch (MessageNotFoundException) {
+            self::assertSame([['empty', 'custom'], ['template', 'custom'], ['missing', 'custom']], $dictionary->requests);
+        }
+    }
+
     public function testMissingMessageAndLocaleDoNotSilentlyFallback(): void
     {
-        $formatter = new MessageFormatter(['en' => ['test.message' => 'ok'], 'ru' => []]);
+        $formatter = new MessageFormatter(new Dictionary(['en' => ['test.message' => 'ok'], 'ru' => []]));
         $path = FieldPath::fromString('value');
         foreach ([['ru', 'test.message'], ['unknown', 'test.message'], ['en', 'unknown']] as [$locale, $id]) {
             try {

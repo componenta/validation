@@ -7,6 +7,7 @@ namespace Componenta\Validation\Factory;
 use Componenta\Config\Config;
 use Componenta\Validation\ConfigKey;
 use Componenta\Validation\Formatter\Dictionary;
+use Componenta\Validation\Formatter\DictionaryInterface;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Psr\Container\ContainerInterface;
 
@@ -22,12 +23,14 @@ final readonly class MessageFormatterFactory
         /** @var Config $config */
         $config = $container->get(Config::class);
 
-        $dictionary = $config->array(ConfigKey::DICTIONARY, []);
-
-        if ($dictionary === []) {
-            $locales = $config->array(ConfigKey::USED_LOCALES, [ConfigKey::LOCALE_EN, ConfigKey::LOCALE_RU]);
-            $dictionary = Dictionary::load($locales);
+        if ($container->has(DictionaryInterface::class)) {
+            return new MessageFormatter($container->get(DictionaryInterface::class));
         }
+
+        $messages = $config->array(ConfigKey::DICTIONARY, []);
+        $dictionary = $messages === []
+            ? Dictionary::fromDefaults($config->array(ConfigKey::USED_LOCALES, [ConfigKey::LOCALE_EN, ConfigKey::LOCALE_RU]))
+            : new Dictionary($messages);
 
         return new MessageFormatter($dictionary);
     }

@@ -95,10 +95,10 @@ final class PasswordRuleIntegrationTest extends TestCase
         $validator = $this->createStub(PasswordValidatorInterface::class);
         $validator->method('validate')->willReturn(new PasswordValidationResult($violations, PasswordStrength::Weak));
         $rule = new Password($validator);
-        $dictionary = Dictionary::loadAll();
+        $dictionary = Dictionary::loadAll()->messages;
         self::assertSame(Password::getMessages(), array_intersect_key($dictionary['en_US'], Password::getMessages()));
-        self::assertSame($dictionary['es_ES'], Dictionary::load(['es_US'])['es_US']);
-        $formatter = new MessageFormatter($dictionary);
+        self::assertSame($dictionary['es_ES'], Dictionary::fromDefaults(['es_US'])->messages['es_US']);
+        $formatter = new MessageFormatter(new Dictionary($dictionary));
 
         foreach (array_keys($dictionary) as $locale) {
             self::assertSame(count(Password::getMessages()), count(array_filter(array_keys($dictionary[$locale]), static fn (string $id): bool => str_starts_with($id, 'validation.password.'))));

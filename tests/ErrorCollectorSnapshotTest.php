@@ -12,6 +12,7 @@ use Componenta\Validation\Error\ErrorMessageLists;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Rule\AllOf;
 use Componenta\Validation\Rule\Required;
@@ -27,7 +28,7 @@ final class ErrorCollectorSnapshotTest extends TestCase
 {
     private function message(string $label): ErrorMessage
     {
-        return new ErrorMessage(new Violation(FieldPath::fromString('value'), 'test'), formatter: new MessageFormatter(['en_US' => ['test' => $label]]));
+        return new ErrorMessage(new Violation(FieldPath::fromString('value'), 'test'), formatter: new MessageFormatter(new Dictionary(['en_US' => ['test' => $label]])));
     }
 
     public function testNestedCollectorInsertionDetachesEveryLevel(): void
@@ -149,7 +150,7 @@ final class ErrorCollectorSnapshotTest extends TestCase
                 );
             }
         };
-        $formatter = new MessageFormatter(['en_US' => ['first' => 'First', 'second' => 'Second', 'third' => 'Third']]);
+        $formatter = new MessageFormatter(new Dictionary(['en_US' => ['first' => 'First', 'second' => 'Second', 'third' => 'Third']]));
         $validator = new Validator(['field' => $rule], formatter: $formatter);
         $result = $validator->validate(['field' => 'bad']);
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);

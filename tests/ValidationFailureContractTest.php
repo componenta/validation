@@ -45,7 +45,7 @@ final class ValidationFailureContractTest extends TestCase
 
     public function testThrowOnFailureDoesNotRequireFormattingTheErrors(): void
     {
-        $validator = new Validator(['name' => new Required()], formatter: new MessageFormatter([]));
+        $validator = new Validator(['name' => new Required()], formatter: new MessageFormatter(new Dictionary([])));
 
         $this->expectException(ValidationException::class);
         $this->expectExceptionMessage('Validation failed: name');
@@ -64,7 +64,7 @@ final class ValidationFailureContractTest extends TestCase
 
     public function testFormatPreservesTheLiteralTextInPlaceholderValues(): void
     {
-        $formatter = new MessageFormatter(['en_US' => ['test.message' => ':min / :minimum']]);
+        $formatter = new MessageFormatter(new Dictionary(['en_US' => ['test.message' => ':min / :minimum']]));
         $context = Context::messageFormatter($formatter);
         $message = new ErrorMessage(new \Componenta\Validation\Error\Violation(\Componenta\Validation\Field\FieldPath::fromString('field'), 'test.message', ['min' => ':minimum', 'minimum' => '10']), formatter: $formatter);
 
@@ -81,7 +81,7 @@ final class ValidationFailureContractTest extends TestCase
             'missing' => new UploadedFile(),
             'mime' => new MimeType($this->createStub(MimeTypeDetectorInterface::class), ['text/plain']),
             'flag' => new IsBoolean(),
-        ], formatter: new MessageFormatter(Dictionary::load([$locale])), locale: $locale);
+        ], formatter: new MessageFormatter(Dictionary::fromDefaults([$locale])), locale: $locale);
 
         $errors = $validator->validate(['document' => 'not a file', 'missing' => $upload, 'mime' => $upload, 'flag' => 'undefined']);
 

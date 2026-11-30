@@ -9,6 +9,7 @@ use Componenta\Validation\Error\ErrorMessage;
 use Componenta\Validation\Error\ErrorMessageCollectorInterface;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Formatter\Dictionary;
 use Componenta\Validation\Formatter\MessageFormatter;
 use Componenta\Validation\Formatter\MessageFormatterInterface;
 use Componenta\Validation\Rule\Distinct;
@@ -45,11 +46,12 @@ final class DetachedErrorContractTest extends TestCase
 
     public function testFormatterReceivesOnlyDetachedMetadataAndUsesAnImmutableDictionary(): void
     {
-        $formatter = new MessageFormatter(['en_US' => ['validation.required' => 'Original :attribute']]);
+        $dictionary = new Dictionary(['en_US' => ['validation.required' => 'Original :attribute']]);
+        $formatter = new MessageFormatter($dictionary);
         $result = (new Validator(['name' => new Required()], formatter: $formatter))->validate([]);
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $result);
 
-        $changed = $formatter->withMessage('en_US', 'validation.required', 'Changed :attribute');
+        $changed = new MessageFormatter($dictionary->withMessages('en_US', ['validation.required' => 'Changed :attribute']));
         self::assertSame(['name' => 'Original name'], $result->toArray());
         $other = (new Validator(['name' => new Required()], formatter: $changed))->validate([]);
         self::assertInstanceOf(ErrorMessageCollectorInterface::class, $other);
