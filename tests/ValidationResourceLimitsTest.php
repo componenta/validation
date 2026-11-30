@@ -58,6 +58,59 @@ final class ValidationResourceLimitsTest extends TestCase
         self::assertTrue($validator->validate(['name' => 'ok']));
     }
 
+    public function testYieldedArraysAreBoundedBeforeRequestingAnotherValue(): void
+    {
+        foreach ([
+            [new ValidationLimits(maxInputNodes: 2), 'maxInputNodes'],
+            [new ValidationLimits(maxInputBytes: 5), 'maxInputBytes'],
+            [new ValidationLimits(maxDepth: 0), 'maxDepth'],
+        ] as [$limits, $name]) {
+            $data = (static function (): iterable {
+                yield 'row' => ['a' => 'abc', 'b' => 'def'];
+                throw new \LogicException('Generator advanced past its resource budget.');
+            })();
+            $validator = new Validator(['row' => new Required()], limits: $limits);
+            $this->assertExceeded($name, fn () => $validator->validate($data));
+        }
+    }
+
+    public function testBufferPreflightDoesNotDoubleChargeRetainedNodesOrConsumeOverwrittenIterables(): void
+    {
+        $unused = (static function (): iterable {
+            throw new \LogicException('Overwritten iterable was consumed.');
+            yield 1;
+        })();
+        $data = (static function () use ($unused): iterable {
+            yield 'row' => $unused;
+            yield 'row' => ['x' => 'y'];
+        })();
+        $context = new RuleContext(
+            $data,
+            limits: new ValidationLimits(maxInputNodes: 3, maxInputBytes: 8, maxDepth: 1),
+        );
+        self::assertSame(['row' => ['x' => 'y']], $context->data);
+    }
+
+    public function testOverwrittenArraysStillConsumeBufferBudget(): void
+    {
+        $data = (static function (): iterable {
+            yield 'row' => ['a' => 1];
+            yield 'row' => ['b' => 2];
+            throw new \LogicException('Repeated keys bypassed the buffer budget.');
+        })();
+        $this->assertExceeded('maxInputNodes', fn () => new RuleContext($data, limits: new ValidationLimits(maxInputNodes: 3)));
+    }
+
+    public function testReferenceChangesDuringOuterIterationAreCheckedByFinalMaterialization(): void
+    {
+        $value = 'x';
+        $data = (static function () use (&$value): iterable {
+            yield 'row' => ['ref' => &$value];
+            $value = str_repeat('a', 20);
+        })();
+        $this->assertExceeded('maxInputBytes', fn () => new RuleContext($data, limits: new ValidationLimits(maxInputBytes: 10)));
+    }
+
     public function testDepthAndStringByteLimitsAreInclusive(): void
     {
         $rule = new Required();

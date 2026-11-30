@@ -40,14 +40,20 @@ final class ValidationData
     {
         if (is_array($value)) {
             $activeReferences = [];
-            self::inspectArray($value, $activeReferences);
+            self::inspectArray($value, $activeReferences, $budget, $depth + 1);
         }
     }
 
     /** @param array<string, true> $activeReferences */
-    private static function inspectArray(#[\SensitiveParameter] array $data, array &$activeReferences): void
-    {
+    private static function inspectArray(
+        #[\SensitiveParameter] array $data,
+        array &$activeReferences,
+        ?ValidationBudget $budget = null,
+        int $depth = 0,
+    ): void {
+        $budget?->checkDepth($depth);
         foreach ($data as $key => $value) {
+            $budget?->input($key, $value);
             if (!is_array($value)) {
                 continue;
             }
@@ -107,11 +113,21 @@ final class ValidationData
         // Iterators can yield arbitrary keys, unlike PHP arrays. Do not
         // silently coerce null, booleans or floats into different field names.
         $entries = [];
+        // Bound arrays retained by a generator before asking for its next
+        // yield. Use a separate preflight snapshot of the remaining budget:
+        // the final pass still charges retained descendants once, after
+        // last-value-wins and any reference changes during outer iteration.
+        $bufferBudget = clone $budget;
         foreach ($data as $key => $value) {
             if (!is_int($key) && !is_string($key)) {
                 throw new InvalidArgumentException('Validation input keys must be strings or integers.');
             }
             $budget->input($key, $value);
+            $bufferBudget->input($key, $value);
+            if (is_array($value)) {
+                $bufferReferences = $activeReferences;
+                self::inspectArray($value, $bufferReferences, $bufferBudget, $depth + 1);
+            }
             $entries[$key] = $value;
         }
         $result = self::readArray($entries, $activeReferences, $iterables, budget: $budget, depth: $depth, countEntries: false);

@@ -89,7 +89,7 @@ Each `Validator::validate()` has an independent budget. Override the immutable p
 | maxRecordLookups | 1000 | Attempts by the stock Exists and Unique rules to consult their lookup |
 | maxPairwiseComparisons | 1000000 | Native pairwise comparisons in Distinct (loose comparison or strict array values) |
 
-Limits are inclusive; null explicitly disables an individual limit. Exceeding one throws
+Limits are inclusive; null explicitly disables an individual limit. Arrays yielded by an iterator are preflighted against the remaining input budget before the next yield, even if overwritten later. Nested iterators are still consumed only for retained values; final materialization rechecks the retained data after any reference changes. Exceeding one throws
 `Componenta\Validation\Exception\ValidationLimitExceeded` with its `limit` name. This is an aborted validation, not a successful result or a normal rule failure. Handle it at the application boundary. A stop-on-first-failure option does not bypass input materialization limits. Use `RuleContext::evaluate($rule, $field)` in custom composite rules to share the evaluation budget. A custom walker is bounded at yielded targets; its internal work and custom callbacks/services require their own limits. Transport body limits, upload size limits and database timeouts remain application responsibilities.
 
 PCRE backtracking, recursion and JIT stack exhaustion also abort via `ValidationLimitExceeded` (`pcre.backtrack`, `pcre.recursion`, `pcre.jitStack`). Both positive and negative regex rules preserve this exception: an interrupted match cannot be interpreted as a successful non-match.
