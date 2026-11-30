@@ -8,6 +8,7 @@ use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Lookup\RecordLookupInterface;
 use Componenta\Validation\RuleContext;
+use Componenta\Validation\WorkType;
 
 /** Checks a configured record source; does not interpret missing values as success. */
 final class Unique implements RuleInterface
@@ -28,7 +29,7 @@ final class Unique implements RuleInterface
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
         if ($field->present && (is_int($field->value) || is_string($field->value))) {
-            $context->beforeRecordLookup();
+            $context->budget->consume(WorkType::RecordLookup);
             if ($this($field->value)) {
                 return true;
             }

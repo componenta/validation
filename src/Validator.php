@@ -158,7 +158,7 @@ final readonly class Validator implements ValidatorInterface
                 continue;
             }
             $violationCount += count($result->violations);
-            $baseContext->checkViolationCount($violationCount);
+            $baseContext->budget->checkViolationCount($violationCount);
             $messages ??= [];
             foreach ($result->violations as $violation) {
                 $messages[$violation->path->value][] = new ErrorMessage($violation, $locale, $formatter);

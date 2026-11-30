@@ -42,7 +42,7 @@ final class ArrayOf implements RuleInterface
             }
 
             $violations ??= [];
-            $context->checkViolationCount(count($violations) + count($result->violations));
+            $context->budget->checkViolationCount(count($violations) + count($result->violations));
             array_push($violations, ...$result->violations);
             if ($context->stopOnFirstFailure) {
                 break;

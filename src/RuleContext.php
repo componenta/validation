@@ -34,7 +34,11 @@ final class RuleContext
     private History $historyValue;
     private string $ruleNameValue;
     private readonly DateTimeImmutable $referenceTime;
-    private readonly ValidationBudget $budget;
+    private readonly ValidationBudget $executionBudget;
+
+    public RuleBudgetInterface $budget {
+        get => $this->executionBudget;
+    }
 
     public History $history {
         get => $this->historyValue;
@@ -88,7 +92,7 @@ final class RuleContext
         $ownedAttributes = ValidationData::snapshotArray($ownedAttributes);
         $budget = new ValidationBudget($limits);
         $ownedData = ValidationData::materialize($data, $budget);
-        $this->budget = $budget;
+        $this->executionBudget = $budget;
         $this->data = $ownedData;
         $this->attributes = $ownedAttributes;
         $this->rules = $ownedRules;
@@ -112,42 +116,18 @@ final class RuleContext
     /** Evaluate a child rule using the same execution budget, without advancing history. */
     public function evaluate(RuleInterface $rule, FieldValue $field): true|RuleFailure
     {
-        $this->budget->evaluate($field->path->value);
+        $this->executionBudget->evaluate($field->path->value);
         $result = $rule->validate($field, $this);
         if ($result !== true) {
-            $this->budget->checkViolations(count($result->violations));
+            $this->executionBudget->checkViolationCount(count($result->violations));
         }
         return $result;
-    }
-
-    /** @internal Bound an aggregate before copying child violations into it. */
-    public function checkViolationCount(int $count): void
-    {
-        $this->budget->checkViolations($count);
-    }
-
-    /** @internal Count only an actual attempt to consult a configured record source. */
-    public function beforeRecordLookup(): void
-    {
-        $this->budget->recordLookup();
-    }
-
-    /** @internal Charge a native comparison in a potentially quadratic rule. */
-    public function beforePairwiseComparison(): void
-    {
-        $this->budget->comparePair();
-    }
-
-    /** @internal Bound potentially expensive exact decimal arithmetic. */
-    public function beforeDivisibility(#[\SensitiveParameter] mixed $value, int|float|string $divisor): void
-    {
-        $this->budget->divisibility($value, $divisor);
     }
 
     /** @internal Validator passes the shared run budget to the walker. */
     public function traversalBudget(): TraversalBudgetInterface
     {
-        return $this->budget;
+        return $this->executionBudget;
     }
 
     public function resolve(string|FieldPath $path, ?FieldPath $relativeTo = null): FieldValue

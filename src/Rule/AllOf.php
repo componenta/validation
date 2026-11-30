@@ -43,7 +43,7 @@ final class AllOf implements RuleInterface
             }
 
             $errors ??= [];
-            $context->checkViolationCount(count($errors) + count($result->violations));
+            $context->budget->checkViolationCount(count($errors) + count($result->violations));
             array_push($errors, ...$result->violations);
 
             if ($stopFirst) {

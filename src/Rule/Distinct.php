@@ -11,6 +11,7 @@ use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Internal\ValidationData;
 use Componenta\Validation\RuleContext;
+use Componenta\Validation\WorkType;
 
 /** Strict uniqueness by default; an optional concrete path selects each item's value. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
@@ -50,6 +51,7 @@ final class Distinct implements RuleInterface
             return self::NOT_ARRAY_MESSAGE_ID;
         }
 
+        $budget = $context->budget;
         $seen = [];
         $complex = [];
         foreach ($value as $item) {
@@ -98,7 +100,7 @@ final class Distinct implements RuleInterface
             // Array identity and PHP's loose comparison cannot be replaced
             // with serialization or a coercing hash without changing semantics.
             foreach ($complex as $previous) {
-                $context->beforePairwiseComparison();
+                $budget->consume(WorkType::PairwiseComparison);
                 if ($this->strict ? $item === $previous : $item == $previous) {
                     return self::DUPLICATES_MESSAGE_ID;
                 }

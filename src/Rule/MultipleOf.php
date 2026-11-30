@@ -9,6 +9,7 @@ use Componenta\Number\Divisor;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\ValidationBudget;
+use Componenta\Validation\Internal\DivisibilityWork;
 use Componenta\Validation\RuleContext;
 
 /** Exact decimal divisibility using Componenta Number, without an implicit float tolerance. */
@@ -32,13 +33,13 @@ final class MultipleOf implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        (new ValidationBudget())->divisibility($value, $this->divisor->divisor);
+        DivisibilityWork::charge(new ValidationBudget(), $value, $this->divisor->divisor);
         return $this->divisor->matches($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        $context->beforeDivisibility($field->value, $this->divisor->divisor);
+        DivisibilityWork::charge($context->budget, $field->value, $this->divisor->divisor);
         return $this->divisor->matches($field->value) ? true : new RuleFailure(new Violation($field->path, self::INVALID_MESSAGE_ID));
     }
 
