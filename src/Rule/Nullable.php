@@ -20,6 +20,6 @@ final class Nullable implements RuleInterface
     {
         return $field->present && $field->value === null
             ? true
-            : $this->rule->validate($field, $context);
+            : $context->evaluate($this->rule, $field);
     }
 }

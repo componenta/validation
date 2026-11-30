@@ -18,6 +18,6 @@ final class Sometimes implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        return !$field->present ? true : $this->rule->validate($field, $context);
+        return !$field->present ? true : $context->evaluate($this->rule, $field);
     }
 }

@@ -8,6 +8,8 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Internal\ValidationData;
+use Componenta\Validation\Internal\ValidationBudget;
+use Componenta\Validation\Rule\RuleFailure;
 use Componenta\Validation\Rule\RuleInterface;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -31,6 +33,7 @@ final class RuleContext
     private History $historyValue;
     private string $ruleNameValue;
     private readonly DateTimeImmutable $referenceTime;
+    private readonly ValidationBudget $budget;
 
     public History $history {
         get => $this->historyValue;
@@ -60,6 +63,7 @@ final class RuleContext
         #[\SensitiveParameter] array $attributes = [],
         array $rules = [],
         ?DateTimeInterface $now = null,
+        ValidationLimits $limits = new ValidationLimits(),
     ) {
         if (isset($this->data)) {
             throw new \LogicException('Rule context is already initialized.');
@@ -81,7 +85,9 @@ final class RuleContext
         // Reject malformed metadata before consuming a potentially one-shot
         // input. Prepare both snapshots before assigning readonly state.
         $ownedAttributes = ValidationData::snapshotArray($ownedAttributes);
-        $ownedData = ValidationData::materialize($data);
+        $budget = new ValidationBudget($limits);
+        $ownedData = ValidationData::materialize($data, $budget);
+        $this->budget = $budget;
         $this->data = $ownedData;
         $this->attributes = $ownedAttributes;
         $this->rules = $ownedRules;
@@ -100,6 +106,35 @@ final class RuleContext
         $next->historyValue = $history;
         $next->ruleNameValue = $ruleName;
         return $next;
+    }
+
+    /** Evaluate a child rule using the same execution budget, without advancing history. */
+    public function evaluate(RuleInterface $rule, FieldValue $field): true|RuleFailure
+    {
+        $this->budget->evaluate($field->path->value);
+        $result = $rule->validate($field, $this);
+        if ($result !== true) {
+            $this->budget->checkViolations(count($result->violations));
+        }
+        return $result;
+    }
+
+    /** @internal Bound an aggregate before copying child violations into it. */
+    public function checkViolationCount(int $count): void
+    {
+        $this->budget->checkViolations($count);
+    }
+
+    /** @internal Count only an actual attempt to consult a configured record source. */
+    public function beforeRecordLookup(): void
+    {
+        $this->budget->recordLookup();
+    }
+
+    /** @internal Traversal shares the per-execution budget. */
+    public function visitTarget(string $path): void
+    {
+        $this->budget->target($path);
     }
 
     public function resolve(string|FieldPath $path, ?FieldPath $relativeTo = null): FieldValue

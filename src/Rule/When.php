@@ -79,9 +79,9 @@ final class When implements RuleInterface
             throw new \UnexpectedValueException('Validation condition must return bool.');
         }
         if ($condition) {
-            return $this->then->validate($field, $context);
+            return $context->evaluate($this->then, $field);
         }
 
-        return $this->else?->validate($field, $context) ?? true;
+        return $this->else === null ? true : $context->evaluate($this->else, $field);
     }
 }

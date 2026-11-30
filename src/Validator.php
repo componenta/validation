@@ -34,6 +34,7 @@ final readonly class Validator implements ValidatorInterface
         ?MessageFormatterInterface $formatter = null,
         private string $locale = ConfigKey::LOCALE_EN,
         private ClockInterface $clock = new Clock(),
+        private ValidationLimits $limits = new ValidationLimits(),
     ) {
         if ($locale === '') {
             throw new InvalidArgumentException('Validation locale must not be empty.');
@@ -45,22 +46,27 @@ final readonly class Validator implements ValidatorInterface
     /** @param iterable<array-key, RuleInterface> $rules */
     public function withRules(iterable $rules): self
     {
-        return new self($rules, $this->walker, $this->formatter, $this->locale, $this->clock);
+        return new self($rules, $this->walker, $this->formatter, $this->locale, $this->clock, $this->limits);
     }
 
     public function withWalker(WalkerInterface $walker): self
     {
-        return new self($this->rules, $walker, $this->formatter, $this->locale, $this->clock);
+        return new self($this->rules, $walker, $this->formatter, $this->locale, $this->clock, $this->limits);
     }
 
     public function withFormatter(MessageFormatterInterface $formatter): self
     {
-        return new self($this->rules, $this->walker, $formatter, $this->locale, $this->clock);
+        return new self($this->rules, $this->walker, $formatter, $this->locale, $this->clock, $this->limits);
     }
 
     public function withLocale(string $locale): self
     {
-        return new self($this->rules, $this->walker, $this->formatter, $locale, $this->clock);
+        return new self($this->rules, $this->walker, $this->formatter, $locale, $this->clock, $this->limits);
+    }
+
+    public function withLimits(ValidationLimits $limits): self
+    {
+        return new self($this->rules, $this->walker, $this->formatter, $this->locale, $this->clock, $limits);
     }
 
     public function validate(#[\SensitiveParameter] iterable $data, ?ContextInterface $context = null): true|ErrorMessageCollectorInterface
@@ -130,12 +136,17 @@ final readonly class Validator implements ValidatorInterface
             attributes: $attributes,
             rules: $rules->toArray(),
             now: $this->clock->now(),
+            limits: $this->limits,
         );
         $targets = $this->walker instanceof Walker
-            ? $this->walker->walkMaterialized($baseContext->data, $rules)
+            ? $this->walker->walkMaterialized($baseContext->data, $rules, $baseContext->visitTarget(...))
             : $this->walker->walk($baseContext->data, $rules);
 
+        $violationCount = 0;
         foreach ($targets as $target) {
+            if (!$this->walker instanceof Walker) {
+                $baseContext->visitTarget($target->path);
+            }
             if ($target->rule === null) {
                 if ($skipMissing) {
                     continue;
@@ -145,12 +156,14 @@ final readonly class Validator implements ValidatorInterface
 
             $ruleName = $target->rule->name;
             $ruleContext = $baseContext->forRule($history, $ruleName);
-            $result = $target->rule->validate($target->fieldValue, $ruleContext);
+            $result = $ruleContext->evaluate($target->rule, $target->fieldValue);
             $history = $history->withProcessed($target->path, $ruleName);
 
             if ($result === true) {
                 continue;
             }
+            $violationCount += count($result->violations);
+            $baseContext->checkViolationCount($violationCount);
             $messages ??= [];
             foreach ($result->violations as $violation) {
                 $messages[$violation->path->value][] = new ErrorMessage($violation, $locale, $formatter);

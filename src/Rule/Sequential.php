@@ -34,7 +34,7 @@ final class Sequential implements RuleInterface
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
         foreach ($this->rules as $rule) {
-            $result = $rule->validate($field, $context);
+            $result = $context->evaluate($rule, $field);
             if ($result !== true) {
                 return $result;
             }

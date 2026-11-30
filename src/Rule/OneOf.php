@@ -38,7 +38,7 @@ final class OneOf implements RuleInterface
         $errors = null;
 
         foreach ($this->rules as $rule) {
-            $result = $rule->validate($field, $context);
+            $result = $context->evaluate($rule, $field);
             if ($result === true) {
                 return true;
             }
@@ -46,6 +46,7 @@ final class OneOf implements RuleInterface
             $firstErrors ??= $result;
             if (!$stopFirst) {
                 $errors ??= [];
+                $context->checkViolationCount(count($errors) + count($result->violations));
                 array_push($errors, ...$result->violations);
             }
         }

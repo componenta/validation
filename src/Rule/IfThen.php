@@ -38,7 +38,7 @@ final class IfThen implements RuleInterface
             throw new \UnexpectedValueException('Validation condition must return bool.');
         }
         if ($condition) {
-            return $this->rule->validate($field, $context);
+            return $context->evaluate($this->rule, $field);
         }
 
         return true;

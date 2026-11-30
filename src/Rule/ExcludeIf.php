@@ -32,6 +32,6 @@ final class ExcludeIf implements RuleInterface
         $other = $context->resolve($this->otherField, $field->path);
         return $other->present && $other->value === $this->value
             ? true
-            : $this->rule->validate($field, $context);
+            : $context->evaluate($this->rule, $field);
     }
 }

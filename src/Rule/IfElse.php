@@ -56,9 +56,9 @@ final class IfElse implements RuleInterface
             throw new \UnexpectedValueException('Validation condition must return bool.');
         }
         if ($condition) {
-            return $this->ifTrue->validate($field, $context);
+            return $context->evaluate($this->ifTrue, $field);
         }
 
-        return $this->ifFalse->validate($field, $context);
+        return $context->evaluate($this->ifFalse, $field);
     }
 }

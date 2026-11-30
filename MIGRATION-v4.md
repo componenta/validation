@@ -68,3 +68,5 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 - Application-level DI, Validation App and Skeleton integration with the breaking contracts requires separate verification before deploying this major version.
 
 - MIME allowlists now compare concrete type/subtype names case-insensitively. Wildcard entries are configuration errors; enumerate the permitted concrete types explicitly.
+
+- Validation executions now use finite configurable resource limits. `Validator::withLimits()` adjusts the immutable policy; exceeding a limit throws `ValidationLimitExceeded` rather than returning a partial successful result. Custom composites should use `RuleContext::evaluate()` for child rules. See the README for the defaults and scope.

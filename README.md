@@ -72,6 +72,27 @@ Apply this rule when establishing or changing credentials, not when verifying ex
 
 **Migration from Validation 3:** the composition flags, parameterized `password:min,flags,confirmationField` syntax and direct `#[Password]` attribute have been removed. Configure the password validator service, use `#[Validate('password')]` instead, and compose with the separate `confirmed` rule as needed. The old composition/confirmation-specific message IDs are removed; the `validation.password.too_short` message no longer expects a minimum-length placeholder. See `MIGRATION-v4.md` for details.
 
+## Resource limits
+
+Each `Validator::validate()` has an independent budget. Override the immutable policy with
+`$validator->withLimits(new ValidationLimits(maxInputNodes: 5000, maxRecordLookups: 50))` (import `Componenta\Validation\ValidationLimits`). Defaults:
+
+| Limit | Default | Counts |
+| --- | ---: | --- |
+| maxDepth | 64 | Nested input collections; root depth is zero |
+| maxInputNodes | 100000 | Entries, including iterator yields with repeated keys and shared collections at each occurrence |
+| maxInputBytes | 16777216 | String keys and values in input, in bytes (not stream contents) |
+| maxTargets | 100000 | Traversal visits, including unruled paths, wildcard expansion and synthesized missing paths |
+| maxPathBytes | 16777216 | Cumulative encoded path bytes visited during traversal and rule evaluation |
+| maxRuleEvaluations | 100000 | Top-level and stock composite child rule invocations |
+| maxViolations | 10000 | Retained violation count, including intermediate composite aggregates |
+| maxRecordLookups | 1000 | Attempts by the stock Exists and Unique rules to consult their lookup |
+
+Limits are inclusive; null explicitly disables an individual limit. Exceeding one throws
+`Componenta\Validation\Exception\ValidationLimitExceeded` with its `limit` name. This is an aborted validation, not a successful result or a normal rule failure. Handle it at the application boundary. A stop-on-first-failure option does not bypass input materialization limits. Use `RuleContext::evaluate($rule, $field)` in custom composite rules to share the evaluation budget. A custom walker is bounded at yielded targets; its internal work and custom callbacks/services require their own limits. Transport body limits, upload size limits and database timeouts remain application responsibilities.
+
+Use `sequential(string,length(1,255),email,unique("users","email"))` to avoid invoking expensive rules on malformed input. Pipes intentionally retain all failures. A parent count failure does not automatically suppress separately declared wildcard child rules; guard collection size first or compose with `sequential(count(null,100),arrayof(...))` (replace the ellipsis with a real child rule).
+
 ## Field paths and missing values
 
 Rules are keyed by field path. Dot notation addresses nested values and `*` addresses every existing collection item:

@@ -37,12 +37,13 @@ final class AllOf implements RuleInterface
         $stopFirst = $context->stopOnFirstFailure;
 
         foreach ($this->rules as $rule) {
-            $result = $rule->validate($field, $context);
+            $result = $context->evaluate($rule, $field);
             if ($result === true) {
                 continue;
             }
 
             $errors ??= [];
+            $context->checkViolationCount(count($errors) + count($result->violations));
             array_push($errors, ...$result->violations);
 
             if ($stopFirst) {

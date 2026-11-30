@@ -36,12 +36,13 @@ final class ArrayOf implements RuleInterface
 
         $violations = null;
         foreach ($value as $index => $item) {
-            $result = $this->rule->validate(FieldValue::fromSnapshot($field->path->child($index), $item), $context);
+            $result = $context->evaluate($this->rule, FieldValue::fromSnapshot($field->path->child($index), $item));
             if ($result === true) {
                 continue;
             }
 
             $violations ??= [];
+            $context->checkViolationCount(count($violations) + count($result->violations));
             array_push($violations, ...$result->violations);
             if ($context->stopOnFirstFailure) {
                 break;

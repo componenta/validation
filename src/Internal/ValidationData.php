@@ -16,13 +16,14 @@ final class ValidationData
      * @param iterable<array-key, mixed> $data
      * @return array<array-key, mixed>
      */
-    public static function materialize(#[\SensitiveParameter] iterable $data): array
+    public static function materialize(#[\SensitiveParameter] iterable $data, ?ValidationBudget $budget = null): array
     {
+        $budget ??= new ValidationBudget();
         $activeReferences = [];
         /** @var WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables */
         $iterables = new WeakMap();
 
-        return self::read($data, $activeReferences, $iterables);
+        return self::read($data, $activeReferences, $iterables, $budget, 0);
     }
 
     /** Own array values without consuming or cloning borrowed objects and resources. */
@@ -84,10 +85,11 @@ final class ValidationData
      * @param WeakMap<Traversable<array-key, mixed>, array<array-key, mixed>|false> $iterables
      * @return array<array-key, mixed>
      */
-    private static function read(#[\SensitiveParameter] iterable $data, array &$activeReferences, WeakMap $iterables): array
+    private static function read(#[\SensitiveParameter] iterable $data, array &$activeReferences, WeakMap $iterables, ValidationBudget $budget, int $depth): array
     {
+        $budget->checkDepth($depth);
         if (is_array($data)) {
-            return self::readArray($data, $activeReferences, $iterables);
+            return self::readArray($data, $activeReferences, $iterables, budget: $budget, depth: $depth);
         }
 
         if (isset($iterables[$data])) {
@@ -96,6 +98,7 @@ final class ValidationData
                 throw new InvalidArgumentException('Validation input cannot contain recursive collections.');
             }
 
+            self::chargeSnapshot($result, $budget, $depth);
             return $result;
         }
 
@@ -108,12 +111,25 @@ final class ValidationData
             if (!is_int($key) && !is_string($key)) {
                 throw new InvalidArgumentException('Validation input keys must be strings or integers.');
             }
+            $budget->input($key, $value);
             $entries[$key] = $value;
         }
-        $result = self::readArray($entries, $activeReferences, $iterables);
+        $result = self::readArray($entries, $activeReferences, $iterables, budget: $budget, depth: $depth, countEntries: false);
         $iterables[$data] = $result;
 
         return $result;
+    }
+
+    /** Reused one-shot iterables are read once but charged at each occurrence. */
+    private static function chargeSnapshot(#[\SensitiveParameter] array $data, ValidationBudget $budget, int $depth): void
+    {
+        $budget->checkDepth($depth);
+        foreach ($data as $key => $value) {
+            $budget->input($key, $value);
+            if (is_array($value)) {
+                self::chargeSnapshot($value, $budget, $depth + 1);
+            }
+        }
     }
 
     /**
@@ -128,21 +144,28 @@ final class ValidationData
         WeakMap $iterables,
         bool $materializeIterables = true,
         bool &$changed = false,
+        ?ValidationBudget $budget = null,
+        int $depth = 0,
+        bool $countEntries = true,
     ): array {
+        $budget?->checkDepth($depth);
         $replacements = [];
         foreach ($data as $key => $value) {
+            if ($countEntries) {
+                $budget?->input($key, $value);
+            }
             $slot = ReflectionReference::fromArrayElement($data, $key);
             $replace = $slot !== null;
             if (is_array($value)) {
                 $reference = self::enterArrayReference($slot, $activeReferences);
                 $nestedChanged = false;
-                $value = self::readArray($value, $activeReferences, $iterables, $materializeIterables, $nestedChanged);
+                $value = self::readArray($value, $activeReferences, $iterables, $materializeIterables, $nestedChanged, $budget, $depth + 1);
                 $replace = $replace || $nestedChanged;
                 if ($reference !== null) {
                     unset($activeReferences[$reference]);
                 }
             } elseif ($materializeIterables && $value instanceof Traversable) {
-                $value = self::read($value, $activeReferences, $iterables);
+                $value = self::read($value, $activeReferences, $iterables, $budget ?? new ValidationBudget(), $depth + 1);
                 $replace = true;
             }
 

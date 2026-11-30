@@ -27,9 +27,13 @@ final class Exists implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
     {
-        return $field->present && $this($field->value)
-            ? true
-            : new RuleFailure(new Violation($field->path, self::NOT_EXISTS_MESSAGE_ID));
+        if ($field->present && (is_int($field->value) || is_string($field->value))) {
+            $context->beforeRecordLookup();
+            if ($this($field->value)) {
+                return true;
+            }
+        }
+        return new RuleFailure(new Violation($field->path, self::NOT_EXISTS_MESSAGE_ID));
     }
 
     public static function getMessages(): array
