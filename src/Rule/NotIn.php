@@ -9,6 +9,7 @@ use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\ValidationData;
+use Componenta\Validation\Internal\MembershipLabel;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -32,6 +33,7 @@ final class NotIn implements RuleInterface
 
     /** @var array<array-key, mixed> */
     private readonly array $forbidden;
+    private readonly MembershipLabel $label;
 
     /**
      * @param array<array-key, mixed> $forbidden Forbidden values
@@ -42,6 +44,7 @@ final class NotIn implements RuleInterface
         private readonly bool $strict = true,
     ) {
         $this->forbidden = ValidationData::snapshotArray($forbidden);
+        $this->label = new MembershipLabel($this->forbidden);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
@@ -65,23 +68,9 @@ final class NotIn implements RuleInterface
         $violations = [];
         $path = $field->path;
         $violations[] = new Violation($path, self::NOT_IN_MESSAGE_ID, [
-            'values' => implode(', ', array_map($this->stringify(...), $this->forbidden)),
+            'values' => $this->label->value(),
         ]);
 
         return new Violations(...$violations);
-    }
-
-    private function stringify(mixed $value): string
-    {
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-        if (is_null($value)) {
-            return 'null';
-        }
-        if (is_scalar($value)) {
-            return (string) $value;
-        }
-        return gettype($value);
     }
 }

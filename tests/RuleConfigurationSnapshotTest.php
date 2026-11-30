@@ -126,4 +126,43 @@ final class RuleConfigurationSnapshotTest extends TestCase
             }
         }
     }
+
+    public function testMembershipDiagnosticsRetainEveryValueAcrossRepeatedFailures(): void
+    {
+        $values = array_map(static fn (int $i): string => 'candidate-' . $i, range(1, 500));
+        $label = implode(', ', $values);
+        $context = new \Componenta\Validation\RuleContext();
+        foreach ([new In($values), new NotIn($values)] as $rule) {
+            $input = $rule instanceof In ? 'missing' : $values[0];
+            for ($i = 0; $i < 20; ++$i) {
+                $path = \Componenta\Validation\Field\FieldPath::fromSegments(['rows', $i]);
+                $result = $rule->validate(\Componenta\Validation\Field\FieldValue::present($path, $input), $context);
+                self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $result);
+                self::assertCount(1, $result);
+                self::assertSame($path, $result->items[0]->path);
+                self::assertSame(['values' => $label], $result->items[0]->parameters);
+            }
+        }
+    }
+
+    public function testMembershipDiagnosticFloatRenderingFollowsCurrentPrecision(): void
+    {
+        $original = ini_get('precision');
+        $context = new \Componenta\Validation\RuleContext();
+        $path = \Componenta\Validation\Field\FieldPath::fromString('value');
+        $in = new In([1.23456789]);
+        $notIn = new NotIn([1.23456789]);
+        try {
+            foreach ([4, 8, 4] as $precision) {
+                ini_set('precision', (string) $precision);
+                foreach ([[$in, 'other'], [$notIn, 1.23456789]] as [$rule, $input]) {
+                    $result = $rule->validate(\Componenta\Validation\Field\FieldValue::present($path, $input), $context);
+                    self::assertInstanceOf(\Componenta\Validation\Error\Violations::class, $result);
+                    self::assertSame(['values' => (string) 1.23456789], $result->items[0]->parameters);
+                }
+            }
+        } finally {
+            ini_set('precision', (string) $original);
+        }
+    }
 }
