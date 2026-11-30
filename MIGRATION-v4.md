@@ -62,13 +62,13 @@ Only the typed call grammar is supported. Rule names are matched case-insensitiv
 | Removed declaration | Replacement |
 | --- | --- |
 | `length:5,255` | `length(5,255)` |
-| `required|nullable|email` | `required|nullable(email)` |
+| `required\|nullable\|email` | `required\|nullable(email)` |
 | `oneof:email,url` | `oneof(email,url)` |
-| `arrayof:required|email` | `arrayof(required|email)` |
-| `exclude_if:draft,true|required|email` | `exclude_if("draft",true,required|email)` |
+| `arrayof:required\|email` | `arrayof(required\|email)` |
+| `exclude_if:draft,true\|required\|email` | `exclude_if("draft",true,required\|email)` |
 | `required_if:status,active` | `required_if("status","active")` |
 | `int:strict` | `int(true)` |
-| `regex:~^(a|b)$~` | `regex("~^(a|b)$~")` |
+| `regex:~^(a\|b)$~` | `regex("~^(a\|b)$~")` |
 | `file:0,image/png` | `file(null,"image/png")` |
 
 Choose argument types deliberately. For example, `in("001",1,true,null)` retains four distinct values and `when("status","published",required,email)` performs strict field equality. Do not mechanically convert separators inside strings or regular expressions.
