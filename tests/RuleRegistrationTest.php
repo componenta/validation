@@ -63,6 +63,34 @@ final class RuleRegistrationTest extends TestCase
         yield ['rule|other'];
     }
 
+    public function testAliasUsesOnlyTheSignatureOfItsCurrentRegistration(): void
+    {
+        $base = (new RuleFactory())->withAlias('whole', 'int');
+        $strict = $base->createRule('whole(true)');
+        self::assertTrue($strict(1));
+        self::assertFalse($strict('1'));
+
+        $derived = $base->withFactory('int', static function (array $arguments): In {
+            self::assertSame(['custom'], $arguments);
+            return new In($arguments);
+        });
+        foreach (['int', 'integer', 'whole'] as $name) {
+            $rule = $derived->createRule($name . '("custom")');
+            self::assertTrue($rule('custom'));
+            self::assertFalse($rule(1));
+        }
+
+        foreach (['int', 'whole'] as $name) {
+            try {
+                $base->createRule($name . '("custom")');
+                self::fail('A built-in signature accepted a non-boolean argument.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame('Invalid argument 1 for int.', $exception->getMessage());
+            }
+        }
+        self::assertTrue(($base->createNamed('whole', [true]))(1));
+    }
+
     public function testInvalidAliasDoesNotChangeExistingRegistrations(): void
     {
         $factory = new RuleFactory();
