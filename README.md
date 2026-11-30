@@ -157,6 +157,10 @@ final class CreateUserCommand
 
 Pass the name of a class or interface that implements `ValidatorInterface`. `ValidatorFactoryInterface::create()` resolves that name as a service ID, including explicit factories and interface mappings. Use `ConfigKey::VALIDATORS_MAP` for other service IDs. Combining `#[ValidatedBy]` with property validation rules raises `InvalidArgumentException`.
 
+### Composable conditions (PHP 8.4+)
+
+Use Componenta\Validation\Conditions with When: equals(field, value) checks strict equality of a present reference; anyFilled(...fields) and allFilled(...fields) check related field presence and non-empty values; not(condition) negates a boolean predicate. Conditions share wildcard binding with all rules, reject duplicate resolved references, distinguish absent fields from explicit null, and treat false, zero and '0' as filled. They do not produce violations. A When composition returns the selected branch's own diagnostics.
+
 ### Programmatic callbacks (PHP 8.4+)
 
 `Componenta\Validation\Rule\Callback` adapts a trusted callable to `RuleInterface`. The callable receives the current `FieldValue` and `RuleContext` and must return `true` or `RuleFailure`. It can be passed directly to `Validator` or nested in any rule composition. When delegating to another rule, use `$context->evaluate($rule, $field)` to share the execution budget. Exceptions and invalid return types propagate. Callables are application code, not values to resolve from user input; the string grammar does not expose arbitrary callable execution.

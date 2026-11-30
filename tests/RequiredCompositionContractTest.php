@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\ExcludeIf;
@@ -79,22 +80,11 @@ final class RequiredCompositionContractTest extends TestCase
             [['v' => '0'], true],
             [['v' => [null]], true],
         ];
-        // These are conditions, not child rule failures. The same Required
-        // predicate is used for the resolved field values.
-        $countFilled = static function (FieldValue $field, RuleContext $context) use ($references): int {
-            $required = new Required();
-            $count = 0;
-            foreach ($references as $reference) {
-                $other = $context->resolve($reference, $field->path);
-                $count += (int) ($other->present && $required($other->value));
-            }
-            return $count;
-        };
         $conditions = [
-            [new RequiredWith($references), static fn (int $n): bool => $n > 0],
-            [new RequiredWithAll($references), static fn (int $n): bool => $n === 2],
-            [new RequiredWithout($references), static fn (int $n): bool => $n < 2],
-            [new RequiredWithoutAll($references), static fn (int $n): bool => $n === 0],
+            [new RequiredWith($references), Conditions::anyFilled(...$references), static fn (int $n): bool => $n > 0],
+            [new RequiredWithAll($references), Conditions::allFilled(...$references), static fn (int $n): bool => $n === 2],
+            [new RequiredWithout($references), Conditions::not(Conditions::allFilled(...$references)), static fn (int $n): bool => $n < 2],
+            [new RequiredWithoutAll($references), Conditions::not(Conditions::anyFilled(...$references)), static fn (int $n): bool => $n === 0],
         ];
 
         foreach ($states as [$left, $leftFilled]) {
@@ -112,12 +102,9 @@ final class RequiredCompositionContractTest extends TestCase
                     $field = array_key_exists('v', $value)
                         ? FieldValue::present($path, $value['v'])
                         : FieldValue::missing($path);
-                    foreach ($conditions as [$specialized, $condition]) {
-                        $composition = new When(
-                            static fn (FieldValue $f, RuleContext $ctx): bool => $condition($countFilled($f, $ctx)),
-                            new Required(),
-                        );
-                        $success = !$condition((int) $leftFilled + (int) $rightFilled) || $filled;
+                    foreach ($conditions as [$specialized, $condition, $oracle]) {
+                        $composition = new When($condition, new Required());
+                        $success = !$oracle((int) $leftFilled + (int) $rightFilled) || $filled;
                         self::assertSame($success, $specialized->validate($field, $context) === true);
                         self::assertSame($success, $composition->validate($field, $context) === true);
                     }

@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\Internal\ValidationData;
-use Componenta\Validation\Internal\PathSyntax;
+use Componenta\Validation\Conditions;
 use Componenta\Validation\Internal\RuleArguments;
 use Componenta\Validation\RuleContext;
 
@@ -47,7 +46,7 @@ final class When implements RuleInterface
             }
 
             [$field, $expected] = explode(':', $condition, 2);
-            $condition = self::fieldCondition($field, RuleArguments::conditionValue($expected));
+            $condition = Conditions::equals($field, RuleArguments::conditionValue($expected));
         }
 
         $this->callback = \Closure::fromCallable($condition);
@@ -56,20 +55,7 @@ final class When implements RuleInterface
     /** Select a branch by comparing a referenced field to an explicitly typed value. */
     public static function forField(string $field, mixed $expected, RuleInterface $then, ?RuleInterface $else = null): self
     {
-        return new self(self::fieldCondition($field, $expected), $then, $else);
-    }
-
-    private static function fieldCondition(string $field, mixed $expected): \Closure
-    {
-        if ($field === '') {
-            throw new \InvalidArgumentException('When requires a non-empty field reference.');
-        }
-        PathSyntax::parse($field, true);
-        $expected = ValidationData::snapshotValue($expected);
-        return static function (FieldValue $current, RuleContext $context) use ($field, $expected): bool {
-            $other = $context->resolve($field, $current->path);
-            return $other->present && $other->value === $expected;
-        };
+        return new self(Conditions::equals($field, $expected), $then, $else);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure
