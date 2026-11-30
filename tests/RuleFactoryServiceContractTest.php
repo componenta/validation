@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Validation\Factory\RuleFactoryFactory;
 use Componenta\Validation\Rule\RuleFactory;
@@ -43,7 +44,7 @@ final class RuleFactoryServiceContractTest extends TestCase
 
     public static function invalidServices(): iterable
     {
-        foreach ([DatabaseInterface::class, MimeTypeDetectorInterface::class, PasswordValidatorInterface::class] as $id) {
+        foreach ([DatabaseInterface::class, MimeTypeDetectorInterface::class, PasswordValidatorInterface::class, ImageMetadataReaderInterface::class] as $id) {
             yield [$id, null];
             yield [$id, false];
             yield [$id, new \stdClass()];

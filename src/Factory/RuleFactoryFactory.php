@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Componenta\Validation\Factory;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
+use Componenta\Image\Metadata\NativeImageMetadataReader;
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Validation\Rule\RuleFactory;
 use Cycle\Database\DatabaseInterface;
 use Psr\Container\ContainerInterface;
 
-/** Creates a RuleFactory with optional database, MIME and password policy services. */
+/** Creates a RuleFactory with optional database, MIME, password policy and image metadata services. */
 final readonly class RuleFactoryFactory
 {
     public function __invoke(ContainerInterface $container): RuleFactory
@@ -48,6 +50,17 @@ final readonly class RuleFactoryFactory
             }
         }
 
-        return new RuleFactory($database, $detector, $passwordValidator);
+        $reader = $container->has(ImageMetadataReaderInterface::class)
+            ? $container->get(ImageMetadataReaderInterface::class)
+            : new NativeImageMetadataReader();
+        if (!$reader instanceof ImageMetadataReaderInterface) {
+            throw new \InvalidArgumentException(sprintf(
+                '%s service must implement %s.',
+                ImageMetadataReaderInterface::class,
+                ImageMetadataReaderInterface::class,
+            ));
+        }
+
+        return new RuleFactory($database, $detector, $passwordValidator, $reader);
     }
 }

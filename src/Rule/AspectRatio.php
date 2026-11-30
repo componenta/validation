@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
+use Componenta\Image\Metadata\NativeImageMetadataReader;
 use Componenta\Image\Metadata\Dimensions;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -19,14 +21,17 @@ final class AspectRatio implements RuleInterface
     public string $name { get => 'aspect_ratio'; }
     private readonly Dimensions $ratio;
 
-    public function __construct(int $width, int $height)
-    {
+    public function __construct(
+        int $width,
+        int $height,
+        private readonly ImageMetadataReaderInterface $reader = new NativeImageMetadataReader(),
+    ) {
         $this->ratio = new Dimensions($width, $height);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        $metadata = UploadedImageMetadataReader::inspect($value);
+        $metadata = UploadedImageMetadataReader::inspect($value, $this->reader);
 
         return $metadata !== null && $metadata->dimensions->hasSameAspectRatio($this->ratio);
     }

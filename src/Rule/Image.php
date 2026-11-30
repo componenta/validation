@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
+use Componenta\Image\Metadata\NativeImageMetadataReader;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\UploadedImageMetadataReader;
@@ -17,9 +19,11 @@ final class Image implements RuleInterface
     public const string MESSAGE_ID = 'validation.image';
     public string $name { get => 'image'; }
 
+    public function __construct(private readonly ImageMetadataReaderInterface $reader = new NativeImageMetadataReader()) {}
+
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        return UploadedImageMetadataReader::inspect($value) !== null;
+        return UploadedImageMetadataReader::inspect($value, $this->reader) !== null;
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|RuleFailure

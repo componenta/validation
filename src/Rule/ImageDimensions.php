@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Attribute;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
+use Componenta\Image\Metadata\NativeImageMetadataReader;
 use Componenta\Image\Metadata\Dimensions;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
@@ -27,6 +29,7 @@ final class ImageDimensions implements RuleInterface
         ?int $maxWidth = null,
         ?int $minHeight = null,
         ?int $maxHeight = null,
+        private readonly ImageMetadataReaderInterface $reader = new NativeImageMetadataReader(),
     ) {
         if ($minWidth === null && $maxWidth === null && $minHeight === null && $maxHeight === null) {
             throw new InvalidArgumentException('Image dimension constraints must not be empty.');
@@ -47,7 +50,7 @@ final class ImageDimensions implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        $metadata = UploadedImageMetadataReader::inspect($value);
+        $metadata = UploadedImageMetadataReader::inspect($value, $this->reader);
         return $metadata !== null
             && $metadata->dimensions->contains($this->minimum)
             && $metadata->dimensions->fitsWithin($this->maximum);

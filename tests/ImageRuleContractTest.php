@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Stdlib\Exception\StreamExceptionInterface;
+use Componenta\Image\Metadata\Dimensions;
+use Componenta\Image\Metadata\ImageMetadata;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
+use Componenta\Mime\MimeType;
+use Componenta\Validation\Factory\RuleFactoryFactory;
+use Psr\Container\ContainerInterface;
 use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\AspectRatio;
@@ -41,6 +47,66 @@ final class ImageRuleContractTest extends TestCase
             self::assertInstanceOf(RuleFailure::class, $result);
             self::assertSame('file', (string) $result->violations[0]->path);
             self::assertSame(3, $position->value);
+        }
+    }
+
+    public function testAllImageRulesUseConfiguredReaderAndNeverCacheUploadContent(): void
+    {
+        $stream = $this->createStub(StreamInterface::class);
+        $upload = $this->createMock(UploadedFileInterface::class);
+        $upload->method('getError')->willReturn(UPLOAD_ERR_OK);
+        $upload->method('getStream')->willReturn($stream);
+        $reader = $this->createMock(ImageMetadataReaderInterface::class);
+        $reader->expects(self::exactly(6))->method('read')->with($stream)
+            ->willReturnOnConsecutiveCalls(
+                new ImageMetadata(new MimeType('image/png'), new Dimensions(16, 9)),
+                null,
+                new ImageMetadata(new MimeType('image/png'), new Dimensions(16, 9)),
+                new ImageMetadata(new MimeType('image/png'), new Dimensions(17, 9)),
+                new ImageMetadata(new MimeType('image/png'), new Dimensions(16, 9)),
+                new ImageMetadata(new MimeType('image/png'), new Dimensions(9, 16)),
+            );
+        $container = $this->createMock(ContainerInterface::class);
+        $container->method('has')->willReturnCallback(static fn (string $id): bool => $id === ImageMetadataReaderInterface::class);
+        $container->expects(self::once())->method('get')->with(ImageMetadataReaderInterface::class)->willReturn($reader);
+        $factory = (new RuleFactoryFactory())($container);
+        foreach (['image', 'image_dimensions(16,16,9,9)', 'aspect_ratio(16,9)'] as $definition) {
+            $rule = $factory->createRule($definition);
+            self::assertTrue($rule($upload));
+            self::assertFalse($rule($upload));
+        }
+    }
+
+    public function testImageRulesDoNotCallInjectedReaderForFailedOrNonUploadValues(): void
+    {
+        $reader = $this->createMock(ImageMetadataReaderInterface::class);
+        $reader->expects(self::never())->method('read');
+        $upload = $this->createMock(UploadedFileInterface::class);
+        $upload->method('getError')->willReturn(UPLOAD_ERR_PARTIAL);
+        $upload->expects(self::never())->method('getStream');
+        foreach ([new Image($reader), new ImageDimensions(maxWidth: 100, reader: $reader), new AspectRatio(16, 9, $reader)] as $rule) {
+            self::assertFalse($rule($upload));
+            self::assertFalse($rule('not an upload'));
+            self::assertInstanceOf(RuleFailure::class, $rule->validate(FieldValue::present(FieldPath::fromString('file'), $upload), new RuleContext()));
+        }
+    }
+
+    public function testFixedHeadersDoNotReadTheFullInspectionBudget(): void
+    {
+        $headers = [
+            $this->png(16, 9),
+            'GIF89a' . pack('vvCCC', 16, 9, 0, 0, 0),
+            'BM' . str_repeat("\0", 12) . pack('VVVvv', 40, 16, 9, 1, 24),
+            'RIFF' . pack('V', 22) . 'WEBPVP8X' . pack('V', 10) . "\0\0\0\0\x0f\0\0\x08\0\0",
+        ];
+        foreach ($headers as $header) {
+            $bytes = $header . str_repeat("\0", 1048576);
+            foreach ([new Image(), new ImageDimensions(16, 16, 9, 9), new AspectRatio(16, 9)] as $rule) {
+                [$upload, $position, $read] = $this->upload($bytes, 7);
+                self::assertTrue($rule($upload));
+                self::assertSame(7, $position->value);
+                self::assertSame(33, $read->value);
+            }
         }
     }
 

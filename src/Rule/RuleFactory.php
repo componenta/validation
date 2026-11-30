@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Rule;
 
 use Componenta\Detector\MimeTypeDetectorInterface;
+use Componenta\Image\Metadata\ImageMetadataReaderInterface;
+use Componenta\Image\Metadata\NativeImageMetadataReader;
 use Componenta\Number\NumberParser;
 use Componenta\Number\NumericComparator;
 use Componenta\Stdlib\PasswordValidatorInterface;
@@ -35,6 +37,7 @@ final class RuleFactory implements RuleFactoryInterface
         private readonly ?DatabaseInterface $database = null,
         private readonly ?MimeTypeDetectorInterface $detector = null,
         private readonly ?PasswordValidatorInterface $passwordValidator = null,
+        private readonly ImageMetadataReaderInterface $imageMetadataReader = new NativeImageMetadataReader(),
     ) {
         $this->registerDefaults();
         $this->defaultFactories = $this->factories;
@@ -554,9 +557,9 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['locale'] = static fn (): RuleInterface => new Locale();
         $this->factories['iban'] = static fn (): RuleInterface => new Iban();
         $this->factories['file_extension'] = static fn (array $params): RuleInterface => new FileExtension(...$params);
-        $this->factories['image'] = static fn (): RuleInterface => new Image();
-        $this->factories['image_dimensions'] = static fn (array $params): RuleInterface => new ImageDimensions(...$params);
-        $this->factories['aspect_ratio'] = static fn (array $params): RuleInterface => new AspectRatio(...$params);
+        $this->factories['image'] = fn (): RuleInterface => new Image($this->imageMetadataReader);
+        $this->factories['image_dimensions'] = fn (array $params): RuleInterface => new ImageDimensions(...$params, reader: $this->imageMetadataReader);
+        $this->factories['aspect_ratio'] = fn (array $params): RuleInterface => new AspectRatio(...$params, reader: $this->imageMetadataReader);
         $this->factories['declined'] = static fn (array $params): RuleInterface => new Declined();
         $this->factories['prohibited'] = static fn (array $params): RuleInterface => new Prohibited();
         $this->factories['literal'] = static fn (array $params): RuleInterface => new Literal(...$params);
