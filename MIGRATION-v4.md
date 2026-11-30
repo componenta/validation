@@ -53,6 +53,8 @@ IfThen and IfElse are also removed: use new When($condition, $then) or new When(
 
 The selected branch of a composition consumes a separate rule-evaluation unit. Conditions validate all related references (including duplicate concrete references) even when a boolean result could otherwise short-circuit.
 
+Replace AtLeastOne, ExactlyOne and MutuallyExclusive with Rule\FilledFields using min: 1, min: 1 and max: 1, or max: 1, respectively. Their declarative names and legacy violation metadata are retained. For arbitrary inclusive bounds use FilledFields($fields, min: 2, max: 3) or filled_fields(2,3,"a","b"). The current field is always part of the group.
+
 ## Declarative syntax and strict parameters
 
 Prefer explicit call syntax: `required|nullable(email)`, `length(5,255)`, `in("001",1,true,null)`, `when("status","published",required,email)`. Legacy colon syntax is parsed separately. Its groups may contain complete call-syntax children (for example, `allof:required|in("a|b","c")`); quoted delimiters and nested calls remain inside that child. Ordinary legacy parameters still do not support quoting or parentheses as escape mechanisms. Rule names are trimmed and matched case-insensitively. Invalid arity, invalid types, incomplete modifiers and empty pipe members now fail instead of being ignored or coerced. Both declarative dialects reject nesting beyond 64 levels, including legacy nested modifiers. An explicitly supplied empty legacy else branch is invalid. Strings in call syntax are double-quoted JSON strings; use quoted exact decimal bounds when a number does not fit native numeric representation.

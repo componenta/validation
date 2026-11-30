@@ -114,6 +114,7 @@ final class RuleArguments
         'required_without' => [1, [], 'field'],
         'required_with_all' => [1, [], 'field'],
         'required_without_all' => [1, [], 'field'],
+        'filled_fields' => [3, ['?int', '?int'], 'field'],
         'exactly_one' => [1, [], 'field'],
         'at_least_one' => [1, [], 'field'],
         'mutually_exclusive' => [1, [], 'field'],

@@ -163,6 +163,8 @@ Use Componenta\Validation\Conditions with When: equals(field, value) checks stri
 
 The former required_if, required_unless, required_with, required_with_all, required_without, required_without_all, prohibited_if and prohibited_unless PHP classes have been replaced by compositions. Their string declarations and createNamed() forms retain the original diagnostic metadata. Use When with Conditions for new programmatic code.
 
+`FilledFields` counts the current field and specified related fields. It accepts inclusive `min` and `max` bounds (at least one is required). Example: `new FilledFields(['email', 'phone'], min: 2, max: 3)` or `filled_fields(2,3,"email","phone")`. An absent bound is `null`. The declarations `exactly_one`, `at_least_one`, and `mutually_exclusive` remain shortcuts for the same rule with the original diagnostics.
+
 ### Programmatic callbacks (PHP 8.4+)
 
 `Componenta\Validation\Rule\Callback` adapts a trusted callable to `RuleInterface`. The callable receives the current `FieldValue` and `RuleContext` and must return `true` or `RuleFailure`. It can be passed directly to `Validator` or nested in any rule composition. When delegating to another rule, use `$context->evaluate($rule, $field)` to share the execution budget. Exceptions and invalid return types propagate. Callables are application code, not values to resolve from user input; the string grammar does not expose arbitrary callable execution.

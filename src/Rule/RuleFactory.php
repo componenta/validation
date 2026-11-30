@@ -634,9 +634,10 @@ final class RuleFactory implements RuleFactoryInterface
         $this->factories['count'] = static fn (array $params): RuleInterface => new Count(...$params);
         $this->factories['required_with_all'] = static fn (array $params): RuleInterface => ConditionalRules::forPresence('required_with_all', $params);
         $this->factories['required_without_all'] = static fn (array $params): RuleInterface => ConditionalRules::forPresence('required_without_all', $params);
-        $this->factories['exactly_one'] = static fn (array $params): RuleInterface => new ExactlyOne($params);
-        $this->factories['at_least_one'] = static fn (array $params): RuleInterface => new AtLeastOne($params);
-        $this->factories['mutually_exclusive'] = static fn (array $params): RuleInterface => new MutuallyExclusive($params);
+        $this->factories['exactly_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1, max: 1, name: 'exactly_one');
+        $this->factories['at_least_one'] = static fn (array $params): RuleInterface => new FilledFields($params, min: 1, name: 'at_least_one');
+        $this->factories['mutually_exclusive'] = static fn (array $params): RuleInterface => new FilledFields($params, max: 1, name: 'mutually_exclusive');
+        $this->factories['filled_fields'] = static fn (array $params): RuleInterface => new FilledFields(array_slice($params, 2), min: $params[0], max: $params[1]);
         $this->factories['required_keys'] = static fn (array $params): RuleInterface => new RequiredKeys($params);
         $this->factories['allowed_keys'] = static fn (array $params): RuleInterface => new AllowedKeys($params);
         $this->factories['distinct'] = static fn (array $params): RuleInterface => new Distinct(...$params);
