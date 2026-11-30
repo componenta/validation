@@ -13,6 +13,8 @@
     "mutators": {
         "@default": true
     },
+    "minMsi": 90,
+    "minCoveredMsi": 90,
     "testFramework": "phpunit",
     "timeout": 10
 }
