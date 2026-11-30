@@ -67,4 +67,20 @@ final class ValuePresenceContractTest extends TestCase
         self::assertTrue((new Filled())->validate($field, $context));
         self::assertTrue((new Prohibited())->validate($field, $context));
     }
+
+    public function testPresenceDoesNotDependOnGlobalPcreLimits(): void
+    {
+        $limit = ini_get('pcre.backtrack_limit');
+        $jit = ini_get('pcre.jit');
+        $rule = new Required();
+        try {
+            ini_set('pcre.backtrack_limit', '0');
+            ini_set('pcre.jit', '0');
+            $observed = [$rule("\u{00A0}\u{2003}"), $rule("\u{00A0}x"), $rule("\xE2\x80")];
+        } finally {
+            ini_set('pcre.backtrack_limit', (string) $limit);
+            ini_set('pcre.jit', (string) $jit);
+        }
+        self::assertSame([false, true, true], $observed);
+    }
 }
