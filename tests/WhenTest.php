@@ -18,7 +18,7 @@ final class WhenTest extends TestCase
 {
     public function testBooleanConditionRequiresTheFieldWhenEnabled(): void
     {
-        $validator = new Validator(['value' => new When('enabled:true', new Required())]);
+        $validator = new Validator(['value' => When::forField('enabled', true, new Required())]);
 
         $errors = $validator->validate(['enabled' => true]);
 
@@ -29,9 +29,9 @@ final class WhenTest extends TestCase
     }
 
     #[DataProvider('conditions')]
-    public function testStringConditionSelectsOnlyTheExpectedValueAndType(string $literal, mixed $active, mixed $inactive): void
+    public function testTypedConditionSelectsOnlyTheExpectedValueAndType(mixed $active, mixed $inactive): void
     {
-        $validator = new Validator(['value' => new When('enabled:' . $literal, new Required())]);
+        $validator = new Validator(['value' => When::forField('enabled', $active, new Required())]);
 
         $errors = $validator->validate(['enabled' => $active]);
         self::assertInstanceOf(Violations::class, $errors);
@@ -42,23 +42,26 @@ final class WhenTest extends TestCase
 
     public static function conditions(): iterable
     {
-        yield 'false' => ['false', false, 'false'];
-        yield 'null' => ['null', null, 'null'];
-        yield 'zero' => ['0', 0, false];
-        yield 'integer and float remain distinct' => ['1', 1, 1.0];
-        yield 'negative integer' => ['-2', -2, '-2'];
-        yield 'decimal' => ['1.5', 1.5, '1.5'];
-        yield 'exponent' => ['1e2', 100.0, 100];
-        yield 'boolean literal spelling' => ['TRUE', true, 'true'];
-        yield 'ordinary string remains case sensitive' => ['published', 'published', 'Published'];
-        yield 'string containing colons' => ['token:a:b', 'token:a:b', 'token'];
+        yield 'false' => [false, 'false'];
+        yield 'null' => [null, 'null'];
+        yield 'zero' => [0, false];
+        yield 'integer and float remain distinct' => [1, 1.0];
+        yield 'negative integer' => [-2, '-2'];
+        yield 'decimal' => [1.5, '1.5'];
+        yield 'exponent' => [100.0, 100];
+        yield 'boolean and integer remain distinct' => [true, 1];
+        yield 'numeric string remains a string' => ['001', 1];
+        yield 'boolean-looking string remains a string' => ['true', true];
+        yield 'null-looking string remains a string' => ['null', null];
+        yield 'ordinary string remains case sensitive' => ['published', 'Published'];
+        yield 'string containing colons' => ['token:a:b', 'token'];
     }
 
     #[DataProvider('explicitElseDeclarations')]
     public function testExplicitElseRuleValidatesTheFalseBranch(string $declaration): void
     {
         $rule = match ($declaration) {
-            'direct' => new When('enabled:true', new Required(), new Email()),
+            'direct' => When::forField('enabled', true, new Required(), new Email()),
             'callback' => new When(static fn (): bool => false, new Required(), new Email()),
             'factory' => (new RuleFactory())->createRule('when:enabled:true,required,email'),
         };
@@ -79,6 +82,37 @@ final class WhenTest extends TestCase
         yield 'direct rules' => ['direct'];
         yield 'callback condition' => ['callback'];
         yield 'string rule' => ['factory'];
+    }
+
+    #[DataProvider('conditions')]
+    public function testAttributeUsesExactlyTheSuppliedConditionType(mixed $active, mixed $inactive): void
+    {
+        $attribute = new \Componenta\Validation\Attribute\When('enabled', $active, 'required');
+        $validator = new Validator(['value' => $attribute->buildRule(new RuleFactory())]);
+        $result = $validator->validate(['enabled' => $active]);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame('validation.required', $result->items[0]->messageId);
+        self::assertTrue($validator->validate(['enabled' => $inactive]));
+        self::assertTrue($validator->validate([]));
+    }
+
+    public function testAttributeSelectsBothBranchesAndRejectsAnExplicitEmptyBranch(): void
+    {
+        $attribute = new \Componenta\Validation\Attribute\When('enabled', 'true', 'required', 'email');
+        $validator = new Validator(['value' => $attribute->buildRule(new RuleFactory())]);
+        self::assertTrue($validator->validate(['enabled' => 'true', 'value' => 'present']));
+        $result = $validator->validate(['enabled' => true, 'value' => 'present']);
+        self::assertInstanceOf(Violations::class, $result);
+        self::assertSame('validation.email.invalid', $result->items[0]->messageId);
+        self::assertTrue($validator->validate(['enabled' => true, 'value' => 'a@example.com']));
+        $this->expectException(\InvalidArgumentException::class);
+        (new \Componenta\Validation\Attribute\When('enabled', true, 'required', ''))->buildRule(new RuleFactory());
+    }
+
+    public function testStringConditionSyntaxIsNotAValidCallable(): void
+    {
+        $this->expectException(\TypeError::class);
+        new When('enabled:true', new Required());
     }
 
     public function testCallbackIsEvaluatedForEveryValidationWithItsCurrentState(): void

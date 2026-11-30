@@ -5,40 +5,36 @@ declare(strict_types=1);
 namespace Componenta\Validation\Attribute;
 
 use Attribute;
+use Closure;
+use Componenta\Validation\Conditions;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\When as WhenRule;
+use Componenta\Validation\RuleContext;
 
-/**
- * When validation attribute.
- *
- * Conditional validation based on another field's value.
- * Resolves string rule definitions via RuleFactory in buildRule().
- *
- * Usage:
- *   #[When('status:published', then: 'required|string|length:1,200', else: 'nullable|string')]
- */
+/** Selects a rule declaration by strict equality with a referenced field. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER | Attribute::IS_REPEATABLE)]
 final class When extends RuleAttribute
 {
-    /**
-     * @param string $condition Condition in "field:value" format
-     * @param string $then Rule definition to apply when condition is true
-     * @param string $else Rule definition to apply when condition is false
-     */
+    /** @var Closure(FieldValue, RuleContext): bool */
+    private readonly Closure $condition;
+
     public function __construct(
-        public readonly string $condition,
+        string $field,
+        #[\SensitiveParameter] mixed $expected,
         public readonly string $then,
-        public readonly string $else = '',
+        public readonly ?string $else = null,
     ) {
         parent::__construct('when');
+        $this->condition = Conditions::equals($field, $expected);
     }
 
     #[\Override]
     public function buildRule(RuleFactoryInterface $factory): RuleInterface
     {
         $thenRule = $factory->createRule($this->then);
-        $elseRule = $this->else !== '' ? $factory->createRule($this->else) : null;
+        $elseRule = $this->else === null ? null : $factory->createRule($this->else);
 
         return new WhenRule($this->condition, $thenRule, $elseRule);
     }

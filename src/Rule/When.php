@@ -8,34 +8,22 @@ use Componenta\Validation\Error\Violations;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Conditions;
-use Componenta\Validation\Internal\RuleArguments;
 use Componenta\Validation\RuleContext;
 
-/**
- * Conditional validation with two branches based on field value or callback.
- *
- * Usage:
- *   new When('status:published', new Required())
- *   new When(fn($v, $ctx) => ..., new AllOf(new Required(), new IsString()))
- *
- * String condition format: "field:value"
- *   - field: name of another field in the validation data
- *   - value: expected value (auto-cast: "true"->bool, "null"->null, numeric->int/float)
- *   - comparison is strict after converting the expected value
- */
+/** Selects a validation branch using a contextual boolean predicate. */
 final class When implements RuleInterface
 {
     /** @var callable(FieldValue, RuleContext): bool */
     private readonly \Closure $callback;
 
     /**
-     * @param string|callable(FieldValue, RuleContext): bool $condition "field:value" or callable
+     * @param callable(FieldValue, RuleContext): bool $condition
      * @param RuleInterface $then Rule to apply when condition is true
      * @param RuleInterface|null $else Optional rule when the condition is false
      * @param string $name Non-empty name reported in the execution history
      */
     public function __construct(
-        string|callable $condition,
+        callable $condition,
         private readonly RuleInterface $then,
         private readonly ?RuleInterface $else = null,
         public readonly string $name = 'when',
@@ -43,15 +31,6 @@ final class When implements RuleInterface
         if ($name === '') {
             throw new \InvalidArgumentException('A conditional rule requires a name.');
         }
-        if (is_string($condition)) {
-            if (!str_contains($condition, ':')) {
-                throw new \InvalidArgumentException('When condition must be in "field:value" format.');
-            }
-
-            [$field, $expected] = explode(':', $condition, 2);
-            $condition = Conditions::equals($field, RuleArguments::conditionValue($expected));
-        }
-
         $this->callback = \Closure::fromCallable($condition);
     }
 

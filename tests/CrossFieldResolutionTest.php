@@ -39,7 +39,7 @@ final class CrossFieldResolutionTest extends TestCase
 
     public function testAbsentReferenceDoesNotEqualExplicitNull(): void
     {
-        foreach ([(new RuleFactory())->createNamed('required_if', ['profile.state', null]), new When('profile.state:null', new Required())] as $rule) {
+        foreach ([(new RuleFactory())->createNamed('required_if', ['profile.state', null]), When::forField('profile.state', null, new Required())] as $rule) {
             $validator = new Validator(['name' => $rule]);
             self::assertTrue($validator->validate(['profile' => []]));
             self::assertInstanceOf(Violations::class, $validator->validate(['profile' => ['state' => null]]));

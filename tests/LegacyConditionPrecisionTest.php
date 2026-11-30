@@ -44,9 +44,9 @@ final class LegacyConditionPrecisionTest extends TestCase
         self::assertTrue($typed->validate(['amount' => 9007199254740992.0]));
     }
 
-    public function testDirectStringWhenUsesSameNumericContract(): void
+    public function testDirectWhenRejectsLegacyStringCondition(): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(\TypeError::class);
         new When('amount:9007199254740993.0', new Required());
     }
 }
