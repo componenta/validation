@@ -144,4 +144,40 @@ final class WhenCallbackAttributeTest extends TestCase
 
         return $validator;
     }
+
+    public function testOmittedOrNullElseSkipsTheFalseBranch(): void
+    {
+        $calls = 0;
+        $then = static function () use (&$calls): true {
+            ++$calls;
+            return true;
+        };
+        $factory = new RuleFactory();
+        foreach ([
+            new WhenCallback(static fn (): bool => false, $then),
+            new WhenCallback(static fn (): bool => false, $then, null),
+        ] as $attribute) {
+            $validator = new Validator(['value' => $attribute->buildRule($factory)]);
+            self::assertTrue($validator->validate([]));
+            self::assertTrue($validator->validate(['value' => 'present']));
+        }
+        self::assertSame(0, $calls);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('emptyBranches')]
+    public function testExplicitEmptyBranchIsAConfigurationError(string $then, ?string $else): void
+    {
+        $attribute = new WhenCallback(static fn (): bool => true, $then, $else);
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Rule definition cannot be empty.');
+        $attribute->buildRule(new RuleFactory());
+    }
+
+    public static function emptyBranches(): iterable
+    {
+        yield 'empty then' => ['', null];
+        yield 'empty else' => ['required', ''];
+        yield 'whitespace then' => [" \t", null];
+        yield 'whitespace else' => ['required', " \t"];
+    }
 }

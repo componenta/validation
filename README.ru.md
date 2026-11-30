@@ -200,7 +200,7 @@ final class Invitation
 
 ### Условия с callable в PHP 8.5
 
-`#[WhenCallback]` принимает статическое замыкание без захвата переменных или first-class callable. При валидации условие получает `FieldValue` и `RuleContext`, возвращает `bool` и выбирает ветку `then` или `else`.
+`#[WhenCallback]` принимает статическое замыкание без захвата переменных или first-class callable. При валидации условие получает `FieldValue` и `RuleContext`, возвращает `bool` и выбирает ветку `then` или `else`. Для пропуска ложной ветки опустите `else` или передайте `null`; пустая декларация считается ошибкой.
 
 В `then` и `else` можно передать строку правил или callback валидации. Функция обратного вызова получает `FieldValue` и `RuleContext`, возвращает `true` или `Violations`. Выполняется только выбранная ветка. Если `else` не задана, ложное условие означает пропуск проверки.
 
@@ -213,7 +213,7 @@ use Componenta\Validation\Rule\Email;
 
 final class Publication
 {
-    #[WhenCallback(self::isPublished(...), then: self::validatePublishedEmail(...), else: 'nullable|email')]
+    #[WhenCallback(self::isPublished(...), then: self::validatePublishedEmail(...), else: 'nullable(email)')]
     public ?string $email = null;
 
     private static function isPublished(FieldValue $field, RuleContext $context): bool

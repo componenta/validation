@@ -200,7 +200,7 @@ final class Invitation
 
 ### Callable conditions in PHP 8.5
 
-`#[WhenCallback]` accepts a capture-free static closure or a first-class callable. The condition receives `FieldValue` and `RuleContext` during validation. It returns a boolean to select `then` or `else`.
+`#[WhenCallback]` accepts a capture-free static closure or a first-class callable. The condition receives `FieldValue` and `RuleContext` during validation. It returns a boolean to select `then` or `else`. Omit `else` or pass `null` to skip the false branch; an explicit empty declaration is invalid.
 
 Each branch accepts a rule string or a validation callback. During validation a callback receives `FieldValue` and `RuleContext` and returns `true` or `Violations`. Only the selected branch runs. An omitted `else` branch skips validation when the condition is false.
 
@@ -213,7 +213,7 @@ use Componenta\Validation\Rule\Email;
 
 final class Publication
 {
-    #[WhenCallback(self::isPublished(...), then: self::validatePublishedEmail(...), else: 'nullable|email')]
+    #[WhenCallback(self::isPublished(...), then: self::validatePublishedEmail(...), else: 'nullable(email)')]
     public ?string $email = null;
 
     private static function isPublished(FieldValue $field, RuleContext $context): bool

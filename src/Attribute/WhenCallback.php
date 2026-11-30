@@ -21,12 +21,12 @@ final class WhenCallback extends RuleAttribute
     /**
      * @param Closure(FieldValue, RuleContext): bool $condition
      * @param string|(Closure(FieldValue, RuleContext): (true|Violations)) $then
-     * @param string|(Closure(FieldValue, RuleContext): (true|Violations)) $else
+     * @param string|(Closure(FieldValue, RuleContext): (true|Violations))|null $else
      */
     public function __construct(
         private readonly Closure $condition,
         private readonly string|Closure $then,
-        private readonly string|Closure $else = '',
+        private readonly string|Closure|null $else = null,
     ) {
         parent::__construct('when');
     }
@@ -37,7 +37,7 @@ final class WhenCallback extends RuleAttribute
         return new When(
             $this->condition,
             self::buildBranch($factory, $this->then),
-            $this->else === '' ? null : self::buildBranch($factory, $this->else),
+            $this->else === null ? null : self::buildBranch($factory, $this->else),
         );
     }
 
