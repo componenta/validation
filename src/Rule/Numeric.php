@@ -30,7 +30,7 @@ final class Numeric implements RuleInterface
         get => 'numeric';
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return NumericComparator::isNumeric($value);
     }

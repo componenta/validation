@@ -32,7 +32,7 @@ final readonly class DateReference
         $this->label = $this->field ?? (is_string($this->reference) ? $this->reference : $this->reference->format('Y-m-d H:i:s.uP'));
     }
 
-    public function resolve(FieldValue $field, RuleContext $context, DateTimeImmutable $now): ?DateTimeImmutable
+    public function resolve(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context, DateTimeImmutable $now): ?DateTimeImmutable
     {
         if ($this->field !== null) {
             return DateValues::parse($context->resolve($this->field, $field->path)->value, $now);

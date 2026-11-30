@@ -41,7 +41,7 @@ final class Accepted implements RuleInterface
     /**
      * Quick check.
      */
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return $this->isAccepted($value);
     }
@@ -61,7 +61,7 @@ final class Accepted implements RuleInterface
         return new Violations(...$violations);
     }
 
-    private function isAccepted(mixed $value): bool
+    private function isAccepted(#[\SensitiveParameter] mixed $value): bool
     {
         if (is_bool($value)) {
             return $value === true;

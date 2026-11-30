@@ -67,7 +67,7 @@ final class Before implements RuleInterface
             ));
     }
 
-    private function matches(DateTimeImmutable $value, DateTimeImmutable $reference): bool
+    private function matches(#[\SensitiveParameter] DateTimeImmutable $value, #[\SensitiveParameter] DateTimeImmutable $reference): bool
     {
         $order = DateValues::compareShifted($value, $reference, $this->graceMinutes * 60);
         return $this->orEqual ? $order <= 0 : $order < 0;

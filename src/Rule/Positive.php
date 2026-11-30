@@ -35,7 +35,7 @@ final class Positive implements RuleInterface
         private readonly bool $allowZero = false,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         $order = NumericComparator::tryCompareDecimal($value, 0);
         return $order !== null && ($this->allowZero ? $order >= 0 : $order > 0);

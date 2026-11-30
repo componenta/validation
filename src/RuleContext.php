@@ -92,7 +92,7 @@ final class RuleContext
     }
 
     /** Evaluate a child rule using the same execution budget, without advancing history. */
-    public function evaluate(RuleInterface $rule, FieldValue $field): true|Violations
+    public function evaluate(RuleInterface $rule, #[\SensitiveParameter] FieldValue $field): true|Violations
     {
         $this->executionBudget->evaluate($field->path->value);
         $result = $rule->validate($field, $this);

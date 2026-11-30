@@ -24,7 +24,7 @@ final class IsString implements RuleInterface
         get => 'is_string';
     }
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return is_string($value);
     }

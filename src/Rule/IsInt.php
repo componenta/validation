@@ -36,7 +36,7 @@ final class IsInt implements RuleInterface
         private readonly bool $strict = false,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return $this->strict
             ? is_int($value)

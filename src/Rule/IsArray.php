@@ -34,7 +34,7 @@ final class IsArray implements RuleInterface
         private readonly bool $list = false,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if (!is_array($value)) {
             return false;

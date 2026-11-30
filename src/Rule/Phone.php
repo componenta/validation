@@ -28,7 +28,7 @@ final class Phone implements RuleInterface
     /** @param string|null $region ISO 3166-1 alpha-2 region code. */
     public function __construct(private readonly ?string $region = null) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         return is_string($value) && PhoneValidator::validate($value, $this->region) === null;
     }
@@ -63,7 +63,7 @@ final class Phone implements RuleInterface
     }
 
     /** @param array<string, mixed> $placeholders */
-    private function failure(FieldValue $field, string $messageId, array $placeholders): Violations
+    private function failure(#[\SensitiveParameter] FieldValue $field, string $messageId, array $placeholders): Violations
     {
         $path = $field->path;
         $violations = [];

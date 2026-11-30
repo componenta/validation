@@ -106,7 +106,7 @@ final class MimeType implements RuleInterface
     }
 
     /** Return the normalized concrete MIME type, without parameters. */
-    private function detect(UploadedFileInterface $file): ?string
+    private function detect(#[\SensitiveParameter] UploadedFileInterface $file): ?string
     {
         return $this->detector->detectMimeType($file->getStream())?->value;
     }

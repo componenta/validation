@@ -30,7 +30,7 @@ final class DateValues
      * Compare the mathematical bound rather than constructing a DateTime:
      * PHP's interval arithmetic can wrap at native timestamp boundaries.
      */
-    public static function compareShifted(DateTimeImmutable $value, DateTimeImmutable $reference, int $seconds): int
+    public static function compareShifted(#[\SensitiveParameter] DateTimeImmutable $value, #[\SensitiveParameter] DateTimeImmutable $reference, int $seconds): int
     {
         if ($seconds === 0) {
             return $value <=> $reference;

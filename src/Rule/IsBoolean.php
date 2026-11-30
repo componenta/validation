@@ -39,7 +39,7 @@ final class IsBoolean implements RuleInterface
         private readonly bool $strict = false,
     ) {}
 
-    public function __invoke(mixed $value): bool
+    public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         if ($this->strict) {
             return is_bool($value);
