@@ -92,7 +92,7 @@ For a file rule, an explicit null maximum means no size limit; an explicit zero 
 - Validation results contain detached `Violation` metadata, not formatted messages, input values or the execution context. The former error collectors are removed.
 - Required, Filled, Prohibited and related-field conditions use the same emptiness policy: null, empty arrays and strings consisting entirely of Unicode White_Space characters or NUL are empty. Invalid UTF-8 is nonempty data; use an encoding-aware rule when valid text is required. Zero and false remain filled.
 - Composite validation providers reject direct and indirect provider cycles. Shared acyclic subchains remain valid.
-- Membership rules serialize their configuration, not cached diagnostic strings. Restore only trusted PHP serialization payloads; PHP does not preserve resource handles across serialization.
+- Membership rules serialize their configuration, not derived search indexes or diagnostic strings. Loose membership and strict array membership now spend the same pairwise-comparison budget as Distinct; standalone calls use its default limit. Strict non-array search preserves native identity without spending that quota. Restore only trusted PHP serialization payloads; PHP does not preserve resource handles across serialization.
 - International codes and IBAN require opt-in packages as described in the README. Header-based image rules are bounded metadata checks, not full image decoding.
 - Application-level DI, Validation App and Skeleton integration with the breaking contracts requires separate verification before deploying this major version.
 

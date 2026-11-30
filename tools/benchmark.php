@@ -293,3 +293,14 @@ measure('membership diagnostics', 400, static function () use ($membershipValida
         }
     }
 });
+
+// Large strict membership lists: successful and unsuccessful native predicates.
+$largeMembership = array_map(static fn (int $i): string => 'candidate-' . $i, range(1, 10000));
+$largeMembershipRule = new \Componenta\Validation\Rule\In($largeMembership);
+measure('strict membership lookup', 10000, static function () use ($largeMembershipRule): void {
+    for ($i = 1; $i <= 10000; ++$i) {
+        if (!$largeMembershipRule('candidate-' . $i) || $largeMembershipRule('missing-' . $i)) {
+            throw new RuntimeException('Strict membership result changed.');
+        }
+    }
+});

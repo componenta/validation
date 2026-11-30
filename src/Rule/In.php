@@ -9,7 +9,7 @@ use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\ValidationData;
-use Componenta\Validation\Internal\MembershipLabel;
+use Componenta\Validation\Internal\MembershipSet;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -31,9 +31,7 @@ final class In implements RuleInterface
         get => 'in';
     }
 
-    /** @var array<array-key, mixed> */
-    private readonly array $allowed;
-    private readonly MembershipLabel $label;
+    private readonly MembershipSet $membership;
 
     /**
      * @param array<array-key, mixed> $allowed Allowed values
@@ -41,34 +39,28 @@ final class In implements RuleInterface
      */
     public function __construct(
         #[\SensitiveParameter] array $allowed,
-        private readonly bool $strict = true,
+        bool $strict = true,
     ) {
-        $this->allowed = ValidationData::snapshotArray($allowed);
-        $this->label = new MembershipLabel($this->allowed);
+        $this->membership = new MembershipSet($allowed, $strict);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         ValidationData::assertAcyclic($value);
-        return $this->matchesSnapshot($value);
-    }
-
-    private function matchesSnapshot(#[\SensitiveParameter] mixed $value): bool
-    {
-        return in_array($value, $this->allowed, $this->strict);
+        return $this->membership->contains($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
-        if ($field->present && $this->matchesSnapshot($value)) {
+        if ($field->present && $this->membership->contains($value, $context->budget)) {
             return true;
         }
 
         $violations = [];
         $path = $field->path;
         $violations[] = new Violation($path, self::IN_MESSAGE_ID, [
-            'values' => $this->label->value(),
+            'values' => $this->membership->describe(),
         ]);
 
         return new Violations(...$violations);
@@ -78,7 +70,7 @@ final class In implements RuleInterface
     public function __serialize(): array
     {
         // Persist only the rule configuration, never a derived diagnostic cache.
-        return [$this->allowed, $this->strict];
+        return [$this->membership->values, $this->membership->strict];
     }
 
     /** @param array<array-key, mixed> $data */

@@ -9,7 +9,7 @@ use Attribute;
 
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\ValidationData;
-use Componenta\Validation\Internal\MembershipLabel;
+use Componenta\Validation\Internal\MembershipSet;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
 
@@ -31,9 +31,7 @@ final class NotIn implements RuleInterface
         get => 'not_in';
     }
 
-    /** @var array<array-key, mixed> */
-    private readonly array $forbidden;
-    private readonly MembershipLabel $label;
+    private readonly MembershipSet $membership;
 
     /**
      * @param array<array-key, mixed> $forbidden Forbidden values
@@ -41,34 +39,28 @@ final class NotIn implements RuleInterface
      */
     public function __construct(
         #[\SensitiveParameter] array $forbidden,
-        private readonly bool $strict = true,
+        bool $strict = true,
     ) {
-        $this->forbidden = ValidationData::snapshotArray($forbidden);
-        $this->label = new MembershipLabel($this->forbidden);
+        $this->membership = new MembershipSet($forbidden, $strict);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
         ValidationData::assertAcyclic($value);
-        return $this->matchesSnapshot($value);
-    }
-
-    private function matchesSnapshot(#[\SensitiveParameter] mixed $value): bool
-    {
-        return !in_array($value, $this->forbidden, $this->strict);
+        return !$this->membership->contains($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
         $value = $field->value;
-        if ($field->present && $this->matchesSnapshot($value)) {
+        if ($field->present && !$this->membership->contains($value, $context->budget)) {
             return true;
         }
 
         $violations = [];
         $path = $field->path;
         $violations[] = new Violation($path, self::NOT_IN_MESSAGE_ID, [
-            'values' => $this->label->value(),
+            'values' => $this->membership->describe(),
         ]);
 
         return new Violations(...$violations);
@@ -78,7 +70,7 @@ final class NotIn implements RuleInterface
     public function __serialize(): array
     {
         // Persist only the rule configuration, never a derived diagnostic cache.
-        return [$this->forbidden, $this->strict];
+        return [$this->membership->values, $this->membership->strict];
     }
 
     /** @param array<array-key, mixed> $data */

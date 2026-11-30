@@ -12,6 +12,7 @@ use Componenta\Validation\Field\FieldPath;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Internal\FieldResolver;
 use Componenta\Validation\Internal\ValidationData;
+use Componenta\Validation\Internal\StrictIdentityKey;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\WorkType;
 
@@ -77,26 +78,20 @@ final class Distinct implements RuleInterface
                 $item = mb_convert_case($item, MB_CASE_FOLD, 'UTF-8');
             }
 
-            // PHP strict float identity never treats NAN as equal to itself.
-            if ($this->strict && is_float($item) && is_nan($item)) {
-                continue;
-            }
-
-            if ($this->strict && !is_array($item)) {
-                $key = match (true) {
-                    is_int($item) => 'i:' . $item,
-                    is_string($item) => 's:' . $item,
-                    is_float($item) => 'f:' . pack('d', $item == 0.0 ? 0.0 : $item),
-                    is_bool($item) => $item ? 'b:1' : 'b:0',
-                    is_object($item) => 'o:' . spl_object_id($item),
-                    is_resource($item), gettype($item) === 'resource (closed)' => 'r:' . (int) $item,
-                    default => 'null',
-                };
-                if (isset($seen[$key])) {
-                    return self::DUPLICATES_MESSAGE_ID;
+            if ($this->strict) {
+                $key = StrictIdentityKey::of($item);
+                if ($key !== null) {
+                    if (isset($seen[$key])) {
+                        return self::DUPLICATES_MESSAGE_ID;
+                    }
+                    $seen[$key] = true;
+                    continue;
                 }
-                $seen[$key] = true;
-                continue;
+                // NAN has no strict identity, even with itself. Arrays must
+                // instead follow PHP's native comparison path below.
+                if (!is_array($item)) {
+                    continue;
+                }
             }
 
             // Array identity and PHP's loose comparison cannot be replaced

@@ -88,8 +88,10 @@ Each `Validator::validate()` has an independent budget. `ValidatorFactory` accep
 | maxRuleEvaluations | 100000 | Top-level and stock composite child rule invocations |
 | maxViolations | 10000 | Retained violation count, including intermediate composite aggregates |
 | maxRecordLookups | 1000 | Attempts by the stock Exists and Unique rules to consult their lookup |
-| maxPairwiseComparisons | 1000000 | Native pairwise comparisons in Distinct (loose comparison or strict array values) |
+| maxPairwiseComparisons | 1000000 | Native pairwise comparisons in Distinct, In and NotIn (loose comparison or strict array values) |
 | maxDivisibilityWork | 16777216 | Conservative cumulative decimal work in MultipleOf: (value width + divisor width) × divisor width |
+
+Strict membership searches use a small native scan or a lazy type-sensitive index for non-array values. Loose membership and strict array membership charge each actual comparison to the shared pairwise budget before executing it; a standalone In or NotIn predicate uses its own default pairwise budget for these paths. Strict array identity, NAN, signed zero, and borrowed object/resource identity retain native PHP semantics.
 
 The divisibility estimate uses the raw string length (minimum 1), native integer text length, or a conservative width of 32 for a float. Integer/integer checks use the native fast path and do not spend decimal work. The budget includes divisor preparation even if cached. Exhaustion aborts; arithmetic within the budget remains exact. A standalone MultipleOf call uses its own default work budget. Validation explicitly uses Number's decimal comparison contract, not native binary64 ordering. The underlying Divisor per-operand limit is replaced by the validation work budget; explicitly disabling it is appropriate only for trusted inputs.
 
