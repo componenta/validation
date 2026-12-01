@@ -67,7 +67,8 @@ final class SpecializedRuleIntegrationTest extends TestCase
         yield 'parsed but invalid with region' => ['+1415555', 'US', Phone::INVALID_PHONE_MESSAGE_ID, [
             'region' => 'US',
         ]];
-        yield 'integer' => [14155552671, null, Phone::NOT_STRING_MESSAGE_ID, ['type' => 'int']];
+        yield 'integer' => [123, null, Phone::NOT_STRING_MESSAGE_ID, ['type' => 'int']];
+        yield 'float' => [123.0, null, Phone::NOT_STRING_MESSAGE_ID, ['type' => 'float']];
         yield 'null' => [null, 'US', Phone::NOT_STRING_MESSAGE_ID, ['type' => 'null']];
     }
 

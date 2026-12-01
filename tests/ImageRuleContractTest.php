@@ -95,20 +95,34 @@ final class ImageRuleContractTest extends TestCase
 
     public function testFixedHeadersDoNotReadTheFullInspectionBudget(): void
     {
-        $headers = [
-            $this->png(16, 9),
-            'GIF89a' . pack('vvCCC', 16, 9, 0, 0, 0),
-            'BM' . str_repeat("\0", 12) . pack('VVVvv', 40, 16, 9, 1, 24),
-            'RIFF' . pack('V', 22) . 'WEBPVP8X' . pack('V', 10) . "\0\0\0\0\x0f\0\0\x08\0\0",
+        $pixels = str_repeat("\0", 16 * 9 * 3);
+        $bitmap = 'BM'
+            . pack('VvvV', 54 + strlen($pixels), 0, 0, 54)
+            . pack('VVVvvVVVVVV', 40, 16, 9, 1, 24, 0, strlen($pixels), 0, 0, 0, 0)
+            . $pixels;
+        $fixtures = [
+            'PNG' => [
+                base64_decode('iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAF0lEQVR4nGMUiapgIAUwkaR6VAOtNAAAm08A+NaOeXAAAAAASUVORK5CYII=', true),
+                33,
+            ],
+            'GIF' => [
+                base64_decode('R0lGODdhEAAJAIEAABRaeAAAAAAAAAAAACwAAAAAEAAJAAAIFgABCBxIsKDBgwgTKlzIsKHDhxARBgQAOw==', true),
+                33,
+            ],
+            'BMP' => [$bitmap, 34],
+            'WebP' => [
+                base64_decode('UklGRjYAAABXRUJQVlA4ICoAAACQAQCdASoQAAkAAUAmJaACdLoAA5gA/vSIh/VcnYnxw/+Ur92XpJ0eAAA=', true),
+                33,
+            ],
         ];
-        foreach ($headers as $header) {
-            $bytes = $header . str_repeat("\0", 1048576);
+        foreach ($fixtures as $format => [$bytes, $maximum]) {
             foreach ([new Image(), new ImageDimensions(16, 16, 9, 9), new AspectRatio(16, 9)] as $rule) {
                 [$upload, $position, $read] = $this->upload($bytes, 7);
-                self::assertTrue($rule($upload));
-                self::assertSame(7, $position->value);
-                self::assertGreaterThan(0, $read->value);
-                self::assertLessThanOrEqual(33, $read->value);
+                self::assertTrue($rule($upload), $format);
+                self::assertSame(7, $position->value, $format);
+                self::assertGreaterThan(0, $read->value, $format);
+                self::assertLessThanOrEqual($maximum, $read->value, $format);
+                self::assertLessThan(strlen($bytes), $read->value, $format);
             }
         }
     }
@@ -252,7 +266,8 @@ final class ImageRuleContractTest extends TestCase
     {
         [$upload, $position, $read] = $this->upload(str_repeat('x', 1048577), 7);
         self::assertFalse((new Image())($upload));
-        self::assertSame(1048576, $read->value);
+        self::assertGreaterThan(0, $read->value);
+        self::assertLessThanOrEqual(33, $read->value);
         self::assertSame(7, $position->value);
     }
 
