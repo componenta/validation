@@ -10,7 +10,7 @@ final class MembershipLabel
     /** @var list<resource> */
     private readonly array $resources;
     private readonly bool $usesPrecision;
-    private string|false|null $lastPrecision = null;
+    private ?string $lastPrecision = null;
     /** @var list<string> */
     private array $lastResourceTypes = [];
     private ?string $label = null;
@@ -37,7 +37,7 @@ final class MembershipLabel
         // each individual float's identity. Borrowed resources can close.
         $precision = $this->usesPrecision ? ini_get('precision') : null;
         $resourceTypes = array_map(gettype(...), $this->resources);
-        if ($this->label === null || $precision === false || $precision !== $this->lastPrecision
+        if ($this->label === null || $precision !== $this->lastPrecision
             || $resourceTypes !== $this->lastResourceTypes) {
             $this->label = implode(', ', array_map(self::stringify(...), $this->values));
             $this->lastPrecision = $precision;
