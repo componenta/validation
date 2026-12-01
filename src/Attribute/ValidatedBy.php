@@ -11,7 +11,7 @@ use Componenta\Validation\ValidatorInterface;
  * Attribute linking entity class to its validator.
  *
  * Marks a class as validatable and specifies which validator should be used.
- * Used by ContainerValidationProvider in dynamic mode to resolve validators.
+ * Native attribute providers resolve this declaration through configured validator services.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
 readonly class ValidatedBy

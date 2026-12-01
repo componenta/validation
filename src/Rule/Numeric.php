@@ -15,10 +15,8 @@ use Componenta\Validation\Error\Violation;
 /**
  * Numeric rule: value must be numeric.
  *
- * Uses PHP's is_numeric() which accepts:
- * - Integers
- * - Floats
- * - Numeric strings ("123", "12.5", "-45", "1e10")
+ * Uses Componenta Number's decimal-number contract for native integers,
+ * finite floats and decimal/exponent strings. NAN and infinities are invalid.
  */
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
