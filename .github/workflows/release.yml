@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - main
+      - 'audit/verified-*'
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    if: startsWith(github.event.head_commit.message, 'Release v')
+    if: startsWith(github.ref, 'refs/heads/audit/verified-') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v'))
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -27,6 +28,12 @@ jobs:
           coverage: ${{ matrix.php == '8.5' && 'pcov' || 'none' }}
           tools: ${{ matrix.php == '8.4' && 'composer:v2, phpstan:2.3.7' || 'composer:v2' }}
       - run: composer validate --strict
+      - name: Resolve first releases from published GitHub tags
+        if: startsWith(github.ref, 'refs/heads/audit/verified-')
+        run: |
+          for repository in number mime-type image-metadata file-reader resource-stream-reader stream-reader; do
+            composer config "repositories.$repository" vcs "https://github.com/componenta/$repository"
+          done
       - name: Verify published dependency combination
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
@@ -42,9 +49,16 @@ jobs:
       - name: Verify mutation thresholds against published dependencies
         if: matrix.php == '8.5'
         run: composer mutation
+      - name: Upload the verified dependency lock
+        if: startsWith(github.ref, 'refs/heads/audit/verified-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-php-${{ matrix.php }}
+          path: composer.lock
+          if-no-files-found: error
 
   publish:
-    if: startsWith(github.event.head_commit.message, 'Release v')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     needs: verify
     runs-on: ubuntu-latest
     permissions:
