@@ -42,35 +42,25 @@ jobs:
         run: find src tests tools dictionary -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
       - run: composer validate --strict
 
-      - name: Select unpublished validation dependency revisions
+      - name: Resolve first releases from published GitHub tags
         run: |
-          composer config repositories.email git https://github.com/componenta/email.git
-          composer config repositories.phone git https://github.com/componenta/phone.git
-          composer config repositories.password git https://github.com/componenta/password.git
-          composer config repositories.number git https://github.com/componenta/number.git
-          composer config repositories.identity git https://github.com/componenta/identity.git
-          composer config repositories.byte git https://github.com/componenta/byte.git
-          composer config repositories.clock git https://github.com/componenta/clock.git
-          composer config repositories.ip-address git https://github.com/componenta/ip-address.git
-          composer require --no-interaction --no-update 'componenta/email:dev-refactor/value-contracts-2026-11-27#451c8412412cba41ecb92a3a3dc54a72939dfbb7 as 2.0.0' 'componenta/phone:dev-refactor/value-contracts-2026-11-27#b95a1a545a9c81ee20c6e87ccaff93ea4d4cc5e2 as 2.0.0' 'componenta/password:dev-feat/password-generation-validation#109376b32e011dbfa1cb3fb4fca55ba68f2d90f4 as 2.0.0' 'componenta/number:dev-main#a0303f40454f48da02ad1dac78771cd0ce70539c as 1.0.0' 'componenta/identity:dev-fix/callback-dependency-baseline-2026-11-26#3feb94e0d64956ecdf7b22abed4a8bd9f597abeb as 1.1.0' 'componenta/byte:dev-refactor/value-contracts-2026-11-27#ed1a9f314447c4725f68a2c44dcc4420703f1af4 as 2.0.0' 'componenta/clock:dev-refactor/monotonic-standalone-clock-2026-11-29#155f2d68490f7c3c276502dfcebd7a6642541903 as 2.0.0' 'componenta/ip-address:dev-feat/ip-network-2026-11-29#ca7bbe3ad55efacaad8c3935e6e847746b391477 as 2.0.0'
-
-      - name: Select unpublished Detector 3.0 and metadata reader revisions
-        if: matrix.pair.detector == '3.0'
+          for repository in number mime-type image-metadata file-reader resource-stream-reader stream-reader; do
+            composer config "repositories.$repository" git "https://github.com/componenta/$repository.git"
+          done
+      - name: Select the Number candidate until its first stable release
         run: |
-          composer config repositories.detector git https://github.com/componenta/mimetype-detector.git
-          composer config repositories.mime-type git https://github.com/componenta/mime-type.git
-          composer config repositories.image-metadata git https://github.com/componenta/image-metadata.git
-          composer config repositories.file-reader git https://github.com/componenta/file-reader.git
-          composer config repositories.stream-reader git https://github.com/componenta/stream-reader.git
-          composer config repositories.resource-stream-reader git https://github.com/componenta/resource-stream-reader.git
-          composer require --no-interaction --no-update 'componenta/mimetype-detector:dev-refactor/extract-mime-type#4296aca14745e0f7a52e859add6a70913a943642 as 3.0.0' 'componenta/mime-type:dev-main#58713e32641f522412ac6070a6d78e814f8cbcba as 1.0.0' 'componenta/image-metadata:dev-main#0ecbf5ede779032a916f4c4865d039070fcd1b2d as 1.0.0' 'componenta/file-reader:dev-main#356da2b889f6b1f2e1f2a5468e8aa2b67f075ca7 as 1.0.0' 'componenta/stream-reader:dev-main#eb6a227361a775c19544a8dea8743577776a6471 as 1.0.0' 'componenta/resource-stream-reader:dev-main#bed3abfb11dfe71c5a12ed85919aefad13af6263 as 1.0.0'
-      - name: Install Detector 3.0 candidate
-        if: matrix.pair.detector == '3.0'
+          number_tags=$(git ls-remote --refs --tags https://github.com/componenta/number.git 'refs/tags/v1.*' 'refs/tags/1.*')
+          if ! grep -Eq 'refs/tags/v?1\.[0-9]+\.[0-9]+$' <<< "$number_tags"; then
+            composer require --no-interaction --no-update 'componenta/number:dev-audit/verified-2026-12-05#1339c1878d0ed9fa3ab67b0b38a091d40c73cac3 as 1.0.0'
+          fi
+      - name: Install Validation dependencies
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
           --no-interaction --no-progress --prefer-dist
       - run: composer show componenta/config
       - run: composer show componenta/mimetype-detector
+      - run: composer show componenta/image-metadata
+      - run: composer show componenta/number
       - run: composer test
       - run: composer audit --no-dev
 

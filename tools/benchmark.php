@@ -24,7 +24,8 @@ spl_autoload_register(static function (string $class) use ($sourceRoot): void {
 }, prepend: true);
 
 $actual = (new ReflectionClass(\Componenta\Validation\Validator::class))->getFileName();
-if ($actual !== $sourceRoot . '/src/Validator.php') {
+$expected = rtrim($sourceRoot, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'src' . DIRECTORY_SEPARATOR . 'Validator.php';
+if ($actual !== $expected) {
     throw new RuntimeException('Benchmark loaded Validation from an unexpected source tree.');
 }
 
