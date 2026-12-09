@@ -42,17 +42,6 @@ jobs:
         run: find src tests tools dictionary -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
       - run: composer validate --strict
 
-      - name: Resolve first releases from published GitHub tags
-        run: |
-          for repository in number mime-type image-metadata file-reader resource-stream-reader stream-reader; do
-            composer config "repositories.$repository" git "https://github.com/componenta/$repository.git"
-          done
-      - name: Select the Number candidate until its first stable release
-        run: |
-          number_tags=$(git ls-remote --refs --tags https://github.com/componenta/number.git 'refs/tags/v1.*' 'refs/tags/1.*')
-          if ! grep -Eq 'refs/tags/v?1\.[0-9]+\.[0-9]+$' <<< "$number_tags"; then
-            composer require --no-interaction --no-update 'componenta/number:dev-audit/verified-2026-12-05#1339c1878d0ed9fa3ab67b0b38a091d40c73cac3 as 1.0.0'
-          fi
       - name: Install Validation dependencies
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
