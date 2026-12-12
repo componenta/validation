@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
 use Componenta\Config\Environment;
+use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Validation\Attribute\Validate;
 use Componenta\Validation\ConfigKey;
 use Componenta\Validation\Error\Violations;
@@ -69,6 +71,18 @@ final class ValidationProviderFactoryContractTest extends TestCase
         $this->assertRequiredField($native->provide(ValidationProviderFactoryDto::class), 'native');
     }
 
+    public function testMappedValidatorCanUseTheDtoClassAsItsServiceId(): void
+    {
+        $service = new Validator(['service' => new Required()]);
+        $container = $this->container(
+            [ValidationProviderFactoryDto::class => ValidationProviderFactoryDto::class],
+            [ValidationProviderFactoryDto::class => $service],
+        );
+
+        $provider = (new ValidationProviderFactory())($container);
+        self::assertSame($service, $provider->provide(ValidationProviderFactoryDto::class));
+    }
+
     public function testFactoryOwnsCompiledDeclarationsAcrossProviderCreations(): void
     {
         $definition = 'required';
@@ -121,14 +135,14 @@ final class ValidationProviderFactoryContractTest extends TestCase
     public function testInvalidRequiredServiceIsAConfigurationFailure(string $id, mixed $value): void
     {
         $container = $this->container(overrides: [$id => $value]);
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($id . ' service must implement ' . $id . '.');
+        $this->expectException(InvalidContainerValueException::class);
+        $this->expectExceptionMessage($id);
         (new ValidationProviderFactory())($container);
     }
 
     public static function invalidServices(): iterable
     {
-        foreach ([Config::class, ValidatorFactoryInterface::class, RuleFactoryInterface::class] as $id) {
+        foreach ([ValidatorFactoryInterface::class, RuleFactoryInterface::class] as $id) {
             yield [$id, null];
             yield [$id, new \stdClass()];
         }
@@ -143,7 +157,7 @@ final class ValidationProviderFactoryContractTest extends TestCase
         self::assertSame([[$field, [$field], 'validation.required', []]], RuleHarness::metadata($result));
     }
 
-    private function container(array $map = [], array $overrides = []): ContainerInterface
+    private function container(array $map = [], array $overrides = []): ContainerValue
     {
         $rules = new RuleFactory();
         $container = new class implements ContainerInterface {
@@ -160,10 +174,9 @@ final class ValidationProviderFactoryContractTest extends TestCase
             }
         };
         $container->services = array_replace([
-            Config::class => new Config([ConfigKey::VALIDATORS_MAP => $map], new Environment([])),
             RuleFactoryInterface::class => $rules,
             ValidatorFactoryInterface::class => new ValidatorFactory($container, $rules),
         ], $overrides);
-        return $container;
+        return new ContainerValue($container, new Config([ConfigKey::VALIDATORS_MAP => $map], new Environment([])));
     }
 }

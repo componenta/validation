@@ -10,7 +10,7 @@ Data validation for PHP 8.4+. Composable rules, typed declarations, nested field
 composer require componenta/validation
 ```
 
-Validation 4 requires PHP 8.4+, `ext-mbstring`, Componenta Config 4 and MIME Type Detector 3. Callable expressions in attributes require PHP 8.5; for trait-scoped callables use 8.5.13 or later. This development branch may depend on unpublished revisions; its CI explicitly selects compatible candidates.
+Validation 4 requires PHP 8.4+, `ext-mbstring`, Componenta Config 4.1 and MIME Type Detector 3. Callable expressions in attributes require PHP 8.5; for trait-scoped callables use 8.5.13 or later. This development branch may depend on unpublished revisions; its CI explicitly selects compatible candidates.
 
 ## Quick start
 
@@ -116,6 +116,8 @@ Resolve `CreateUser::class` using an `AttributeValidationProvider`. With the pac
 The core does not require the Componenta application runtime. The separate `componenta/validation-app` package provides discovery and compiled maps.
 
 ## Optional services
+
+DI factories take `Componenta\Config\ContainerValue`. Pass `new ContainerValue($services, $config)` for direct calls. Registered services of the wrong type raise `InvalidContainerValueException`. Validators mapped by service ID keep their PSR-11 lookup contract.
 
 | Feature | Dependency or service |
 | --- | --- |

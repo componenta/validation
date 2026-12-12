@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
+
 use Componenta\Detector\FinfoDetector;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Validation\Attribute\Validate;
@@ -145,7 +149,7 @@ final class RegressionTest extends TestCase
 
     public function testRuleFactoryDependenciesRemainOptional(): void
     {
-        $factory = (new RuleFactoryFactory())(new TestContainer());
+        $factory = (new RuleFactoryFactory())(new ContainerValue(new TestContainer(), new Config([], new Environment([]))));
 
         self::assertInstanceOf(Email::class, $factory->createRule('email'));
     }

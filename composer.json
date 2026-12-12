@@ -16,7 +16,7 @@
         "componenta/arrayable": "^1.0",
         "componenta/byte": "^2.0",
         "componenta/clock": "^2.0",
-        "componenta/config": "^4.0",
+        "componenta/config": "^4.1",
         "componenta/email": "^2.0",
         "componenta/identity": "^1.1",
         "componenta/image-metadata": "^1.0",

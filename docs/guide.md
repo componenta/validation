@@ -39,6 +39,8 @@ $validator = $factory->createFrom([
 
 ## Optional services
 
+Factories receive `Componenta\Config\ContainerValue` from Config 4.1. They read configuration from `$container->config` and validate registered services, including optional ones. Missing optional services use their defaults. A registered `null` or incompatible service raises `InvalidContainerValueException`.
+
 Database, MIME and modern password policy services are optional. The default DI factory uses these services only when the container has them:
 
 - `Cycle\Database\DatabaseInterface` enables `exists` and `unique`;
@@ -296,7 +298,7 @@ composer mutation
 composer bench
 ```
 
-CI tests PHP 8.4/8.5 with Config 4 and MIME Type Detector 3. Coverage, mutation and benchmark measurements run on PHP 8.5 with Config 4 / Detector 3. Integration with application-level consumers is separate from this library's CI.
+CI tests PHP 8.4/8.5 with Config 4.1 and MIME Type Detector 3. Coverage, mutation and benchmark measurements run on PHP 8.5 with Config 4.1 / Detector 3. Integration with application-level consumers is separate from this library's CI.
 
 ## Custom rules
 

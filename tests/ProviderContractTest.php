@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
 use Componenta\Config\Environment;
 use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
@@ -25,11 +26,11 @@ final class ProviderContractTest extends TestCase
         $container = new ProviderContractContainer();
         $rules = new RuleFactory();
         $container->entries = [
-            Config::class => new Config([], new Environment(['APP_ENV' => $environment])),
             RuleFactoryInterface::class => $rules,
             ValidatorFactoryInterface::class => new ValidatorFactory($container, $rules),
         ];
-        $provider = (new ValidationProviderFactory())($container);
+        $config = new Config([], new Environment(['APP_ENV' => $environment]));
+        $provider = (new ValidationProviderFactory())(new ContainerValue($container, $config));
         $validator = $provider->provide(ProviderRequiredDto::class);
         self::assertNotNull($validator);
         self::assertTrue($validator->validate(['name' => 'Ada']));

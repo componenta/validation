@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
 use Componenta\Config\Environment;
+use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Validation\ConfigKey;
 use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Error\Violations;
@@ -26,7 +28,6 @@ use Componenta\Validation\Rule\RuleFactoryInterface;
 use Componenta\Validation\Walker\Target;
 use Componenta\Validation\Walker\TraversalBudgetInterface;
 use Componenta\Validation\Walker\WalkerInterface;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -46,11 +47,11 @@ final class FactoryServiceBoundaryTest extends TestCase
     {
         $violation = new Violation(FieldPath::fromString('name'), 'validation.required');
         $config = new Config([ConfigKey::DICTIONARY => ['custom' => ['validation.required' => 'Check :attribute']]], new Environment([]));
-        $formatter = (new MessageFormatterFactory())($this->container([Config::class => $config]));
+        $formatter = (new MessageFormatterFactory())($this->container([], $config));
         self::assertSame('Check name', $formatter->format($violation, 'custom'));
 
         $config = new Config([ConfigKey::USED_LOCALES => ['en_US']], new Environment([]));
-        $formatter = (new MessageFormatterFactory())($this->container([Config::class => $config]));
+        $formatter = (new MessageFormatterFactory())($this->container([], $config));
         self::assertSame('This field is required.', $formatter->format($violation, 'en_US'));
         $this->expectException(\Componenta\Validation\Error\MessageNotFoundException::class);
         $formatter->format($violation, 'ru_RU');
@@ -60,8 +61,8 @@ final class FactoryServiceBoundaryTest extends TestCase
     public function testInvalidOptionalServicesNeverBecomeDefaultServices(string $id, mixed $value): void
     {
         $container = $this->container([$id => $value]);
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($id . ($id === ValidationLimits::class ? ' service must be an instance of ' : ' service must implement ') . $id . '.');
+        $this->expectException(InvalidContainerValueException::class);
+        $this->expectExceptionMessage($id);
         match ($id) {
             DictionaryInterface::class => (new MessageFormatterFactory())($container),
             default => (new ValidatorFactoryFactory())($container),
@@ -138,9 +139,9 @@ final class FactoryServiceBoundaryTest extends TestCase
         self::assertSame(2, $calls);
     }
 
-    private function container(array $services): ContainerInterface
+    private function container(array $services, ?Config $config = null): ContainerValue
     {
-        return new class($services) implements ContainerInterface {
+        $container = new class($services) implements ContainerInterface {
             public function __construct(private array $services) {}
             public function has(string $id): bool { return array_key_exists($id, $this->services); }
             public function get(string $id): mixed
@@ -151,5 +152,6 @@ final class FactoryServiceBoundaryTest extends TestCase
                 return $this->services[$id];
             }
         };
+        return new ContainerValue($container, $config ?? new Config([], new Environment([])));
     }
 }

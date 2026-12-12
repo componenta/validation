@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
+use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Detector\MimeTypeDetectorInterface;
 use Componenta\Image\Metadata\ImageMetadataReaderInterface;
 use Componenta\Stdlib\PasswordValidatorInterface;
 use Componenta\Validation\Factory\RuleFactoryFactory;
 use Componenta\Validation\Rule\RuleFactory;
 use Cycle\Database\DatabaseInterface;
-use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
@@ -23,7 +26,7 @@ final class RuleFactoryServiceContractTest extends TestCase
         $container->method('has')->willReturn(false);
         $container->expects(self::never())->method('get');
 
-        $factory = (new RuleFactoryFactory())($container);
+        $factory = (new RuleFactoryFactory())(new ContainerValue($container, new Config([], new Environment([]))));
         self::assertInstanceOf(RuleFactory::class, $factory);
         self::assertTrue($factory->has('required'));
         self::assertFalse($factory->has('mime_type'));
@@ -37,9 +40,9 @@ final class RuleFactoryServiceContractTest extends TestCase
         $container->method('has')->willReturnCallback(static fn (string $key): bool => $key === $id);
         $container->expects(self::once())->method('get')->with($id)->willReturn($value);
 
-        $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage($id . ' service must implement ' . $id . '.');
-        (new RuleFactoryFactory())($container);
+        $this->expectException(InvalidContainerValueException::class);
+        $this->expectExceptionMessage($id);
+        (new RuleFactoryFactory())(new ContainerValue($container, new Config([], new Environment([]))));
     }
 
     public static function invalidServices(): iterable

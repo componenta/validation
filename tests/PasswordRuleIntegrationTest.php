@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
+use Componenta\Config\Exception\InvalidContainerValueException;
+
 use Componenta\Stdlib\ArrayPasswordBlocklist;
 use Componenta\Stdlib\Exception\PasswordBlocklistException;
 use Componenta\Stdlib\PasswordBlocklistInterface;
@@ -184,7 +189,7 @@ final class PasswordRuleIntegrationTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->method('has')->willReturnCallback(static fn (string $id): bool => $id === PasswordValidatorInterface::class);
         $container->expects(self::once())->method('get')->with(PasswordValidatorInterface::class)->willReturn($service);
-        $factory = (new RuleFactoryFactory())($container);
+        $factory = (new RuleFactoryFactory())(new ContainerValue($container, new Config([], new Environment([]))));
         self::assertInstanceOf(Password::class, $factory->createRule('password'));
         $validators = new ValidatorFactory($container, $factory);
         $providers = [
@@ -211,8 +216,8 @@ final class PasswordRuleIntegrationTest extends TestCase
         $container = $this->createStub(ContainerInterface::class);
         $container->method('has')->willReturnCallback(static fn (string $id): bool => $id === PasswordValidatorInterface::class);
         $container->method('get')->willReturn(null);
-        $this->expectException(InvalidArgumentException::class);
-        (new RuleFactoryFactory())($container);
+        $this->expectException(InvalidContainerValueException::class);
+        (new RuleFactoryFactory())(new ContainerValue($container, new Config([], new Environment([]))));
     }
 
     private function messages(

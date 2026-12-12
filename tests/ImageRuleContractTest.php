@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
+
 use Componenta\Stdlib\Exception\StreamExceptionInterface;
 use Componenta\Image\Metadata\Dimensions;
 use Componenta\Image\Metadata\ImageMetadata;
@@ -71,7 +75,7 @@ final class ImageRuleContractTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->method('has')->willReturnCallback(static fn (string $id): bool => $id === ImageMetadataReaderInterface::class);
         $container->expects(self::once())->method('get')->with(ImageMetadataReaderInterface::class)->willReturn($reader);
-        $factory = (new RuleFactoryFactory())($container);
+        $factory = (new RuleFactoryFactory())(new ContainerValue($container, new Config([], new Environment([]))));
         foreach (['image', 'image_dimensions(16,16,9,9)', 'aspect_ratio(16,9)'] as $definition) {
             $rule = $factory->createRule($definition);
             self::assertTrue($rule($upload));
