@@ -31,6 +31,12 @@ final class RuleBoundsConfigurationTest extends TestCase
             yield $class . ' reversed' => [$class, ['min' => 10, 'max' => 9], 'Minimum bound exceeds maximum.'];
             yield $class . ' conflicting minimum' => [$class, ['min' => 1, 'exact' => 2], 'An exact bound cannot be combined with min or max.'];
             yield $class . ' conflicting maximum' => [$class, ['max' => 3, 'exact' => 2], 'An exact bound cannot be combined with min or max.'];
+            yield $class . ' negative bound takes precedence over exact conflict' => [
+                $class, ['min' => -1, 'exact' => 0], 'Bounds must be nonnegative.',
+            ];
+            yield $class . ' exact conflict takes precedence over reversed range' => [
+                $class, ['min' => 2, 'max' => 1, 'exact' => 0], 'An exact bound cannot be combined with min or max.',
+            ];
         }
         yield 'file negative minimum' => [FileSize::class, ['min' => -1, 'max' => 10], 'File size bounds must be nonnegative and ordered.'];
         yield 'file negative maximum' => [FileSize::class, ['max' => -1], 'File size bounds must be nonnegative and ordered.'];

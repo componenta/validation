@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Validation\Error\Violations;
+use Componenta\Validation\Field\FieldPath;
+use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\Rule\Accepted;
 use Componenta\Validation\Rule\AllowedKeys;
 use Componenta\Validation\Rule\Alpha;
@@ -24,6 +26,7 @@ use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\Rule\Time;
 use Componenta\Validation\Rule\Timezone;
 use Componenta\Validation\Rule\Url;
+use Componenta\Validation\RuleContext;
 use Componenta\Validation\Validator;
 use DateTimeImmutable;
 use InvalidArgumentException;
@@ -58,6 +61,27 @@ final class RuleDiagnosticParityTest extends TestCase
             $result = $validator->validate([]);
             self::assertInstanceOf(Violations::class, $result);
             self::assertSame([['input', ['input'], $missingId, $missingParameters]], RuleHarness::metadata($result));
+        }
+    }
+
+    public function testAlphaRulesPreserveEachPathAndDistinguishStringableObjectsFromInvalidStrings(): void
+    {
+        $context = new RuleContext();
+        $stringable = FieldPath::fromString('Letters');
+        foreach ([new Alpha(), new AlphaNumeric(), new AlphaDash()] as $rule) {
+            foreach ([
+                ['rows.0.name', $stringable, $rule::NOT_STRING_MESSAGE_ID, ['type' => FieldPath::class]],
+                ['rows.1.name', 'invalid!', $rule::INVALID_MESSAGE_ID, []],
+            ] as [$name, $value, $id, $parameters]) {
+                $path = FieldPath::fromString($name);
+                $result = $rule->validate(FieldValue::present($path, $value), $context);
+
+                self::assertInstanceOf(Violations::class, $result);
+                self::assertCount(1, $result);
+                self::assertSame($path, $result->items[0]->path);
+                self::assertSame($id, $result->items[0]->messageId);
+                self::assertSame($parameters, $result->items[0]->parameters);
+            }
         }
     }
 

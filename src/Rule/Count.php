@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Error\Violations;
-
 use Attribute;
-
-use Countable;
-use Componenta\Validation\Field\FieldValue;
-use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
+use Componenta\Validation\Error\Violations;
+use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\Bounds;
+use Componenta\Validation\RuleContext;
+use Countable;
 
 /**
  * Count rule: array/countable must have element count within bounds.
@@ -49,26 +48,7 @@ final class Count implements RuleInterface
         ?int $max = null,
         ?int $exact = null,
     ) {
-        if (($min !== null && $min < 0) || ($max !== null && $max < 0) || ($exact !== null && $exact < 0)) {
-            throw new \InvalidArgumentException('Bounds must be nonnegative.');
-        }
-        if ($exact !== null && ($min !== null || $max !== null)) {
-            throw new \InvalidArgumentException('An exact bound cannot be combined with min or max.');
-        }
-        if ($min !== null && $max !== null && $min > $max) {
-            throw new \InvalidArgumentException('Minimum bound exceeds maximum.');
-        }
-
-        if ($exact !== null) {
-            $this->min = $exact;
-            $this->max = $exact;
-        } else {
-            if ($min === null && $max === null) {
-                throw new \InvalidArgumentException('At least one of min, max, or exact must be specified');
-            }
-            $this->min = $min;
-            $this->max = $max;
-        }
+        [$this->min, $this->max] = Bounds::normalize($min, $max, $exact);
     }
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Rule;
 
-use Componenta\Validation\Error\Violations;
 use Attribute;
-
+use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Field\FieldValue;
+use Componenta\Validation\Internal\StringViolation;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Error\Violation;
 
 /**
  * Alpha rule: value must contain only letters.
@@ -49,22 +48,8 @@ final class Alpha implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        if (!is_string($value)) {
-            $violations[] = new Violation($path, self::NOT_STRING_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-            return new Violations(...$violations);
-        }
-
-        if (!$this($value)) {
-            $violations[] = new Violation($path, self::INVALID_MESSAGE_ID);
-            return new Violations(...$violations);
-        }
-
-        return true;
+        return $this($field->value)
+            ? true
+            : StringViolation::forField($field, self::NOT_STRING_MESSAGE_ID, self::INVALID_MESSAGE_ID);
     }
 }
