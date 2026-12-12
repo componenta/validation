@@ -53,6 +53,9 @@ jobs:
           if ! grep -Eq 'refs/tags/v?1\.[0-9]+\.[0-9]+$' <<< "$number_tags"; then
             composer require --no-interaction --no-update 'componenta/number:dev-audit/verified-2026-12-05#1339c1878d0ed9fa3ab67b0b38a091d40c73cac3 as 1.0.0'
           fi
+      - uses: componenta/skeleton/.github/actions/source-packages@2a2a36d876f9ab1857c748f225901165f48e9fde
+        with:
+          packages: 'config'
       - name: Install Validation dependencies
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
