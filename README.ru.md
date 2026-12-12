@@ -10,7 +10,7 @@
 composer require componenta/validation
 ```
 
-Validation 4 требует PHP 8.4+, расширение `mbstring`, Componenta Config 4 и MIME Type Detector 3. Выражения обратного вызова в атрибутах требуют PHP 8.5; для методов из трейтов — 8.5.13 или новее. Ветка разработки может использовать ещё не опубликованные зависимости; CI явно выбирает совместимые ревизии.
+Validation 4 требует PHP 8.4+, расширение `mbstring`, Componenta Config 4.1 и MIME Type Detector 3. Выражения обратного вызова в атрибутах требуют PHP 8.5; для методов из трейтов — 8.5.13 или новее. Ветка разработки может использовать ещё не опубликованные зависимости; CI явно выбирает совместимые ревизии.
 
 ## Быстрый старт
 
@@ -112,6 +112,8 @@ final class CreateUser
 ```
 
 Используйте `AttributeValidationProvider` для получения валидатора `CreateUser::class`. При подключённом `ConfigProvider` можно внедрить `ValidationProviderInterface` для получения валидаторов или `ValidatorFactoryInterface` для создания по соответствию полей и правил через `createFrom()`.
+
+Фабрики DI принимают `Componenta\Config\ContainerValue`. Для прямого вызова передайте `new ContainerValue($services, $config)`. Обязательные зависимости фабрики получают через `service()`, необязательные через `findService()`. Валидаторы по идентификатору сервиса по-прежнему разрешаются через PSR-11.
 
 Ядро не требует прикладной среды Componenta. Отдельный пакет `componenta/validation-app` предоставляет обнаружение деклараций и построение карт валидаторов.
 

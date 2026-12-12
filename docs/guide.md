@@ -39,7 +39,7 @@ $validator = $factory->createFrom([
 
 ## Optional services
 
-Factories receive `Componenta\Config\ContainerValue` from Config 4.1. They read configuration from `$container->config` and validate registered services, including optional ones. Missing optional services use their defaults. A registered `null` or incompatible service raises `InvalidContainerValueException`.
+Factories receive `Componenta\Config\ContainerValue` from Config 4.1. They read configuration from `$container->config` and request dependencies via `service()` or `findService()`. Missing optional services use their defaults. A registered `null` or incompatible service raises `InvalidContainerValueException`.
 
 Database, MIME and modern password policy services are optional. The default DI factory uses these services only when the container has them:
 

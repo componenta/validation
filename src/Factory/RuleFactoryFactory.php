@@ -18,10 +18,10 @@ final readonly class RuleFactoryFactory
     public function __invoke(ContainerValue $container): RuleFactory
     {
         return new RuleFactory(
-            $container->find(DatabaseInterface::class),
-            $container->find(MimeTypeDetectorInterface::class),
-            $container->find(PasswordValidatorInterface::class),
-            $container->find(ImageMetadataReaderInterface::class) ?? new NativeImageMetadataReader(),
+            $container->findService(DatabaseInterface::class),
+            $container->findService(MimeTypeDetectorInterface::class),
+            $container->findService(PasswordValidatorInterface::class),
+            $container->findService(ImageMetadataReaderInterface::class) ?? new NativeImageMetadataReader(),
         );
     }
 }

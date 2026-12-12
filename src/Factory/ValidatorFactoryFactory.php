@@ -19,10 +19,10 @@ class ValidatorFactoryFactory
     {
         return new ValidatorFactory(
             $container->container,
-            $container->find(RuleFactoryInterface::class) ?? new RuleFactory(),
-            $container->find(WalkerInterface::class) ?? new Walker(),
-            $container->find(ClockInterface::class) ?? new Clock(),
-            $container->find(ValidationLimits::class) ?? new ValidationLimits(),
+            $container->findService(RuleFactoryInterface::class) ?? new RuleFactory(),
+            $container->findService(WalkerInterface::class) ?? new Walker(),
+            $container->findService(ClockInterface::class) ?? new Clock(),
+            $container->findService(ValidationLimits::class) ?? new ValidationLimits(),
         );
     }
 }

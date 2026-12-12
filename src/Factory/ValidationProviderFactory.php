@@ -27,8 +27,8 @@ final readonly class ValidationProviderFactory
 
     public function __invoke(ContainerValue $container): CompositeValidationProvider
     {
-        $validators = $container->get(ValidatorFactoryInterface::class);
-        $rules = $container->get(RuleFactoryInterface::class);
+        $validators = $container->service(ValidatorFactoryInterface::class);
+        $rules = $container->service(RuleFactoryInterface::class);
         $mapped = new MappedValidationProvider($container->container);
         foreach ($container->config->array(ConfigKey::VALIDATORS_MAP, []) as $entry => $validator) {
             if (!is_string($entry) || trim($entry) === '' || !is_string($validator) || trim($validator) === '') {

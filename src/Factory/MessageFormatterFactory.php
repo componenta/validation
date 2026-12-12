@@ -19,7 +19,7 @@ final readonly class MessageFormatterFactory
 {
     public function __invoke(ContainerValue $container): MessageFormatter
     {
-        $dictionary = $container->find(DictionaryInterface::class);
+        $dictionary = $container->findService(DictionaryInterface::class);
         if ($dictionary !== null) {
             return new MessageFormatter($dictionary);
         }
