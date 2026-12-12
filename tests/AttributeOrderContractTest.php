@@ -18,7 +18,6 @@ use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\RuleContext;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class AttributeOrderContractTest extends TestCase
 {
@@ -39,8 +38,7 @@ final class AttributeOrderContractTest extends TestCase
                 }
             };
         });
-        $container = $this->createStub(ContainerInterface::class);
-        $provider = new AttributeValidationProvider(new ValidatorFactory($container, $factory), $factory);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $factory), $factory);
         $validator = $provider->provide(MixedAttributeOrderDto::class);
         self::assertNotNull($validator);
 
@@ -60,7 +58,7 @@ final class AttributeOrderContractTest extends TestCase
     {
         DualRoleAttribute::$calls = 0;
         $factory = new RuleFactory();
-        $provider = new AttributeValidationProvider(new ValidatorFactory($this->createStub(ContainerInterface::class), $factory), $factory);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $factory), $factory);
         $validator = $provider->provide(DualRoleDto::class);
         self::assertNotNull($validator);
         self::assertTrue($validator->validate(['value' => 'ok']));

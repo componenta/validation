@@ -113,7 +113,9 @@ final class CreateUser
 
 Используйте `AttributeValidationProvider` для получения валидатора `CreateUser::class`. При подключённом `ConfigProvider` можно внедрить `ValidationProviderInterface` для получения валидаторов или `ValidatorFactoryInterface` для создания по соответствию полей и правил через `createFrom()`.
 
-Фабрики DI принимают `Componenta\Config\ContainerValue`. Для прямого вызова передайте `new ContainerValue($services, $config)`. Обязательные зависимости фабрики получают через `service()`, необязательные через `findService()`. Валидаторы по идентификатору сервиса по-прежнему разрешаются через PSR-11.
+Фабрики DI принимают `Componenta\Config\ContainerValue`. Обязательные зависимости они получают через `service()`, необязательные через `findService()`. Неверный тип зависимости вызывает `InvalidContainerValueException`.
+
+Для прямого создания используйте `new ValidatorFactory(new ContainerValue($services, $config))`. Фабрика запрашивает валидатор по идентификатору сервиса. При неверном типе валидатора метод `create()` по-прежнему выбрасывает `InvalidArgumentException`. Провайдеры `MappedValidationProvider` и `ValidatedByProvider` сохраняют контракт PSR-11.
 
 Ядро не требует прикладной среды Componenta. Отдельный пакет `componenta/validation-app` предоставляет обнаружение деклараций и построение карт валидаторов.
 

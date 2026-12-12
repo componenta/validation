@@ -5,20 +5,22 @@ declare(strict_types=1);
 namespace Componenta\Validation\Factory;
 
 use Componenta\Clock\Clock;
-use Componenta\Validation\ValidationLimits;
-use Psr\Clock\ClockInterface;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleFactoryInterface;
+use Componenta\Validation\ValidationLimits;
 use Componenta\Validation\Validator;
 use Componenta\Validation\ValidatorInterface;
 use Componenta\Validation\Walker\Walker;
 use Componenta\Validation\Walker\WalkerInterface;
-use Psr\Container\ContainerInterface;
+use InvalidArgumentException;
+use Psr\Clock\ClockInterface;
 
 final readonly class ValidatorFactory implements ValidatorFactoryInterface
 {
     public function __construct(
-        private ContainerInterface $container,
+        private ContainerValue $container,
         private RuleFactoryInterface $ruleFactory = new RuleFactory(),
         private WalkerInterface $walker = new Walker(),
         private ClockInterface $clock = new Clock(),
@@ -27,11 +29,14 @@ final readonly class ValidatorFactory implements ValidatorFactoryInterface
 
     public function create(string $cls): ValidatorInterface
     {
-        $validator = $this->container->get($cls);
-        if (!$validator instanceof ValidatorInterface) {
-            throw new \InvalidArgumentException(sprintf('Validator service "%s" must implement %s.', $cls, ValidatorInterface::class));
+        try {
+            return $this->container->service($cls, ValidatorInterface::class);
+        } catch (InvalidContainerValueException $exception) {
+            throw new InvalidArgumentException(
+                sprintf('Validator service "%s" must implement %s.', $cls, ValidatorInterface::class),
+                previous: $exception,
+            );
         }
-        return $validator;
     }
 
     public function createFrom(array $rules): Validator

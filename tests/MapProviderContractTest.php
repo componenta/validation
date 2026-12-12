@@ -13,7 +13,6 @@ use Componenta\Validation\Validator;
 use Componenta\Validation\ValidatorInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Psr\Container\ContainerInterface;
 
 final class MapProviderContractTest extends TestCase
 {
@@ -59,26 +58,18 @@ final class MapProviderContractTest extends TestCase
 
     public function testMapMissIsDelegatedToTheNextProviderWithoutReflection(): void
     {
-        $container = new class implements ContainerInterface {
-            public function has(string $id): bool { return false; }
-            public function get(string $id): mixed { throw new \LogicException($id); }
-        };
         $rules = new RuleFactory();
         $rules = $rules->withFactory('application_required', static fn () => new Required());
-        $provider = new MapValidationProvider([], new ValidatorFactory($container, $rules), $rules);
+        $provider = new MapValidationProvider([], new ValidatorFactory(TestContainer::value(), $rules), $rules);
 
         self::assertNull($provider->provide(ApplicationRulesDto::class));
     }
 
     public function testUsesTheInjectedRuleFactoryLikeTheAttributeProvider(): void
     {
-        $container = new class implements ContainerInterface {
-            public function has(string $id): bool { return false; }
-            public function get(string $id): mixed { throw new \LogicException($id); }
-        };
         $rules = new RuleFactory();
         $rules = $rules->withFactory('application_required', static fn () => new Required());
-        $validators = new ValidatorFactory($container);
+        $validators = new ValidatorFactory(TestContainer::value());
         $providers = [
             new \Componenta\Validation\Provider\AttributeValidationProvider($validators, $rules),
             new MapValidationProvider([ApplicationRulesDto::class => ['name' => 'application_required']], $validators, $rules),
@@ -112,15 +103,7 @@ final class MapProviderContractTest extends TestCase
     public function testProvidesRulesAndValidatorServicesWithoutLoadingDtoClasses(): void
     {
         $service = new Validator(['token' => new Required()]);
-        $container = new class($service) implements ContainerInterface {
-            public function __construct(private ValidatorInterface $service) {}
-            public function has(string $id): bool { return $id === ValidatorInterface::class; }
-            public function get(string $id): mixed
-            {
-                if (!$this->has($id)) { throw new \LogicException($id); }
-                return $this->service;
-            }
-        };
+        $container = TestContainer::value([ValidatorInterface::class => $service]);
         $rules = new RuleFactory();
         $provider = new MapValidationProvider([
             'Unloaded\RegistrationDto' => ['email' => 'required|email', 'age' => 'required|int'],

@@ -25,12 +25,13 @@ final class ProviderContractTest extends TestCase
     {
         $container = new ProviderContractContainer();
         $rules = new RuleFactory();
+        $config = new Config([], new Environment(['APP_ENV' => $environment]));
+        $services = new ContainerValue($container, $config);
         $container->entries = [
             RuleFactoryInterface::class => $rules,
-            ValidatorFactoryInterface::class => new ValidatorFactory($container, $rules),
+            ValidatorFactoryInterface::class => new ValidatorFactory($services, $rules),
         ];
-        $config = new Config([], new Environment(['APP_ENV' => $environment]));
-        $provider = (new ValidationProviderFactory())(new ContainerValue($container, $config));
+        $provider = (new ValidationProviderFactory())($services);
         $validator = $provider->provide(ProviderRequiredDto::class);
         self::assertNotNull($validator);
         self::assertTrue($validator->validate(['name' => 'Ada']));

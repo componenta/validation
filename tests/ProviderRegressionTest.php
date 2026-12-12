@@ -17,7 +17,6 @@ use Componenta\Validation\Rule\OneOf;
 use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\ValidatorInterface;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class ProviderRegressionTest extends TestCase
 {
@@ -58,13 +57,8 @@ final class ProviderRegressionTest extends TestCase
 
     private static function provider(array $entries): AttributeValidationProvider
     {
-        $container = new class($entries) implements ContainerInterface {
-            public function __construct(private array $entries) {}
-            public function get(string $id): mixed { return $this->entries[$id] ?? throw new \RuntimeException($id); }
-            public function has(string $id): bool { return array_key_exists($id, $this->entries); }
-        };
         $rules = new RuleFactory();
-        return new AttributeValidationProvider(new ValidatorFactory($container, $rules), $rules);
+        return new AttributeValidationProvider(new ValidatorFactory(TestContainer::value($entries), $rules), $rules);
     }
 }
 final class NullableProviderDto

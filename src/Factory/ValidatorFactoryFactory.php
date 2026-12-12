@@ -18,7 +18,7 @@ class ValidatorFactoryFactory
     public function __invoke(ContainerValue $container): ValidatorFactory
     {
         return new ValidatorFactory(
-            $container->container,
+            $container,
             $container->findService(RuleFactoryInterface::class) ?? new RuleFactory(),
             $container->findService(WalkerInterface::class) ?? new Walker(),
             $container->findService(ClockInterface::class) ?? new Clock(),

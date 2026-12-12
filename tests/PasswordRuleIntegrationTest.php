@@ -189,9 +189,10 @@ final class PasswordRuleIntegrationTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->method('has')->willReturnCallback(static fn (string $id): bool => $id === PasswordValidatorInterface::class);
         $container->expects(self::once())->method('get')->with(PasswordValidatorInterface::class)->willReturn($service);
-        $factory = (new RuleFactoryFactory())(new ContainerValue($container, new Config([], new Environment([]))));
+        $services = new ContainerValue($container, new Config([], new Environment([])));
+        $factory = (new RuleFactoryFactory())($services);
         self::assertInstanceOf(Password::class, $factory->createRule('password'));
-        $validators = new ValidatorFactory($container, $factory);
+        $validators = new ValidatorFactory($services, $factory);
         $providers = [
             new AttributeValidationProvider($validators, $factory),
             new MapValidationProvider([

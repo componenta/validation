@@ -117,7 +117,9 @@ The core does not require the Componenta application runtime. The separate `comp
 
 ## Optional services
 
-DI factories take `Componenta\Config\ContainerValue`. Pass `new ContainerValue($services, $config)` for direct calls. Use `service()` for required dependencies and `findService()` for optional ones. Registered services of the wrong type raise `InvalidContainerValueException`. Validators mapped by service ID keep their PSR-11 lookup contract.
+DI factories take `Componenta\Config\ContainerValue`. Use `service()` for required dependencies and `findService()` for optional ones. Incompatible dependencies raise `InvalidContainerValueException`.
+
+For direct construction, pass `new ValidatorFactory(new ContainerValue($services, $config))`. The factory resolves validators by service ID and keeps the `InvalidArgumentException` contract for invalid validators. The mapped and attribute-based service providers still use PSR-11.
 
 | Feature | Dependency or service |
 | --- | --- |

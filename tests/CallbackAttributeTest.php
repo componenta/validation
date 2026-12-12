@@ -14,7 +14,6 @@ use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Validator;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class CallbackAttributeTest extends TestCase
 {
@@ -45,7 +44,7 @@ final class CallbackAttributeTest extends TestCase
         require_once __DIR__ . '/Fixtures/NativeCallback.inc';
 
         $rules = new RuleFactory();
-        $factory = new ValidatorFactory($this->createStub(ContainerInterface::class), $rules);
+        $factory = new ValidatorFactory(TestContainer::value(), $rules);
         $validator = (new AttributeValidationProvider($factory, $rules))->provide(NativeCallbackDto::class);
         self::assertNotNull($validator);
 

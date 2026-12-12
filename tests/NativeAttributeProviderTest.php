@@ -15,7 +15,6 @@ use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\Rule\RuleInterface;
 use Componenta\Validation\ValidatorInterface;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class NativeAttributeProviderTest extends TestCase
 {
@@ -30,9 +29,8 @@ final class NativeAttributeProviderTest extends TestCase
 
     public function testExplicitFieldOverridesValidateAliasAndPropertyName(): void
     {
-        $container = $this->createStub(ContainerInterface::class);
         $rules = new RuleFactory();
-        $provider = new AttributeValidationProvider(new ValidatorFactory($container, $rules), $rules);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $rules), $rules);
 
         $validator = $provider->provide(NativeAliasPrecedenceDto::class);
         self::assertNotNull($validator);
@@ -67,12 +65,8 @@ final class NativeAttributeProviderTest extends TestCase
     public function testEachProvidedValidatorEvaluatesNativeAttributesOnceWithFreshArguments(): void
     {
         NativeStateRule::$constructions = 0;
-        $container = new class implements ContainerInterface {
-            public function get(string $id): mixed { throw new \LogicException($id); }
-            public function has(string $id): bool { return false; }
-        };
         $rules = new RuleFactory();
-        $provider = new AttributeValidationProvider(new ValidatorFactory($container, $rules), $rules);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $rules), $rules);
 
         $first = $provider->provide(NativeStateDto::class);
         self::assertNotNull($first);

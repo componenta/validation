@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
-use Componenta\Config\Config;
-use Componenta\Config\ContainerValue;
-use Componenta\Config\Environment;
 
 use Componenta\Detector\FinfoDetector;
 use Componenta\Detector\MimeTypeDetectorInterface;
@@ -32,7 +29,6 @@ use Componenta\Validation\Validator;
 use Componenta\Validation\ValidatorInterface;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 
@@ -149,7 +145,7 @@ final class RegressionTest extends TestCase
 
     public function testRuleFactoryDependenciesRemainOptional(): void
     {
-        $factory = (new RuleFactoryFactory())(new ContainerValue(new TestContainer(), new Config([], new Environment([]))));
+        $factory = (new RuleFactoryFactory())(TestContainer::value());
 
         self::assertInstanceOf(Email::class, $factory->createRule('email'));
     }
@@ -200,7 +196,7 @@ final class RegressionTest extends TestCase
     public function testAttributeRulesUseTheDefaultValidator(): void
     {
         $rules = new RuleFactory();
-        $provider = new AttributeValidationProvider(new ValidatorFactory(new TestContainer(), $rules), $rules);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $rules), $rules);
         self::assertTrue($provider->provide(AttributeRulesDto::class)?->validate(['email' => 'user@example.com']));
     }
 
@@ -209,7 +205,7 @@ final class RegressionTest extends TestCase
         $validator = new DelegatedValidator();
         $rules = new RuleFactory();
         $provider = new AttributeValidationProvider(
-            new ValidatorFactory(new TestContainer([DelegatedValidator::class => $validator]), $rules), $rules,
+            new ValidatorFactory(TestContainer::value([DelegatedValidator::class => $validator]), $rules), $rules,
         );
         self::assertSame($validator, $provider->provide(DelegatedDto::class));
     }
@@ -217,32 +213,12 @@ final class RegressionTest extends TestCase
     public function testValidatedByCannotBeCombinedWithPropertyRules(): void
     {
         $rules = new RuleFactory();
-        $provider = new AttributeValidationProvider(new ValidatorFactory(new TestContainer(), $rules), $rules);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $rules), $rules);
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('cannot combine');
         $provider->provide(ConflictingDto::class);
     }
 
-}
-
-final class TestContainer implements ContainerInterface
-{
-    /** @param array<string, mixed> $entries */
-    public function __construct(private array $entries = []) {}
-
-    public function get(string $id): mixed
-    {
-        if (!$this->has($id)) {
-            throw new class("Missing $id") extends \RuntimeException implements \Psr\Container\NotFoundExceptionInterface {};
-        }
-
-        return $this->entries[$id];
-    }
-
-    public function has(string $id): bool
-    {
-        return array_key_exists($id, $this->entries);
-    }
 }
 
 final class FailingUploadedFile implements UploadedFileInterface

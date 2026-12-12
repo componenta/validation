@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Componenta\Validation\Tests;
 
+use Componenta\Config\Config;
+use Componenta\Config\ContainerValue;
+use Componenta\Config\Environment;
+use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidatorFactory;
 use Componenta\Validation\Rule\RuleFactory;
@@ -15,7 +19,7 @@ final class ValidatorFactoryTest extends TestCase
 {
     public function testCreateFromBuildsValidatorFromStringRules(): void
     {
-        $factory = new ValidatorFactory(new EmptyContainer());
+        $factory = new ValidatorFactory(TestContainer::value());
 
         $validator = $factory->createFrom([
             'email' => 'required|email',
@@ -32,19 +36,7 @@ final class ValidatorFactoryTest extends TestCase
     public function testCreateResolvesValidatorFromContainer(): void
     {
         $validator = new Validator(['email' => (new RuleFactory())->createRule('email')]);
-        $factory = new ValidatorFactory(new class ($validator) implements ContainerInterface {
-            public function __construct(private readonly Validator $validator) {}
-
-            public function get(string $id): mixed
-            {
-                return $this->validator;
-            }
-
-            public function has(string $id): bool
-            {
-                return true;
-            }
-        });
+        $factory = new ValidatorFactory(TestContainer::value(['validator.email' => $validator]));
 
         self::assertSame($validator, $factory->create('validator.email'));
     }
@@ -55,9 +47,17 @@ final class ValidatorFactoryTest extends TestCase
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::once())->method('get')->with('validator.email')->willReturn($value);
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Validator service "validator.email" must implement ' . \Componenta\Validation\ValidatorInterface::class);
-        (new ValidatorFactory($container))->create('validator.email');
+        $factory = new ValidatorFactory(new ContainerValue($container, new Config([], new Environment([]))));
+        try {
+            $factory->create('validator.email');
+            self::fail('An incompatible validator service was accepted.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertSame(
+                'Validator service "validator.email" must implement ' . \Componenta\Validation\ValidatorInterface::class . '.',
+                $exception->getMessage(),
+            );
+            self::assertInstanceOf(InvalidContainerValueException::class, $exception->getPrevious());
+        }
     }
 
     public static function invalidServices(): iterable
@@ -72,25 +72,12 @@ final class ValidatorFactoryTest extends TestCase
         $failure = new \RuntimeException('Service failed.');
         $container = $this->createMock(ContainerInterface::class);
         $container->expects(self::once())->method('get')->with('validator.email')->willThrowException($failure);
+        $factory = new ValidatorFactory(new ContainerValue($container, new Config([], new Environment([]))));
         try {
-            (new ValidatorFactory($container))->create('validator.email');
+            $factory->create('validator.email');
             self::fail('Container exception was swallowed.');
         } catch (\RuntimeException $caught) {
             self::assertSame($failure, $caught);
         }
-    }
-
-}
-
-final class EmptyContainer implements ContainerInterface
-{
-    public function get(string $id): mixed
-    {
-        throw new \RuntimeException(sprintf('Unknown service "%s"', $id));
-    }
-
-    public function has(string $id): bool
-    {
-        return false;
     }
 }

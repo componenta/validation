@@ -14,7 +14,6 @@ use Componenta\Validation\Validator;
 use Componenta\Validation\ValidatorInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class NestedValidationTest extends TestCase
 {
@@ -112,9 +111,6 @@ final class NestedValidationTest extends TestCase
 
     private function factory(): ValidatorFactory
     {
-        return new ValidatorFactory(new class implements ContainerInterface {
-            public function get(string $id): mixed { throw new \LogicException('No external validator service is needed.'); }
-            public function has(string $id): bool { return false; }
-        });
+        return new ValidatorFactory(TestContainer::value());
     }
 }

@@ -16,7 +16,6 @@ use Componenta\Validation\Validator;
 use Componenta\Validation\ValidatorInterface;
 use PHPUnit\Framework\Attributes\RequiresPhp;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class WhenCallbackAttributeTest extends TestCase
 {
@@ -138,7 +137,7 @@ final class WhenCallbackAttributeTest extends TestCase
     private function provide(string $class): ValidatorInterface
     {
         $rules = new RuleFactory();
-        $validators = new ValidatorFactory($this->createStub(ContainerInterface::class), $rules);
+        $validators = new ValidatorFactory(TestContainer::value(), $rules);
         $validator = (new AttributeValidationProvider($validators, $rules))->provide($class);
         self::assertNotNull($validator);
 

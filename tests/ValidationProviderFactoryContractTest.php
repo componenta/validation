@@ -173,10 +173,11 @@ final class ValidationProviderFactoryContractTest extends TestCase
                 return $this->services[$id];
             }
         };
+        $services = new ContainerValue($container, new Config([ConfigKey::VALIDATORS_MAP => $map], new Environment([])));
         $container->services = array_replace([
             RuleFactoryInterface::class => $rules,
-            ValidatorFactoryInterface::class => new ValidatorFactory($container, $rules),
+            ValidatorFactoryInterface::class => new ValidatorFactory($services, $rules),
         ], $overrides);
-        return new ContainerValue($container, new Config([ConfigKey::VALIDATORS_MAP => $map], new Environment([])));
+        return $services;
     }
 }

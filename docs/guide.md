@@ -39,7 +39,9 @@ $validator = $factory->createFrom([
 
 ## Optional services
 
-Factories receive `Componenta\Config\ContainerValue` from Config 4.1. They read configuration from `$container->config` and request dependencies via `service()` or `findService()`. Missing optional services use their defaults. A registered `null` or incompatible service raises `InvalidContainerValueException`.
+DI factories receive `Componenta\Config\ContainerValue` from Config 4.1. They read configuration from `$container->config` and request dependencies via `service()` or `findService()`. Missing optional services use their defaults. A registered `null` or incompatible dependency raises `InvalidContainerValueException`.
+
+To construct the validator factory directly, use `new ValidatorFactory(new ContainerValue($services, $config))`. Calling `create('validator.email')` resolves that ID through `service($id, ValidatorInterface::class)`. An invalid validator raises `InvalidArgumentException` with the original `InvalidContainerValueException` available through `getPrevious()`.
 
 Database, MIME and modern password policy services are optional. The default DI factory uses these services only when the container has them:
 

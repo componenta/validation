@@ -39,7 +39,9 @@ $validator = $factory->createFrom([
 
 ## Необязательные сервисы
 
-Фабрики получают `Componenta\Config\ContainerValue` из Config 4.1. Они читают настройки из `$container->config` и получают зависимости через `service()` и `findService()`. При отсутствии необязательного сервиса действует значение по умолчанию. Если сервис зарегистрирован и возвращает `null` или значение неверного типа, возникает `InvalidContainerValueException`.
+Фабрики DI получают `Componenta\Config\ContainerValue` из Config 4.1. Они читают настройки из `$container->config` и получают зависимости через `service()` и `findService()`. При отсутствии необязательного сервиса действует значение по умолчанию. Если сервис зарегистрирован и возвращает `null` или значение неверного типа, возникает `InvalidContainerValueException`.
+
+Для прямого создания фабрики используйте `new ValidatorFactory(new ContainerValue($services, $config))`. Вызов `create('validator.email')` запрашивает валидатор через `service($id, ValidatorInterface::class)`. Если тип валидатора неверен, фабрика выбрасывает `InvalidArgumentException`. Метод `getPrevious()` возвращает исходное исключение `InvalidContainerValueException`.
 
 Сервисы базы данных, определения MIME-типа и современной политики паролей необязательны. Стандартная DI-фабрика обращается к сервисам только при их наличии в контейнере:
 

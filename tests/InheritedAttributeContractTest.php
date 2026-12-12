@@ -17,7 +17,6 @@ use Componenta\Validation\Rule\RuleFactory;
 use Componenta\Validation\ValidatorInterface;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 use ReflectionClass;
 
 class InheritedGrandparentDto
@@ -64,7 +63,7 @@ final class InheritedAttributeContractTest extends TestCase
     public function testPrivateAncestorsRetainTheirOwnDeclarationsAndAliases(): void
     {
         $factory = new RuleFactory();
-        $provider = new AttributeValidationProvider(new ValidatorFactory($this->createStub(ContainerInterface::class), $factory), $factory);
+        $provider = new AttributeValidationProvider(new ValidatorFactory(TestContainer::value(), $factory), $factory);
         $validator = $provider->provide(InheritedChildDto::class);
         self::assertNotNull($validator);
         $data = ['child' => 'ok', 'visible' => 'ok', 'parent' => 'ok', 'grandparent' => 'ok'];

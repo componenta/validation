@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\Validation\Tests;
 
 use Componenta\Config\Config;
-use Componenta\Config\ContainerValue;
 use Componenta\Config\Environment;
 use Componenta\Config\Exception\InvalidContainerValueException;
 use Componenta\Validation\ConfigKey;
@@ -30,7 +29,6 @@ use Componenta\Validation\Walker\TraversalBudgetInterface;
 use Componenta\Validation\Walker\WalkerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Psr\Container\ContainerInterface;
 
 final class FactoryServiceBoundaryTest extends TestCase
 {
@@ -38,7 +36,7 @@ final class FactoryServiceBoundaryTest extends TestCase
     {
         $dictionary = $this->createMock(DictionaryInterface::class);
         $dictionary->expects(self::once())->method('find')->with('custom.required', 'custom')->willReturn('Field :attribute');
-        $container = $this->container([DictionaryInterface::class => $dictionary]);
+        $container = TestContainer::value([DictionaryInterface::class => $dictionary]);
         $formatter = (new MessageFormatterFactory())($container);
         self::assertSame('Field name', $formatter->format(new Violation(FieldPath::fromString('name'), 'custom.required'), 'custom'));
     }
@@ -47,11 +45,11 @@ final class FactoryServiceBoundaryTest extends TestCase
     {
         $violation = new Violation(FieldPath::fromString('name'), 'validation.required');
         $config = new Config([ConfigKey::DICTIONARY => ['custom' => ['validation.required' => 'Check :attribute']]], new Environment([]));
-        $formatter = (new MessageFormatterFactory())($this->container([], $config));
+        $formatter = (new MessageFormatterFactory())(TestContainer::value([], $config));
         self::assertSame('Check name', $formatter->format($violation, 'custom'));
 
         $config = new Config([ConfigKey::USED_LOCALES => ['en_US']], new Environment([]));
-        $formatter = (new MessageFormatterFactory())($this->container([], $config));
+        $formatter = (new MessageFormatterFactory())(TestContainer::value([], $config));
         self::assertSame('This field is required.', $formatter->format($violation, 'en_US'));
         $this->expectException(\Componenta\Validation\Error\MessageNotFoundException::class);
         $formatter->format($violation, 'ru_RU');
@@ -60,7 +58,7 @@ final class FactoryServiceBoundaryTest extends TestCase
     #[DataProvider('invalidServices')]
     public function testInvalidOptionalServicesNeverBecomeDefaultServices(string $id, mixed $value): void
     {
-        $container = $this->container([$id => $value]);
+        $container = TestContainer::value([$id => $value]);
         $this->expectException(InvalidContainerValueException::class);
         $this->expectExceptionMessage($id);
         match ($id) {
@@ -91,7 +89,7 @@ final class FactoryServiceBoundaryTest extends TestCase
                 yield new Target(FieldValue::missing($path), $rule);
             },
         );
-        $factory = (new ValidatorFactoryFactory())($this->container([
+        $factory = (new ValidatorFactoryFactory())(TestContainer::value([
             RuleFactoryInterface::class => $rules,
             WalkerInterface::class => $walker,
         ]));
@@ -102,7 +100,7 @@ final class FactoryServiceBoundaryTest extends TestCase
 
     public function testDefaultValidatorFactoryRequiresNoOptionalServices(): void
     {
-        $factory = (new ValidatorFactoryFactory())($this->container([]));
+        $factory = (new ValidatorFactoryFactory())(TestContainer::value());
         $validator = $factory->createFrom(['value' => 'required']);
         self::assertTrue($validator->validate(['value' => 0]));
         $result = $validator->validate([]);
@@ -115,7 +113,7 @@ final class FactoryServiceBoundaryTest extends TestCase
         $now = new \DateTimeImmutable('2026-01-02T03:04:05.123456Z');
         $clock = $this->createMock(ClockInterface::class);
         $clock->expects(self::exactly(3))->method('now')->willReturn($now);
-        $factory = (new ValidatorFactoryFactory())($this->container([
+        $factory = (new ValidatorFactoryFactory())(TestContainer::value([
             ClockInterface::class => $clock,
             ValidationLimits::class => new ValidationLimits(maxInputNodes: 1),
         ]));
@@ -137,21 +135,5 @@ final class FactoryServiceBoundaryTest extends TestCase
             self::assertSame('maxInputNodes', $exception->limit);
         }
         self::assertSame(2, $calls);
-    }
-
-    private function container(array $services, ?Config $config = null): ContainerValue
-    {
-        $container = new class($services) implements ContainerInterface {
-            public function __construct(private array $services) {}
-            public function has(string $id): bool { return array_key_exists($id, $this->services); }
-            public function get(string $id): mixed
-            {
-                if (!$this->has($id)) {
-                    throw new \LogicException('Unexpected service lookup: ' . $id);
-                }
-                return $this->services[$id];
-            }
-        };
-        return new ContainerValue($container, $config ?? new Config([], new Environment([])));
     }
 }
