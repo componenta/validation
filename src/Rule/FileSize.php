@@ -11,7 +11,6 @@ use Componenta\Stdlib\Byte;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use Componenta\Validation\Error\Violation;
-use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * FileSize rule: uploaded file size must be within bounds.
@@ -24,6 +23,10 @@ use Psr\Http\Message\UploadedFileInterface;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class FileSize implements RuleInterface
 {
+    use ValidatesUploadedFile;
+
+    private const string UPLOAD_ERROR_MESSAGE_ID = UploadedFile::UPLOAD_ERROR_MESSAGE_ID;
+
     public const string NOT_UPLOADED_FILE_MESSAGE_ID = 'validation.file_size.not_uploaded_file';
     public const string UNKNOWN_SIZE_MESSAGE_ID = 'validation.file_size.unknown_size';
     public const string TOO_LARGE_MESSAGE_ID = 'validation.file_size.too_large';
@@ -48,7 +51,7 @@ final class FileSize implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!$value instanceof UploadedFileInterface || $value->getError() !== UPLOAD_ERR_OK) {
+        if (!self::isSuccessfulUpload($value)) {
             return false;
         }
 
@@ -59,47 +62,28 @@ final class FileSize implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        if (!$value instanceof UploadedFileInterface) {
-            $violations[] = new Violation($path, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-
-            return new Violations(...$violations);
+        $violations = self::uploadViolations($field);
+        if ($violations !== null) {
+            return $violations;
         }
 
-        $error = $value->getError();
-        if ($error !== UPLOAD_ERR_OK) {
-            return new Violations(new Violation($path, UploadedFile::UPLOAD_ERROR_MESSAGE_ID, ['code' => $error]));
-        }
-
-        $size = $value->getSize();
-
+        $size = $field->value->getSize();
         if ($size === null || $size < 0) {
-            $violations[] = new Violation($path, self::UNKNOWN_SIZE_MESSAGE_ID);
-
-            return new Violations(...$violations);
+            return new Violations(new Violation($field->path, self::UNKNOWN_SIZE_MESSAGE_ID));
         }
 
         if ($size > $this->max) {
-            $violations[] = new Violation($path, self::TOO_LARGE_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::TOO_LARGE_MESSAGE_ID, [
                 'max' => self::formatSize($this->max),
                 'actual' => self::formatSize($size),
-            ]);
-
-            return new Violations(...$violations);
+            ]));
         }
 
         if ($size < $this->min) {
-            $violations[] = new Violation($path, self::TOO_SMALL_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::TOO_SMALL_MESSAGE_ID, [
                 'min' => self::formatSize($this->min),
                 'actual' => self::formatSize($size),
-            ]);
-
-            return new Violations(...$violations);
+            ]));
         }
 
         return true;

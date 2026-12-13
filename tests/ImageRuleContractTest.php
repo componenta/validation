@@ -88,7 +88,7 @@ final class ImageRuleContractTest extends TestCase
         $reader = $this->createMock(ImageMetadataReaderInterface::class);
         $reader->expects(self::never())->method('read');
         $upload = $this->createMock(UploadedFileInterface::class);
-        $upload->method('getError')->willReturn(UPLOAD_ERR_PARTIAL);
+        $upload->expects(self::exactly(6))->method('getError')->willReturn(UPLOAD_ERR_PARTIAL);
         $upload->expects(self::never())->method('getStream');
         foreach ([new Image($reader), new ImageDimensions(maxWidth: 100, reader: $reader), new AspectRatio(16, 9, $reader)] as $rule) {
             self::assertFalse($rule($upload));

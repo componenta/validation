@@ -35,7 +35,7 @@ final class FileExtensionContractTest extends TestCase
     public function testFailedUploadsDoNotExposeFilenameOrReadStream(): void
     {
         $upload = $this->createMock(UploadedFileInterface::class);
-        $upload->method('getError')->willReturn(UPLOAD_ERR_PARTIAL);
+        $upload->expects(self::once())->method('getError')->willReturn(UPLOAD_ERR_PARTIAL);
         $upload->expects(self::never())->method('getClientFilename');
         $upload->expects(self::never())->method('getStream');
         self::assertFalse((new FileExtension('png'))($upload));

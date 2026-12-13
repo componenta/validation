@@ -17,6 +17,8 @@ use Psr\Http\Message\UploadedFileInterface;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class MimeType implements RuleInterface
 {
+    use ValidatesUploadedFile;
+
     public const string NOT_UPLOADED_FILE_MESSAGE_ID = 'validation.mime_type.not_uploaded_file';
     public const string UPLOAD_ERROR_MESSAGE_ID = 'validation.mime_type.upload_error';
     public const string INVALID_MIME_TYPE_MESSAGE_ID = 'validation.mime_type.invalid';
@@ -60,7 +62,7 @@ final class MimeType implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!$value instanceof UploadedFileInterface || $value->getError() !== UPLOAD_ERR_OK) {
+        if (!self::isSuccessfulUpload($value)) {
             return false;
         }
 
@@ -71,35 +73,17 @@ final class MimeType implements RuleInterface
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        if (!$value instanceof UploadedFileInterface) {
-            $violations[] = new Violation($path, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-
-            return new Violations(...$violations);
+        $violations = self::uploadViolations($field);
+        if ($violations !== null) {
+            return $violations;
         }
 
-        $error = $value->getError();
-        if ($error !== UPLOAD_ERR_OK) {
-            $violations[] = new Violation($path, self::UPLOAD_ERROR_MESSAGE_ID, [
-                'code' => $error,
-            ]);
-
-            return new Violations(...$violations);
-        }
-
-        $mimeType = $this->detect($value);
+        $mimeType = $this->detect($field->value);
         if ($mimeType === null || !isset($this->allowed[$mimeType])) {
-            $violations[] = new Violation($path, self::INVALID_MIME_TYPE_MESSAGE_ID, [
+            return new Violations(new Violation($field->path, self::INVALID_MIME_TYPE_MESSAGE_ID, [
                 'allowed' => $this->allowedLabel,
                 'actual' => $mimeType ?? 'unknown',
-            ]);
-
-            return new Violations(...$violations);
+            ]));
         }
 
         return true;

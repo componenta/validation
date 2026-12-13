@@ -9,8 +9,6 @@ use Componenta\Validation\Error\Violations;
 use Attribute;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
-use Componenta\Validation\Error\Violation;
-use Psr\Http\Message\UploadedFileInterface;
 
 /**
  * UploadedFile rule: value must be a valid uploaded file with no errors.
@@ -21,6 +19,8 @@ use Psr\Http\Message\UploadedFileInterface;
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class UploadedFile implements RuleInterface
 {
+    use ValidatesUploadedFile;
+
     public const string NOT_UPLOADED_FILE_MESSAGE_ID = 'validation.uploaded_file.not_uploaded_file';
     public const string UPLOAD_ERROR_MESSAGE_ID = 'validation.uploaded_file.upload_error';
 
@@ -30,33 +30,11 @@ final class UploadedFile implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        return $value instanceof UploadedFileInterface
-            && $value->getError() === UPLOAD_ERR_OK;
+        return self::isSuccessfulUpload($value);
     }
 
     public function validate(#[\SensitiveParameter] FieldValue $field, #[\SensitiveParameter] RuleContext $context): true|Violations
     {
-        $value = $field->value;
-        $violations = [];
-        $path = $field->path;
-
-        if (!$value instanceof UploadedFileInterface) {
-            $violations[] = new Violation($path, self::NOT_UPLOADED_FILE_MESSAGE_ID, [
-                'type' => get_debug_type($value),
-            ]);
-
-            return new Violations(...$violations);
-        }
-
-        $error = $value->getError();
-        if ($error !== UPLOAD_ERR_OK) {
-            $violations[] = new Violation($path, self::UPLOAD_ERROR_MESSAGE_ID, [
-                'code' => $error,
-            ]);
-
-            return new Violations(...$violations);
-        }
-
-        return true;
+        return self::uploadViolations($field) ?? true;
     }
 }

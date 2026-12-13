@@ -340,6 +340,19 @@ A `Violations` result must contain at least one `Violation`. For a generic rejec
 
 Use `RuleFactory::withFactory($names, $factory)` and `withAlias($alias, $target)` to derive a new factory without changing earlier registrations. Custom factories receive a positional array of typed arguments and enforce their own argument contract. Built-in signatures and factories are registered together. Nested rules and literals are passed as typed arguments; no separate composite registration mode is necessary. `createRules(iterable $definitions)` returns a stable `RuleCollectorInterface` (the standard factory returns `Rules`) and does not reconsume one-shot sources. `When` accepts a callable condition; use `When::forField($field, $expected, $then, $else)` for strict field equality. The attribute accepts a separate field and expected value. A canonical registration replaces an existing alias of the same name; an alias cannot shadow an existing canonical registration.
 
+### Checking uploaded files
+
+In a custom rule, use `Componenta\Validation\Rule\ChecksUploadedFile` for the
+predicate `self::isSuccessfulUpload($value)`. It accepts a PSR-7 upload with
+status `UPLOAD_ERR_OK` and requires no message IDs.
+
+For field diagnostics use `Componenta\Validation\Rule\ValidatesUploadedFile`
+alone. It includes the predicate and adds `self::uploadViolations($field)`.
+Define `NOT_UPLOADED_FILE_MESSAGE_ID` and `UPLOAD_ERROR_MESSAGE_ID` on your
+rule. The method returns `Violations` on failure and `null` on success.
+Call it once in `validate()` before inspecting the file. Each call reads
+the upload status once.
+
 ## Configuration keys
 
 | Key | Purpose |

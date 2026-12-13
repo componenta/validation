@@ -11,12 +11,13 @@ use Componenta\Validation\Error\Violation;
 use Componenta\Validation\Field\FieldValue;
 use Componenta\Validation\RuleContext;
 use InvalidArgumentException;
-use Psr\Http\Message\UploadedFileInterface;
 
 /** Client filename metadata only. Never use this rule to establish content safety or a storage path. */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_PARAMETER)]
 final class FileExtension implements RuleInterface
 {
+    use ChecksUploadedFile;
+
     public const string MESSAGE_ID = 'validation.file_extension';
     public string $name { get => 'file_extension'; }
     /** @var non-empty-array<string, true> */
@@ -36,7 +37,7 @@ final class FileExtension implements RuleInterface
 
     public function __invoke(#[\SensitiveParameter] mixed $value): bool
     {
-        if (!$value instanceof UploadedFileInterface || $value->getError() !== UPLOAD_ERR_OK) {
+        if (!self::isSuccessfulUpload($value)) {
             return false;
         }
         $name = $value->getClientFilename();

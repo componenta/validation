@@ -18,6 +18,27 @@ use Psr\Http\Message\UploadedFileInterface;
 
 final class UploadStatusContractTest extends TestCase
 {
+    public function testNonUploadsPreserveTheFieldPathAndRuleSpecificTypeMessage(): void
+    {
+        $path = FieldPath::fromString('profile.photo');
+        $field = FieldValue::present($path, null);
+        $detector = $this->createStub(MimeTypeDetectorInterface::class);
+
+        foreach ([
+            [new UploadedFile(), UploadedFile::NOT_UPLOADED_FILE_MESSAGE_ID],
+            [new FileSize(100), FileSize::NOT_UPLOADED_FILE_MESSAGE_ID],
+            [new MimeType($detector, ['image/png']), MimeType::NOT_UPLOADED_FILE_MESSAGE_ID],
+        ] as [$rule, $id]) {
+            self::assertFalse($rule(null));
+            $result = $rule->validate($field, new RuleContext());
+            self::assertInstanceOf(Violations::class, $result);
+            self::assertCount(1, $result);
+            self::assertSame($path, $result->items[0]->path);
+            self::assertSame($id, $result->items[0]->messageId);
+            self::assertSame(['type' => 'null'], $result->items[0]->parameters);
+        }
+    }
+
     #[DataProvider('failedStatuses')]
     public function testFailedUploadsAreObservedOnceAndNeverRead(int $status): void
     {
