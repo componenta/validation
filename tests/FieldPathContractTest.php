@@ -13,6 +13,7 @@ use Componenta\Validation\Rule\Rules;
 use Componenta\Validation\Validator;
 use Componenta\Validation\Walker\Walker;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class FieldPathContractTest extends TestCase
@@ -24,6 +25,18 @@ final class FieldPathContractTest extends TestCase
         self::assertSame($path->segments, FieldPath::fromString((string) $path)->segments);
         self::assertSame('user\.email.\*.a\\\\b.0.', (string) $path);
         self::assertSame(['user.email', '*', 'a\b', '0', '', 'next'], $path->child('next')->segments);
+    }
+
+    public function testConcretePathPreservesEmptyAndNumericSegments(): void
+    {
+        self::assertSame([''], FieldPath::fromString('')->segments);
+        self::assertSame(['', '0', '', '01', ''], FieldPath::fromString('.0..01.')->segments);
+    }
+
+    public function testConcretePathRejectsAnUnescapedWildcard(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        FieldPath::fromString('items.*');
     }
 
     public function testChildPreservesTheParentAndEscapesOnlyTheNewSegment(): void
@@ -94,6 +107,23 @@ final class FieldPathContractTest extends TestCase
         self::assertNull($targets[0]->fieldValue->value);
         self::assertFalse($targets[1]->fieldValue->present);
         self::assertSame('missing', (string) $targets[1]->fieldValue->path);
+    }
+
+    #[DataProvider('malformedPatterns')]
+    public function testPatternSyntaxErrorsRespectSegmentBoundaries(string $pattern, string $message): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+        new Rules([$pattern => new Required()]);
+    }
+
+    public static function malformedPatterns(): iterable
+    {
+        yield 'bad escape in the same segment' => ['items.a*\q', 'Invalid field path escape.'];
+        yield 'bad escape in a later segment' => [
+            'items.a*.b\q',
+            'A wildcard must occupy an entire pattern segment; escape literal stars.',
+        ];
     }
 
     public function testMalformedPatternsFailBeforeValidation(): void

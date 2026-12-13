@@ -6,6 +6,10 @@ namespace Componenta\Validation\Internal;
 
 use InvalidArgumentException;
 
+use function in_array;
+use function str_contains;
+use function strlen;
+
 /** @internal Shared syntax for concrete paths and rule patterns. */
 final class PathSyntax
 {
@@ -21,6 +25,10 @@ final class PathSyntax
     /** @return ($allowWildcard is false ? non-empty-list<string> : non-empty-list<string|null>) Null represents a wildcard. */
     public static function parse(string $path, bool $allowWildcard = false): array
     {
+        if (!str_contains($path, '\\') && !str_contains($path, '*')) {
+            return explode('.', $path);
+        }
+
         $segments = [];
         $segment = '';
         $wildcard = false;
@@ -34,7 +42,7 @@ final class PathSyntax
                 }
                 $segment .= $path[$i];
             } elseif ($char === '.') {
-                $segments[] = self::segment($segment, $wildcard, $allowWildcard);
+                $segments[] = $wildcard ? self::wildcard($segment, $allowWildcard) : $segment;
                 $segment = '';
                 $wildcard = false;
             } elseif ($char === '*') {
@@ -45,15 +53,12 @@ final class PathSyntax
             }
         }
 
-        $segments[] = self::segment($segment, $wildcard, $allowWildcard);
+        $segments[] = $wildcard ? self::wildcard($segment, $allowWildcard) : $segment;
         return $segments;
     }
 
-    private static function segment(string $value, bool $wildcard, bool $allowWildcard): ?string
+    private static function wildcard(string $value, bool $allowWildcard): null
     {
-        if (!$wildcard) {
-            return $value;
-        }
         if ($allowWildcard && $value === '*') {
             return null;
         }
