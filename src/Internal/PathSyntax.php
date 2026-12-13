@@ -18,7 +18,7 @@ final class PathSyntax
         self::parse($reference, true);
     }
 
-    /** @return non-empty-list<string|null> Null represents a wildcard. */
+    /** @return ($allowWildcard is false ? non-empty-list<string> : non-empty-list<string|null>) Null represents a wildcard. */
     public static function parse(string $path, bool $allowWildcard = false): array
     {
         $segments = [];
@@ -63,9 +63,15 @@ final class PathSyntax
     /** @param non-empty-list<string> $segments */
     public static function encode(array $segments): string
     {
-        return implode('.', array_map(
-            static fn (string $segment): string => strtr($segment, ['\\' => '\\\\', '.' => '\.', '*' => '\*']),
-            $segments,
-        ));
+        if (count($segments) === 1) {
+            return self::encodeSegment($segments[0]);
+        }
+
+        return implode('.', array_map(self::encodeSegment(...), $segments));
+    }
+
+    public static function encodeSegment(string $segment): string
+    {
+        return strtr($segment, ['\\' => '\\\\', '.' => '\.', '*' => '\*']);
     }
 }

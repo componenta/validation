@@ -15,38 +15,32 @@ final readonly class FieldPath implements Stringable
     public array $segments;
     public string $value;
 
-    /** @param array<array-key, mixed> $segments */
-    private function __construct(array $segments)
+    /** @param non-empty-list<string> $segments */
+    private function __construct(array $segments, string $value)
     {
-        if ($segments === [] || !array_is_list($segments)) {
-            throw new InvalidArgumentException('Field path requires a non-empty list of segments.');
-        }
-
-        $owned = [];
-        foreach ($segments as $segment) {
-            if (!is_string($segment) && !is_int($segment)) {
-                throw new InvalidArgumentException('Field path segments must be strings or integers.');
-            }
-            $owned[] = (string) $segment;
-        }
-        $this->segments = $owned;
-        $this->value = PathSyntax::encode($owned);
+        $this->segments = $segments;
+        $this->value = $value;
     }
 
     public static function fromString(string $path): self
     {
-        return new self(PathSyntax::parse($path));
+        return new self(PathSyntax::parse($path), $path);
     }
 
     /** @param array<array-key, mixed> $segments */
     public static function fromSegments(array $segments): self
     {
-        return new self($segments);
+        $owned = self::normalize($segments);
+        return new self($owned, PathSyntax::encode($owned));
     }
 
     public function child(string|int $segment): self
     {
-        return new self([...$this->segments, $segment]);
+        $segment = (string) $segment;
+        return new self(
+            [...$this->segments, $segment],
+            $this->value . '.' . PathSyntax::encodeSegment($segment),
+        );
     }
 
     public function __toString(): string
@@ -62,6 +56,27 @@ final readonly class FieldPath implements Stringable
     /** @param array<array-key, mixed> $data */
     public function __unserialize(array $data): void
     {
-        $this->__construct($data);
+        $owned = self::normalize($data);
+        $this->__construct($owned, PathSyntax::encode($owned));
+    }
+
+    /**
+     * @param array<array-key, mixed> $segments
+     * @return non-empty-list<string>
+     */
+    private static function normalize(array $segments): array
+    {
+        if ($segments === [] || !array_is_list($segments)) {
+            throw new InvalidArgumentException('Field path requires a non-empty list of segments.');
+        }
+
+        $owned = [];
+        foreach ($segments as $segment) {
+            if (!is_string($segment) && !is_int($segment)) {
+                throw new InvalidArgumentException('Field path segments must be strings or integers.');
+            }
+            $owned[] = (string) $segment;
+        }
+        return $owned;
     }
 }

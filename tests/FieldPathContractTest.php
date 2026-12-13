@@ -26,6 +26,18 @@ final class FieldPathContractTest extends TestCase
         self::assertSame(['user.email', '*', 'a\b', '0', '', 'next'], $path->child('next')->segments);
     }
 
+    public function testChildPreservesTheParentAndEscapesOnlyTheNewSegment(): void
+    {
+        $parent = FieldPath::fromString('a\.b.');
+        $child = $parent->child(0)->child('01')->child("*.\\")->child("\0\xff");
+
+        self::assertSame(['a.b', ''], $parent->segments);
+        self::assertSame('a\.b.', $parent->value);
+        self::assertSame(['a.b', '', '0', '01', "*.\\", "\0\xff"], $child->segments);
+        self::assertSame('a\.b..0.01.\*\.\\\\.' . "\0\xff", $child->value);
+        self::assertEquals($child, unserialize(serialize($child)));
+    }
+
     public function testResolverSeparatesMissingAndExplicitNull(): void
     {
         $data = ['user' => ['email' => null], 'user.email' => 'literal'];
