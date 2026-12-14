@@ -28,12 +28,6 @@ jobs:
           coverage: ${{ matrix.php == '8.5' && 'pcov' || 'none' }}
           tools: ${{ matrix.php == '8.4' && 'composer:v2, phpstan:2.3.7' || 'composer:v2' }}
       - run: composer validate --strict
-      - name: Resolve first releases from published GitHub tags
-        if: startsWith(github.ref, 'refs/heads/audit/verified-')
-        run: |
-          for repository in number mime-type image-metadata file-reader resource-stream-reader stream-reader; do
-            composer config "repositories.$repository" git "https://github.com/componenta/$repository.git"
-          done
       - name: Verify published dependency combination
         run: >-
           composer update --with="componenta/config:^${{ matrix.pair.config }}.0"

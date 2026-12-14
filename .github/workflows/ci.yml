@@ -42,18 +42,7 @@ jobs:
         run: find src tests tools dictionary -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
       - run: composer validate --strict
 
-      - name: Resolve first releases from published GitHub tags
-        run: |
-          for repository in number mime-type image-metadata file-reader resource-stream-reader stream-reader; do
-            composer config "repositories.$repository" git "https://github.com/componenta/$repository.git"
-          done
-      - name: Select the Number candidate until its first stable release
-        run: |
-          number_tags=$(git ls-remote --refs --tags https://github.com/componenta/number.git 'refs/tags/v1.*' 'refs/tags/1.*')
-          if ! grep -Eq 'refs/tags/v?1\.[0-9]+\.[0-9]+$' <<< "$number_tags"; then
-            composer require --no-interaction --no-update 'componenta/number:dev-audit/verified-2026-12-05#1339c1878d0ed9fa3ab67b0b38a091d40c73cac3 as 1.0.0'
-          fi
-      - uses: componenta/skeleton/.github/actions/source-packages@2a2a36d876f9ab1857c748f225901165f48e9fde
+      - uses: componenta/skeleton/.github/actions/source-packages@983db8be4164f95eda59131ec4499058850af314
         with:
           packages: 'config'
       - name: Install Validation dependencies
@@ -76,18 +65,6 @@ jobs:
       - name: Benchmark validation workloads
         if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: php -d pcov.enabled=0 tools/benchmark.php
-      - name: Checkout comparison baseline
-        if: matrix.php == '8.5' && matrix.pair.detector == '3.0' && github.ref == 'refs/heads/compat/mimetype-detector-v3'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: 45a0f09960637df41a92d6f3bd85bbe0db2e9d85
-          path: .benchmark-baseline
-          persist-credentials: false
-      - name: Compare validation revisions on the same runner
-        if: matrix.php == '8.5' && matrix.pair.detector == '3.0' && github.ref == 'refs/heads/compat/mimetype-detector-v3'
-        run: |
-          php -d pcov.enabled=0 tools/compare-benchmarks.php .benchmark-baseline
-          rm -rf .benchmark-baseline
       - name: Measure line coverage
         if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
         run: composer coverage
