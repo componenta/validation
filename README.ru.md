@@ -128,7 +128,7 @@ final class CreateUser
 | `password` | Настроенный `PasswordValidatorInterface`. |
 | Метаданные изображений | Штатный читатель; необязательный `ImageMetadataReaderInterface`. |
 | Страны, валюты, языки, локали | `symfony/intl:^8.0`. |
-| IBAN | `jschaedl/iban-validation:^2.7`. |
+| IBAN | `jschaedl/iban-validation:^3.2`. |
 
 См. [настройку сервисов](docs/guide.ru.md#необязательные-сервисы).
 

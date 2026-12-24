@@ -22,7 +22,7 @@ use ReflectionProperty;
 final class AttributeMetadata
 {
     /** Inspect locations without evaluating arguments or constructing rule instances.
-     *  @param ReflectionClass<object> $class
+     *  @param ReflectionClass<covariant object> $class
      *  @return Metadata
      */
     public static function inspect(ReflectionClass $class): array

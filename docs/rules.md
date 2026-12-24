@@ -170,7 +170,7 @@ Use JSON double-quoted strings for paths, dates, patterns, exact decimal bounds 
 - Programmatic In/NotIn also accept arrays, objects, resources and `strict: false`; the string grammar supports finite scalar/null candidates and strict comparison only. Programmatic `new Url(null)` permits any PHP-valid scheme.
 - Size accepts whole bytes or explicit SI/IEC strings such as `"2 MiB"`. `file(null,"image/png")` omits size checking. MIME restrictions require a detector. Header checks do not prove complete file integrity or safety.
 - Use trusted database identifiers. Supply a configured `RecordLookupInterface` as the sole argument of `createNamed('exists', [$lookup])` or `createNamed('unique', [$lookup])`; omit the column, do not pass explicit null.
-- Install `symfony/intl:^8.0` for international codes and `jschaedl/iban-validation:^2.7` for IBAN. Missing services or optional packages are configuration errors.
+- Install `symfony/intl:^8.0` for international codes and `jschaedl/iban-validation:^3.2` for IBAN. Missing services or optional packages are configuration errors.
 
 ## Aliases
 

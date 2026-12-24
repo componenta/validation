@@ -5,7 +5,6 @@ namespace Componenta\Validation\Tests;
 use Componenta\Config\Config;
 use Componenta\Config\ContainerValue;
 use Componenta\Config\Environment;
-use Componenta\Validation\Context;
 use Componenta\Validation\Error\Violations;
 use Componenta\Validation\Factory\ValidationProviderFactory;
 use Componenta\Validation\Factory\ValidatorFactory;

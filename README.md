@@ -128,7 +128,7 @@ For direct construction, pass `new ValidatorFactory(new ContainerValue($services
 | `password` | Configured `PasswordValidatorInterface`. |
 | Image metadata | Native reader by default; optional `ImageMetadataReaderInterface`. |
 | Country, currency, language, locale | `symfony/intl:^8.0`. |
-| IBAN | `jschaedl/iban-validation:^2.7`. |
+| IBAN | `jschaedl/iban-validation:^3.2`. |
 
 See [service configuration](docs/guide.md#optional-services).
 
