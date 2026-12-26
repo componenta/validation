@@ -55,7 +55,7 @@ final readonly class MapValidationProvider implements ValidationProviderInterfac
         }
         if (!is_a($entry, ValidatorInterface::class, true)) {
             throw new InvalidArgumentException(sprintf(
-                '#[ValidatedBy] on "%s" must reference a class or interface implementing %s; got "%s".',
+                'The compiled validation map entry "%s" must reference a class or interface implementing %s. Received "%s".',
                 $this->entries[$key]['class'], ValidatorInterface::class, $entry,
             ));
         }

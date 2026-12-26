@@ -52,7 +52,7 @@ final class MapProviderContractTest extends TestCase
         self::assertFalse(MapValidationProvider::validMap(null));
         self::assertNull($provider->provide('Example\EmptyDto'));
         $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('must reference a class or interface implementing');
+        $this->expectExceptionMessage('The compiled validation map entry "Example\\ServiceDto" must reference a class or interface implementing');
         $provider->provide('Example\ServiceDto');
     }
 

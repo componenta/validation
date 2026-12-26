@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    name: PHP ${{ matrix.php }} / Config ${{ matrix.pair.config }} / Detector ${{ matrix.pair.detector }}
+    name: PHP ${{ matrix.php }} / Config ^4.1 / Detector ^3.1
     runs-on: ubuntu-latest
     env:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
@@ -23,8 +23,6 @@ jobs:
       max-parallel: 4
       matrix:
         php: ['8.4', '8.5']
-        pair:
-          - { config: '4.1', detector: '3.0' }
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -35,7 +33,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring
-          coverage: ${{ matrix.php == '8.5' && matrix.pair.detector == '3.0' && 'pcov' || 'none' }}
+          coverage: ${{ matrix.php == '8.5' && 'pcov' || 'none' }}
           tools: ${{ matrix.php == '8.4' && 'composer:v2, phpstan:2.3.7' || 'composer:v2' }}
 
       - name: Lint source and tests independently of dependencies
@@ -47,8 +45,7 @@ jobs:
           packages: 'config'
       - name: Install Validation dependencies
         run: >-
-          composer update --with="componenta/config:^${{ matrix.pair.config }}.0"
-          --no-interaction --no-progress --prefer-dist
+          composer update --no-interaction --no-progress --prefer-dist
       - run: composer show componenta/config
       - run: composer show componenta/mimetype-detector
       - run: composer show componenta/image-metadata
@@ -63,19 +60,19 @@ jobs:
           phpstan analyse src --level=max --memory-limit=1G --no-progress --error-format=raw
 
       - name: Benchmark validation workloads
-        if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
+        if: matrix.php == '8.5'
         run: php -d pcov.enabled=0 tools/benchmark.php
       - name: Measure line coverage
-        if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
+        if: matrix.php == '8.5'
         run: composer coverage
       - name: Measure mutation score
-        if: matrix.php == '8.5' && matrix.pair.detector == '3.0'
+        if: matrix.php == '8.5'
         run: composer mutation
       - name: List remaining mutation locations
-        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3.0' && hashFiles('infection-report.json') != ''
+        if: always() && matrix.php == '8.5' && hashFiles('infection-report.json') != ''
         run: php tools/mutation-report.php infection-report.json
       - name: Preserve mutation evidence
-        if: always() && matrix.php == '8.5' && matrix.pair.detector == '3.0' && hashFiles('infection-report.json') != ''
+        if: always() && matrix.php == '8.5' && hashFiles('infection-report.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: validation-mutation-report
