@@ -92,7 +92,9 @@ final class ProviderServiceResolutionContractTest extends TestCase
         $container->expects(self::never())->method('get');
         $mapped = $this->mapped($container);
         self::assertNull($mapped->provide('unknown'));
-        self::assertNull((new ValidatedByProvider($container))->provide(\stdClass::class));
+        $delegated = new ValidatedByProvider($container);
+        self::assertNull($delegated->provide(\stdClass::class));
+        self::assertNull($delegated->provide('missing-service'));
     }
 
     public function testDelegationOnlyProviderDoesNotInspectPropertiesWithoutDelegation(): void
